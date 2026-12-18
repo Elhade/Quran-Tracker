@@ -1,0 +1,26 @@
+{
+  "name": "Quran Tracker",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-20-bookworm",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Next.js dev", "onAutoForward": "openBrowser" }
+  },
+  "mounts": [
+    "source=quran-tracker-node-modules,target=${containerWorkspaceFolder}/node_modules,type=volume"
+  ],
+  "containerEnv": {
+    "NEXT_TELEMETRY_DISABLED": "1",
+    "WATCHPACK_POLLING": "true"
+  },
+  "postCreateCommand": "sudo chown node:node node_modules && npm ci",
+  "postAttachCommand": "npm run dev -- -H 0.0.0.0",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "bradlc.vscode-tailwindcss",
+        "esbenp.prettier-vscode"
+      ]
+    }
+  }
+}
