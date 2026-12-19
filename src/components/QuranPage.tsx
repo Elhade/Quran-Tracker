@@ -1,11 +1,53 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadPage, loadPageFont, fontFamily, type QpcPage } from '@/lib/quran/qpc';
 import { SURAHS } from '@/data/quran/surahs';
 
 const NO_BASMALA = new Set([1, 9]);
 // pages 1-2 are the short, centred opening pages of the mushaf
 const CENTERED = (page: number) => page <= 2;
+
+/**
+ * One mushaf line. The glyphs sit on a single line at a font size tuned to the page width, and the line is at least
+ * as wide as the page (justified). A line whose glyphs are naturally wider than the page is shrunk, from the right
+ * edge, to fit exactly; every other line keeps scale 1. The scale is always recomputed from the real width of the
+ * line, so it follows font loading, zoom and window resizes (it never stays stuck at a stale value).
+ */
+function Line({ children, style, centered }: { children: React.ReactNode; style: React.CSSProperties; centered: boolean }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const o = outer.current, i = inner.current;
+    if (!o || !i) return;
+    const fit = () => {
+      const room = o.clientWidth, natural = i.offsetWidth;
+      setScale(room > 0 && natural > room + 1 ? room / natural : 1);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(o);
+    ro.observe(i);
+    document.fonts?.ready.then(fit).catch(() => {});
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={outer} dir="rtl" style={{ ...style, display: 'block' }}>
+      <div
+        ref={inner}
+        className="flex whitespace-nowrap"
+        style={{
+          width: 'max-content', minWidth: '100%',
+          justifyContent: centered ? 'center' : 'space-between',
+          gap: centered ? '0.4em' : undefined,
+          transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: 'right center',
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export default function QuranPage({ page, onLoaded, hideText = false }: { page: number; onLoaded?: (p: QpcPage) => void; hideText?: boolean }) {
   const [data, setData] = useState<QpcPage | null>(null);
@@ -67,11 +109,10 @@ export default function QuranPage({ page, onLoaded, hideText = false }: { page: 
       continue;
     }
     rows.push(
-      <div
+      <Line
         key={n}
-        dir="rtl"
-        className="flex whitespace-nowrap"
-        style={{ fontFamily: `${fontFamily(page)}, var(--font-amiri)`, lineHeight: 1.9, justifyContent: centered ? 'center' : 'space-between', gap: centered ? '0.4em' : undefined }}
+        centered={centered}
+        style={{ fontFamily: `${fontFamily(page)}, var(--font-amiri)`, lineHeight: 1.9 }}
       >
         {line.words.map((w, i) => {
           // hidden: the words are blurred (layout unchanged), the verse-end numbers stay sharp
@@ -84,7 +125,7 @@ export default function QuranPage({ page, onLoaded, hideText = false }: { page: 
             >{w.glyph}</span>
           );
         })}
-      </div>
+      </Line>
     );
   }
 

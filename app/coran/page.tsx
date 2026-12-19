@@ -7,7 +7,16 @@ import QuranPage from '@/components/QuranPage';
 import { clampPage, TOTAL_PAGES, type QpcPage } from '@/lib/quran/qpc';
 import { SURAHS, RUBS } from '@/data/quran/quran-structure';
 import { useRevisionStore } from '@/store/useRevisionStore';
-import { isRevisedToday, pageRange, scopeLabel, todayISO } from '@/lib/revision/schedule';
+import { bundleMembers, bundleTitle, isRevisedToday, pageRange, scopeLabel, todayISO, type RevisionItem } from '@/lib/revision/schedule';
+
+/** Members of the item still to read today (all surah segments of a juz/hizb, or the item alone) and the pages they need. */
+function pendingOf(items: RevisionItem[], id: string | null) {
+  const today = todayISO();
+  const members = id ? bundleMembers(items, id) : [];
+  const pending = members.filter((m) => !isRevisedToday(m, today));
+  const pages = Array.from(new Set(pending.flatMap((m) => { const [a, b] = pageRange(m); return Array.from({ length: b - a + 1 }, (_, k) => a + k); }))).sort((x, y) => x - y);
+  return { members, pending, pages };
+}
 
 type Rating = 'difficile' | 'ok' | 'facile';
 const RATINGS: { key: Rating; label: string; style: React.CSSProperties }[] = [
@@ -46,8 +55,11 @@ export default function CoranPage() {
   const [ratings, setRatings] = useState<Record<number, Rating>>({});
 
   const item = useMemo(() => items.find((i) => i.id === itemId) ?? null, [items, itemId]);
-  const range = useMemo<[number, number] | null>(() => (item ? pageRange(item) : null), [item]);
-  const reading = !!item && !!range && !isRevisedToday(item, todayISO());
+  const { members, pending, pages: required } = useMemo(() => pendingOf(items, itemId), [items, itemId]);
+  const range = useMemo<[number, number] | null>(() => (required.length ? [required[0], required[required.length - 1]] : null), [required]);
+  const reading = !!item && required.length > 0;
+  const sessionKey = item?.bundleId ?? item?.id ?? '';
+  const inBlock = (n: number) => required.includes(n);
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -56,15 +68,14 @@ export default function CoranPage() {
     const saved = Number(localStorage.getItem(LAST_KEY));
     setItemId(id);
     if (id) {
-      const it = useRevisionStore.getState().items.find((i) => i.id === id);
-      if (it) {
-        const [a, b] = pageRange(it);
-        const sess = loadSessions()[id];
+      const st = useRevisionStore.getState().items;
+      const it = st.find((i) => i.id === id);
+      const { pages } = pendingOf(st, id);
+      if (it && pages.length) {
+        const sess = loadSessions()[it.bundleId ?? it.id];
         const r = sess && sess.date === todayISO() ? sess.ratings : {};
         setRatings(r);
-        let first = a;
-        while (first < b && r[first]) first++;
-        setPage(q && q >= a && q <= b ? q : first);
+        setPage(q && pages.includes(q) ? q : pages.find((n) => !r[n]) ?? pages[0]);
         return;
       }
     }
@@ -72,21 +83,26 @@ export default function CoranPage() {
   }, []);
 
   const validate = (rating: Rating) => {
-    if (!item || !range || page == null || page < range[0] || page > range[1]) return;
+    if (!item || page == null || !inBlock(page)) return;
     const next = { ...ratings, [page]: rating };
     setRatings(next);
     const sessions = loadSessions();
-    const [a, b] = range;
-    const missing = Array.from({ length: b - a + 1 }, (_, k) => a + k).filter((n) => !next[n]);
-    if (missing.length === 0) {
-      markRevised(item.id);
-      delete sessions[item.id];
+    // a surah segment is read once all its pages are rated; a page shared by two segments counts for both
+    const stillOpen = pending.filter((m) => {
+      const [a, b] = pageRange(m);
+      const done = Array.from({ length: b - a + 1 }, (_, k) => a + k).every((n) => next[n]);
+      if (done) markRevised(m.id);
+      return !done;
+    });
+    if (stillOpen.length === 0) {
+      delete sessions[sessionKey];
       saveSessions(sessions);
       router.push('/');
       return;
     }
-    sessions[item.id] = { date: todayISO(), ratings: next };
+    sessions[sessionKey] = { date: todayISO(), ratings: next };
     saveSessions(sessions);
+    const missing = stillOpen.flatMap((m) => { const [a, b] = pageRange(m); return Array.from({ length: b - a + 1 }, (_, k) => a + k); }).filter((n) => !next[n]).sort((x, y) => x - y);
     go(missing.find((n) => n > page) ?? missing[0]);
   };
 
@@ -191,7 +207,9 @@ export default function CoranPage() {
           <div className="sticky bottom-[72px] lg:bottom-0 z-30 mt-3 pt-2 pb-2 bg-[#f6f4ef]">
             <div className="flex items-center justify-between gap-2 mb-2">
               <p className="text-[13px] text-[#6b7683]">
-                {getSurahName(item!.surahNumber)} · {scopeLabel(item!)} · {Object.keys(ratings).length}/{range[1] - range[0] + 1} pages validées
+                {item!.bundleId
+                  ? `${bundleTitle(item!)} · ${members.filter((m) => { const [a, b] = pageRange(m); return page >= a && page <= b; }).map((m) => getSurahName(m.surahNumber)).join(' / ') || '—'}`
+                  : `${getSurahName(item!.surahNumber)} · ${scopeLabel(item!)}`} · {required.filter((n) => ratings[n]).length}/{required.length} pages validées
               </p>
               <button onClick={toggleHidden} className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#ece8df] text-[13px] font-semibold" style={{ color: GREEN }}>
                 {hidden ? <Eye size={16} /> : <EyeOff size={16} />}{hidden ? 'Afficher les versets' : 'Cacher les versets'}
@@ -200,13 +218,13 @@ export default function CoranPage() {
             <p className="text-[15px] font-semibold mb-2">Comment était ta révision ?</p>
             <div className="grid grid-cols-3 gap-2">
               {RATINGS.map((r) => (
-                <button key={r.key} onClick={() => validate(r.key)} disabled={page < range[0] || page > range[1]} className="disabled:opacity-40 rounded-xl font-bold" style={{ ...r.style, fontSize: BTN_FONT[zoom], paddingBlock: BTN_PAD[zoom] }}>
+                <button key={r.key} onClick={() => validate(r.key)} disabled={!inBlock(page)} className="disabled:opacity-40 rounded-xl font-bold" style={{ ...r.style, fontSize: BTN_FONT[zoom], paddingBlock: BTN_PAD[zoom] }}>
                   {r.label}
                   {ratings[page] === r.key && ' ✓'}
                 </button>
               ))}
             </div>
-            {page < range[0] || page > range[1] ? <p className="mt-2 text-[12px] text-[#a31d1d]">Cette page est hors du bloc à réviser.</p> : null}
+            {!inBlock(page) ? <p className="mt-2 text-[12px] text-[#a31d1d]">Cette page est hors du bloc à réviser.</p> : null}
           </div>
         )}
       </div>

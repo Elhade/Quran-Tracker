@@ -9,7 +9,7 @@ import ItemSheet from '@/components/ItemSheet';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import {
   addDays, fmtQty, formatLong, levelLoads, loadProfile, totalPerDay, LEVEL_LABEL, LEVEL_STYLE, frequencyLabel, getSurah, isRevisedToday, regularity, todaysItems, tomorrowsItems,
-  scopeLabel, sumPages, workloadLabel, todayISO, type Level, type RevisionItem,
+  scopeLabel, programEntries, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
 } from '@/lib/revision/schedule';
 
 export default function HomePage() {
@@ -22,13 +22,16 @@ export default function HomePage() {
 
   const today = todayISO();
   const data = useMemo(() => {
-    const program = todaysItems(items, today);
-    const done = program.filter((i) => isRevisedToday(i, today)).length;
-    const tomorrow = tomorrowsItems(items, today);
-    const remaining = program.filter((i) => !isRevisedToday(i, today));
+    const programItems = todaysItems(items, today);
+    const program = programEntries(programItems);
+    const allDone = (e: ProgramEntry) => e.members.every((m) => isRevisedToday(m, today));
+    const done = program.filter(allDone).length;
+    const tomorrowItems = tomorrowsItems(items, today);
+    const tomorrow = programEntries(tomorrowItems);
+    const remaining = programItems.filter((i) => !isRevisedToday(i, today));
     return {
-      program, done, tomorrow, tomorrowPages: sumPages(tomorrow), toReview: remaining.length, reg: regularity(items, today),
-      loads: levelLoads(items, levelDays), perDayTotal: totalPerDay(items, levelDays), profile: loadProfile(items, levelDays, today), remainingPages: sumPages(remaining), totalPages: sumPages(program), trackedPages: sumPages(items),
+      program, done, tomorrow, tomorrowPages: sumPages(tomorrowItems), toReview: program.length - done, reg: regularity(items, today),
+      loads: levelLoads(items, levelDays), perDayTotal: totalPerDay(items, levelDays), profile: loadProfile(items, levelDays, today), remainingPages: sumPages(remaining), totalPages: sumPages(programItems), trackedPages: sumPages(items),
     };
   }, [items, levelDays, today]);
 
@@ -38,26 +41,28 @@ export default function HomePage() {
   const openEdit = (item: RevisionItem) => setSheet({ open: true, item, level: item.level });
   const pct = data.program.length ? Math.round((data.done / data.program.length) * 100) : 0;
 
-  const act = (item: RevisionItem) => {
-    if (isRevisedToday(item, today)) return undoToday(item.id);
-    if (started.has(item.id)) {
-      markRevised(item.id);
-      setStarted((s) => { const n = new Set(s); n.delete(item.id); return n; });
-    } else setStarted((s) => new Set(s).add(item.id));
+  const isDone = (e: ProgramEntry) => e.members.every((m) => isRevisedToday(m, today));
+  const act = (e: ProgramEntry) => {
+    if (isDone(e)) return e.members.forEach((m) => undoToday(m.id));
+    if (started.has(e.key)) {
+      e.members.forEach((m) => { if (!isRevisedToday(m, today)) markRevised(m.id); });
+      setStarted((s) => { const n = new Set(s); n.delete(e.key); return n; });
+    } else setStarted((s) => new Set(s).add(e.key));
   };
 
-  const actionBtn = (item: RevisionItem, wrap: string, className: string) => {
-    const done = isRevisedToday(item, today);
-    const going = started.has(item.id);
+  const actionBtn = (e: ProgramEntry, wrap: string, className: string) => {
+    const done = isDone(e);
+    const going = started.has(e.key);
+    const next = e.members.find((m) => !isRevisedToday(m, today)) ?? e.lead;
     return (
       <div className={`flex gap-2 ${wrap}`}>
         {!done && (
-          <Link href={`/coran?item=${encodeURIComponent(item.id)}`} className={`flex items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold border border-[#cfe0d8] ${className}`} style={{ color: GREEN }}>
+          <Link href={`/coran?item=${encodeURIComponent(next.id)}`} className={`flex items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold border border-[#cfe0d8] ${className}`} style={{ color: GREEN }}>
             <BookOpen size={16} /> Lire
           </Link>
         )}
         <button
-          onClick={() => act(item)}
+          onClick={() => act(e)}
           className={`flex items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold ${className}`}
           style={done ? { background: '#e6f1ec', color: GREEN } : { background: GREEN, color: '#fff' }}
         >
@@ -67,10 +72,10 @@ export default function HomePage() {
     );
   };
 
-  const sub = (item: RevisionItem) => (
+  const sub = (e: ProgramEntry) => (
     <span className="flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[13px] text-[#6b7683]">
-      <span className="flex items-center gap-1.5"><RefreshCw size={13} />{frequencyLabel(levelDays[item.level])}</span>
-      <span className="flex items-center gap-1.5"><FileText size={13} />{scopeLabel(item)}</span>
+      <span className="flex items-center gap-1.5"><RefreshCw size={13} />{frequencyLabel(levelDays[e.lead.level])}</span>
+      <span className="flex items-center gap-1.5"><FileText size={13} />{entryScope(e)}</span>
     </span>
   );
 
@@ -97,17 +102,17 @@ export default function HomePage() {
       </p>
       {data.tomorrow.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">Rien de prévu demain.</p>}
       <div className="divide-y divide-[#eee9df]">
-        {data.tomorrow.map((item, idx) => {
-          const ahead = isRevisedToday(item, today);
+        {data.tomorrow.map((e, idx) => {
+          const ahead = isDone(e);
           return (
-            <div key={item.id} className="flex items-center gap-3 py-3.5">
+            <div key={e.key} className="flex items-center gap-3 py-3.5">
               <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
               <div className="flex-1 min-w-0">
-                <div className="text-[16px] font-bold truncate">{getSurah(item.surahNumber)?.name}</div>
-                <div className="text-[13px] text-[#6b7683]">{scopeLabel(item)}</div>
+                <div className="text-[16px] font-bold truncate">{entryTitle(e)}</div>
+                <div className="text-[13px] text-[#6b7683]">{entryScope(e)}</div>
               </div>
               <button
-                onClick={() => (ahead ? undoToday(item.id) : markRevised(item.id))}
+                onClick={() => e.members.forEach((m) => (ahead ? undoToday(m.id) : isRevisedToday(m, today) || markRevised(m.id)))}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold shrink-0"
                 style={ahead ? { background: '#e6f1ec', color: GREEN } : { background: GREEN, color: '#fff' }}
               >
@@ -189,19 +194,19 @@ export default function HomePage() {
             <h2 className="text-[22px] font-bold mb-3">À réviser</h2>
             {data.program.length === 0 && <p className="text-[14px] text-[#6b7683]">Rien à réviser aujourd’hui 🎉</p>}
             <div className="space-y-3">
-              {data.program.map((item, idx) => (
-                <div key={item.id} className="bg-white rounded-2xl border border-black/5 p-4 shadow-sm">
+              {data.program.map((e, idx) => (
+                <div key={e.key} className="bg-white rounded-2xl border border-black/5 p-4 shadow-sm">
                   <div className="flex gap-3">
                     <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="text-[18px] font-bold">{getSurah(item.surahNumber)?.name}</span>
-                        <LevelBadge level={item.level} />
+                        <span className="text-[18px] font-bold">{entryTitle(e)}</span>
+                        <LevelBadge level={e.lead.level} />
                       </div>
-                      {sub(item)}
+                      {sub(e)}
                     </div>
                   </div>
-                  {actionBtn(item, 'mt-3', 'flex-1 py-3')}
+                  {actionBtn(e, 'mt-3', 'flex-1 py-3')}
                 </div>
               ))}
             </div>
@@ -218,17 +223,17 @@ export default function HomePage() {
               </div>
               {data.program.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">Rien à réviser aujourd’hui 🎉</p>}
               <div className="divide-y divide-[#eee9df]">
-                {data.program.map((item, idx) => (
-                  <div key={item.id} className="flex items-center gap-4 py-4">
+                {data.program.map((e, idx) => (
+                  <div key={e.key} className="flex items-center gap-4 py-4">
                     <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-[18px] font-bold">{getSurah(item.surahNumber)?.name}</span>
-                        <LevelBadge level={item.level} />
+                        <span className="text-[18px] font-bold">{entryTitle(e)}</span>
+                        <LevelBadge level={e.lead.level} />
                       </div>
-                      {sub(item)}
+                      {sub(e)}
                     </div>
-                    {actionBtn(item, '', 'w-[110px] py-3')}
+                    {actionBtn(e, '', 'w-[110px] py-3')}
                   </div>
                 ))}
               </div>

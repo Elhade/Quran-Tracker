@@ -1,4 +1,4 @@
-import { SURAHS, RUBS, unitPageRange } from '@/data/quran/quran-structure';
+import { SURAHS, RUBS, unitPageRange, unitSurahs } from '@/data/quran/quran-structure';
 
 export type Level = 'nouveau' | 'intermediaire' | 'ancien';
 export type Split =
@@ -21,6 +21,8 @@ export interface RevisionItem {
   partIndex?: number;
   partCount?: number;
   origin?: { split: Split; from?: number; to?: number; part?: number };
+  // a juz / hizb spanning several surahs is stored as one item per surah, sharing this id (same due date, one card)
+  bundleId?: string;
   createdAt: string;
 }
 
@@ -78,6 +80,62 @@ export function rangeBounds(split: Split, surahNumber: number): [number, number]
 
 const ORD_F = ['', '1re', '2e', '3e', '4e'];
 const ORD_M = ['', '1er', '2e', '3e', '4e'];
+
+/** Title of a juz/hizb bundle, e.g. "Juz 4" or "Hizb 7 – 8". */
+export function bundleTitle(item: RevisionItem): string {
+  const word = item.split === 'hizb' ? 'Hizb' : 'Juz';
+  const f = item.from ?? 1, t = item.to ?? f;
+  return f === t ? `${word} ${f}` : `${word} ${f} – ${t}`;
+}
+
+/** Above this many surahs, a juz/hizb is shown as gauges of its hizb/rub' instead of surah by surah. */
+export const MAX_NAMED_SURAHS = 5;
+
+export interface SubUnit { label: string; surahs: number[]; pages: number }
+
+/** Hizb of a juz (or rub' of a hizb) with the surahs each holds; null when the bundle is small enough to list its surahs. */
+export function compactUnits(scope: { split: Split; from?: number; to?: number }): SubUnit[] | null {
+  if (scope.split !== 'juz' && scope.split !== 'hizb') return null;
+  const from = scope.from ?? 1, to = scope.to ?? from;
+  if (unitSurahs(scope.split, from, to).length <= MAX_NAMED_SURAHS) return null;
+  const sub = scope.split === 'juz' ? 'hizb' : 'rub';
+  const k = scope.split === 'juz' ? 2 : 4;
+  return Array.from({ length: (to - from + 1) * k }, (_, i) => {
+    const n = (from - 1) * k + 1 + i;
+    const [a, b] = unitPageRange(sub, n);
+    return { label: sub === 'hizb' ? `Hizb ${n}` : `Rub' ${n}`, surahs: unitSurahs(sub, n).map((u) => u.surahNumber), pages: b - a + 1 };
+  });
+}
+
+/** One line of a daily list: a plain item, or all the surah segments of a juz/hizb bundle together. */
+export interface ProgramEntry { key: string; lead: RevisionItem; members: RevisionItem[] }
+
+export function programEntries(list: RevisionItem[]): ProgramEntry[] {
+  const seen = new Set<string>();
+  return list.flatMap((i) => {
+    if (!i.bundleId) return [{ key: i.id, lead: i, members: [i] }];
+    if (seen.has(i.bundleId)) return [];
+    seen.add(i.bundleId);
+    const members = list.filter((m) => m.bundleId === i.bundleId).sort((a, b) => a.surahNumber - b.surahNumber);
+    return [{ key: i.bundleId, lead: members[0], members }];
+  });
+}
+
+export const entryTitle = (e: ProgramEntry): string =>
+  e.lead.bundleId ? bundleTitle(e.lead) : getSurah(e.lead.surahNumber)?.name ?? `Sourate ${e.lead.surahNumber}`;
+
+/** Sub-line of an entry: its portion, or the surahs of a bundle. */
+export function entryScope(e: ProgramEntry): string {
+  if (!e.lead.bundleId) return scopeLabel(e.lead);
+  const names = e.members.length <= 3 ? e.members.map((m) => getSurah(m.surahNumber)?.name).join(' · ') : `${e.members.length} sourates`;
+  return `${names} · ${e.members.reduce((n, m) => n + pagesCount(m), 0)} p`;
+}
+
+/** Every item of the same bundle (or the item alone). */
+export const bundleMembers = (items: RevisionItem[], id: string): RevisionItem[] => {
+  const it = items.find((i) => i.id === id);
+  return it?.bundleId ? items.filter((i) => i.bundleId === it.bundleId) : it ? [it] : [];
+};
 
 export function scopeLabel(item: RevisionItem): string {
   const base = scopeBase(item);
@@ -262,7 +320,24 @@ export const PAGES_PER_JUZ = TOTAL_PAGES / 30;
  * so a juz/hizb/rub' item weighs exactly 2 / 1 / 0.25 hizb whatever its real page count. The real pages to
  * read are given by pageRange().
  */
+const bundleWeights = new Map<string, number>();
+/** Weight of one surah segment of a juz/hizb bundle: the unit's nominal size shared out by real pages. */
+function bundleSegmentPages(item: RevisionItem): number {
+  const split = item.split as 'juz' | 'hizb';
+  const from = item.from ?? 1, to = item.to ?? from;
+  const key = `${split}:${from}:${to}:${item.surahNumber}`;
+  const hit = bundleWeights.get(key);
+  if (hit != null) return hit;
+  const nominal = (to - from + 1) * (split === 'juz' ? PAGES_PER_JUZ : PAGES_PER_HIZB);
+  const pagesOf = (n: number) => { const [a, b] = pageRange({ surahNumber: n, split, from, to }); return b - a + 1; };
+  const total = unitSurahs(split, from, to).reduce((n, u) => n + pagesOf(u.surahNumber), 0);
+  const w = total > 0 ? (nominal * pagesOf(item.surahNumber)) / total : nominal;
+  bundleWeights.set(key, w);
+  return w;
+}
+
 export function itemPages(item: RevisionItem): number {
+  if (item.bundleId && (item.split === 'juz' || item.split === 'hizb')) return bundleSegmentPages(item);
   const s = getSurah(item.surahNumber);
   const surahPages = s ? s.pageEnd - s.pageStart + 1 : 1;
   const span = (item.to ?? 0) - (item.from ?? 0) + 1;
@@ -401,18 +476,28 @@ export function placeGroup(existing: RevisionItem[], parts: RevisionItem[], days
 export function rebalanceAll(items: RevisionItem[], days: LevelDays, today: string): RevisionItem[] {
   const horizon = hyperperiod(days);
   const lockedGroups = new Set(items.filter((i) => i.groupId && i.lastMark?.date === today).map((i) => i.groupId!));
-  const isFixed = (i: RevisionItem) => i.lastMark?.date === today || (!!i.groupId && lockedGroups.has(i.groupId));
+  const lockedBundles = new Set(items.filter((i) => i.bundleId && i.lastMark?.date === today).map((i) => i.bundleId!));
+  const isFixed = (i: RevisionItem) => i.lastMark?.date === today || (!!i.groupId && lockedGroups.has(i.groupId)) || (!!i.bundleId && lockedBundles.has(i.bundleId));
   const fixed = items.filter(isFixed);
 
   interface Unit { items: RevisionItem[]; c: number; po: number[]; pages: number[] }
   const byGroup = new Map<string, RevisionItem[]>();
+  const byBundle = new Map<string, RevisionItem[]>();
   const units: Unit[] = [];
   items.filter((i) => !isFixed(i)).forEach((i) => {
-    if (i.groupId) {
+    if (i.bundleId && !i.groupId) {
+      const list = byBundle.get(i.bundleId) ?? [];
+      list.push(i);
+      byBundle.set(i.bundleId, list);
+    } else if (i.groupId) {
       const list = byGroup.get(i.groupId) ?? [];
       list.push(i);
       byGroup.set(i.groupId, list);
     } else units.push({ items: [i], c: Math.max(1, days[i.level]), po: [0], pages: [itemPages(i)] });
+  });
+  // the surah segments of a juz/hizb are read together: same offset, same day
+  byBundle.forEach((list) => {
+    units.push({ items: list, c: Math.max(1, days[list[0].level]), po: list.map(() => 0), pages: list.map(itemPages) });
   });
   byGroup.forEach((list) => {
     list.sort((x, y) => (x.partIndex ?? 0) - (y.partIndex ?? 0));
@@ -523,7 +608,7 @@ const chosenScope = (i: RevisionItem) => (i.origin ? { ...i, ...i.origin } : i);
  */
 export function placementConflict(
   items: RevisionItem[],
-  cand: { surahNumber: number; level: Level; split: Split; from?: number; to?: number; part?: number },
+  cand: { surahNumber: number; level: Level; split: Split; from?: number; to?: number; part?: number; bundleId?: string },
   ignoreId?: string
 ): string | null {
   const ignored = ignoreId ? items.find((i) => i.id === ignoreId) : undefined;
@@ -533,14 +618,32 @@ export function placementConflict(
     .filter((i) => i.surahNumber === cand.surahNumber);
   if (others.length === 0) return null;
   const name = getSurah(cand.surahNumber)?.name ?? `Sourate ${cand.surahNumber}`;
-  if (others.some((o) => o.level === cand.level)) return `${name} est déjà dans le tableau « ${LEVEL_LABEL[cand.level]} ».`;
+  // two segments of juz/hizb bundles may share a surah (juz 3 and 4 both hold Al-Imran) as long as the juz/hizb differ
+  const bundlePair = (o: RevisionItem) => !!cand.bundleId && !!o.bundleId && o.bundleId !== cand.bundleId;
+  const sameLevel = others.filter((o) => o.level === cand.level);
+  if (sameLevel.some((o) => !bundlePair(o))) return `${name} est déjà dans le tableau « ${LEVEL_LABEL[cand.level]} ».`;
   const full = others.find((o) => o.split === 'sourate');
   if (full) return `${name} est déjà entière dans « ${LEVEL_LABEL[full.level]} ». Retirez-la avant de la découper.`;
   if (cand.split === 'sourate') return `${name} est déjà découpée dans un autre tableau : une sourate entière ne peut être que dans un seul tableau.`;
   const [c0, c1] = pageRange(cand);
-  const clash = others.find((o) => { const [a, b] = pageRange(o); return a <= c1 && c0 <= b; });
+  const clash = others.find((o) => {
+    if (bundlePair(o)) return rubSpansOverlap(cand, o); // exact: the page shared by two consecutive juz is not an overlap
+    const [a, b] = pageRange(o);
+    return a <= c1 && c0 <= b;
+  });
   if (clash) return `Cette partie de ${name} chevauche celle déjà dans « ${LEVEL_LABEL[clash.level]} ».`;
   return null;
+}
+
+/** Rub' range (1–240) covered by a juz / hizb scope. */
+function rubSpan(s: { split: Split; from?: number; to?: number }): [number, number] {
+  const k = s.split === 'juz' ? 8 : s.split === 'hizb' ? 4 : 1;
+  const f = s.from ?? 1, t = s.to ?? f;
+  return [(f - 1) * k + 1, t * k];
+}
+function rubSpansOverlap(a: { split: Split; from?: number; to?: number }, b: { split: Split; from?: number; to?: number }): boolean {
+  const [a0, a1] = rubSpan(a), [b0, b1] = rubSpan(b);
+  return a0 <= b1 && b0 <= a1;
 }
 
 /** The block of the same surah already sitting in `level`, if it can be regrouped with `sourceId` (touching or overlapping pages). */
@@ -677,7 +780,7 @@ export function normalizeSplits(items: RevisionItem[], days: LevelDays, today: s
     if (!wanted(first.level, total[1] - total[0] + 1)) out = mergeGroup(out, g);
   });
 
-  out.filter((i) => !i.groupId && wanted(i.level, itemPages(i))).forEach((item) => {
+  out.filter((i) => !i.groupId && !i.bundleId && wanted(i.level, itemPages(i))).forEach((item) => {
     const parts = cutIntoParts(item);
     const doneToday = item.lastMark?.date === today;
     const rest = out.filter((i) => i.id !== item.id);

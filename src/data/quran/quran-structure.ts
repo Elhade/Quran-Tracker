@@ -47,4 +47,28 @@ export function unitPageRange(unit: RubUnit, from: number, to: number = from): [
   return [first, next.startsPageTop ? next.pageStart - 1 : next.pageStart];
 }
 
+export interface UnitSurah { surahNumber: number; fromAyah: number; toAyah: number }
+
+/** Sourates (et versets) couverts par les juz / hizb / rub' `from`…`to`, dans l'ordre du mushaf. */
+export function unitSurahs(unit: RubUnit, from: number, to: number = from): UnitSurah[] {
+  const { startIdx, endIdx } = unitBounds(unit, from, to);
+  const first = RUBS[startIdx];
+  let lastSurah = 114;
+  let lastAyah = SURAHS[113].verseCount;
+  if (endIdx < 240) {
+    const n = RUBS[endIdx];
+    if (n.startAyah === 1) { lastSurah = n.startSurah - 1; lastAyah = SURAHS[lastSurah - 1].verseCount; }
+    else { lastSurah = n.startSurah; lastAyah = n.startAyah - 1; }
+  }
+  const out: UnitSurah[] = [];
+  for (let s = first.startSurah; s <= lastSurah; s++) {
+    out.push({
+      surahNumber: s,
+      fromAyah: s === first.startSurah ? first.startAyah : 1,
+      toAyah: s === lastSurah ? lastAyah : SURAHS[s - 1].verseCount,
+    });
+  }
+  return out;
+}
+
 export { SURAHS };

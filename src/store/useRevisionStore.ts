@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
-  DEFAULT_LEVEL_DAYS, DEFAULT_SPLIT_HIZB, LEVELS, MAX_CYCLE, addDays, autoCycles, itemPages, loadProfile, pageRange, unionScope, mergeGroup, normalizeSplits, pickSlot, placeGroup, rebalanceAll, todayISO,
+  DEFAULT_LEVEL_DAYS, DEFAULT_SPLIT_HIZB, LEVELS, MAX_CYCLE, addDays, autoCycles, itemPages, loadProfile, pageRange, unionScope, mergeGroup, normalizeSplits, bundleMembers, pickSlot, placeGroup, rebalanceAll, todayISO,
   type Level, type LevelDays, type RevisionItem,
 } from '@/lib/revision/schedule';
 
@@ -15,6 +15,8 @@ interface RevisionState {
   levelDays: LevelDays;
   plan: Plan;
   addItem: (item: Omit<RevisionItem, 'id' | 'history' | 'createdAt' | 'due' | 'lastMark'>) => void;
+  /** Add a juz/hizb as one item per surah it spans, all on the same day. */
+  addBundle: (segments: Omit<RevisionItem, 'id' | 'history' | 'createdAt' | 'due' | 'lastMark' | 'bundleId'>[]) => void;
   updateItem: (id: string, patch: Partial<Omit<RevisionItem, 'id'>>) => void;
   removeItem: (id: string) => void;
   setLevel: (id: string, level: Level) => void;
@@ -51,6 +53,7 @@ function applyPlan(state: Slice): Slice {
 
 const groupOf = (items: RevisionItem[], id: string) => {
   const it = items.find((i) => i.id === id);
+  if (it?.bundleId) return bundleMembers(items, id);
   return it?.groupId ? items.filter((i) => i.groupId === it.groupId) : it ? [it] : [];
 };
 
@@ -70,6 +73,20 @@ export const useRevisionStore = create<RevisionState>()(
             id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           };
           return applyPlan({ ...s, items: [...s.items, created] });
+        }),
+
+      addBundle: (segments) =>
+        set((s) => {
+          if (segments.length === 0) return s;
+          const today = todayISO();
+          const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          const bundleId = segments.length > 1 ? `bun-${stamp}` : undefined;
+          const drafts = segments.map((seg, k) => ({
+            ...seg, bundleId, history: [] as string[], createdAt: today, due: '', id: `rev-${stamp}-${k}`,
+          }));
+          const pages = drafts.reduce((n, d) => n + itemPages(d), 0);
+          const due = pickSlot(s.items, segments[0].level, s.levelDays, today, undefined, pages);
+          return applyPlan({ ...s, items: [...s.items, ...drafts.map((d) => ({ ...d, due }))] });
         }),
 
       updateItem: (id, patch) =>
@@ -98,6 +115,13 @@ export const useRevisionStore = create<RevisionState>()(
         set((s) => {
           const ids = new Set(groupOf(s.items, id).map((i) => i.id));
           let items = s.items;
+          const moved = items.find((i) => i.id === id);
+          if (moved?.bundleId) {
+            const members = items.filter((i) => ids.has(i.id));
+            const due = pickSlot(items.filter((i) => !ids.has(i.id)), level, s.levelDays, todayISO(), undefined, members.reduce((n, m) => n + itemPages(m), 0));
+            items = items.map((i) => (ids.has(i.id) ? { ...i, level, due, lastMark: undefined } : i));
+            return applyPlan({ ...s, items });
+          }
           items.filter((i) => ids.has(i.id)).forEach((part) => {
             const due = pickSlot(items, level, s.levelDays, todayISO(), part.id, itemPages(part));
             items = items.map((i) => (i.id === part.id ? { ...i, level, due, lastMark: undefined } : i));
