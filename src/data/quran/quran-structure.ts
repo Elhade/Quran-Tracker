@@ -1,55 +1,50 @@
-import { JUZS } from './juz';
-import { HIZBS } from './hizb';
-import { RUBS } from './rub';
 import { SURAHS } from './surahs';
-import type { QuranSection, SectionType } from '../../types/quran';
+import { RUB_STARTS } from './rub-starts';
 
-export function getSectionById(id: string): QuranSection | undefined {
-  if (id.startsWith('juz-')) return JUZS.find(j => j.id === id);
-  if (id.startsWith('hizb-')) return HIZBS.find(h => h.id === id);
-  if (id.startsWith('rub-')) return RUBS.find(r => r.id === id);
-  if (id.startsWith('surah-')) return SURAHS.find(s => s.id === id);
-  return undefined;
+/** Début d'un rub' (1–240). Hizb et juz se déduisent du numéro de rub'. */
+export interface Rub {
+  number: number;
+  hizbNumber: number;
+  juzNumber: number;
+  pageStart: number;
+  startSurah: number;
+  startAyah: number;
+  /** true si le rub' commence au tout début d'une page (sinon la page est partagée avec le rub' précédent). */
+  startsPageTop: boolean;
 }
 
-export function getSectionsByType(type: SectionType): QuranSection[] {
-  switch (type) {
-    case 'juz': return JUZS;
-    case 'hizb': return HIZBS;
-    case 'rub': return RUBS;
-    case 'sourate': return SURAHS;
-    default: return [];
-  }
+export const RUBS: Rub[] = RUB_STARTS.map(([pageStart, startSurah, startAyah, top], i) => ({
+  number: i + 1,
+  hizbNumber: Math.ceil((i + 1) / 4),
+  juzNumber: Math.ceil((i + 1) / 8),
+  pageStart,
+  startSurah,
+  startAyah,
+  startsPageTop: top === 1,
+}));
+
+export const hizbOfRub = (rub: number) => Math.ceil(rub / 4);
+export const juzOfRub = (rub: number) => Math.ceil(rub / 8);
+
+export type RubUnit = 'juz' | 'hizb' | 'rub';
+const RUBS_PER_UNIT: Record<RubUnit, number> = { juz: 8, hizb: 4, rub: 1 };
+const TOTAL_PAGES = 604;
+
+function unitBounds(unit: RubUnit, from: number, to: number) {
+  const k = RUBS_PER_UNIT[unit];
+  const max = 240 / k;
+  const a = Math.min(max, Math.max(1, Math.round(from)));
+  const b = Math.min(max, Math.max(a, Math.round(to)));
+  return { startIdx: (a - 1) * k, endIdx: b * k }; // endIdx = index of the first rub' after the range (240 = end of the Quran)
 }
 
-export function getHizbsForJuz(juzNumber: number): typeof HIZBS {
-  return HIZBS.filter(h => h.juzNumber === juzNumber);
+/** Pages à lire pour les juz / hizb / rub' `from`…`to` (la page partagée avec l'unité suivante est incluse). */
+export function unitPageRange(unit: RubUnit, from: number, to: number = from): [number, number] {
+  const { startIdx, endIdx } = unitBounds(unit, from, to);
+  const first = RUBS[startIdx].pageStart;
+  if (endIdx >= 240) return [first, TOTAL_PAGES];
+  const next = RUBS[endIdx];
+  return [first, next.startsPageTop ? next.pageStart - 1 : next.pageStart];
 }
 
-export function getRubsForHizb(hizbNumber: number): typeof RUBS {
-  return RUBS.filter(r => r.hizbNumber === hizbNumber);
-}
-
-export function getHizbsForSurah(surah: { pageStart: number; pageEnd: number }): typeof HIZBS {
-  return HIZBS.filter(h => h.pageStart <= surah.pageEnd && h.pageEnd >= surah.pageStart);
-}
-
-export function getJuzsForSurah(surah: { pageStart: number; pageEnd: number }): typeof JUZS {
-  const hizbsForSurah = getHizbsForSurah(surah);
-  const juzNumbers = new Set(hizbsForSurah.map(h => h.juzNumber));
-  return JUZS.filter(j => juzNumbers.has(j.number));
-}
-
-export function getRubsForSurah(surahNumber: number): typeof RUBS {
-  return RUBS.filter(r => r.startSurah === surahNumber);
-}
-
-export function getSurahHierarchyMode(surah: { pageStart: number; pageEnd: number }): 'multi-juz' | 'multi-hizb' | 'single' {
-  const juzs = getJuzsForSurah(surah);
-  if (juzs.length > 1) return 'multi-juz';
-  const hizbs = getHizbsForSurah(surah);
-  if (hizbs.length > 1) return 'multi-hizb';
-  return 'single';
-}
-
-export { JUZS, HIZBS, RUBS, SURAHS };
+export { SURAHS };

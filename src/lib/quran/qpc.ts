@@ -83,28 +83,3 @@ export function loadPage(page: number): Promise<QpcPage> {
 }
 
 export const clampPage = (n: number) => Math.min(TOTAL_PAGES, Math.max(1, Math.round(n) || 1));
-
-// ---- tajweed colours: the v4 fonts carry a 6-entry COLR palette, overridable with @font-palette-values ----
-export const PALETTE_LABELS = ['Texte', 'Lettres muettes', 'Rouge', 'Orange', 'Doré'] as const;
-// palette entries 1 and 2 are two near-identical greys: we expose them as one setting
-export type TajweedColors = [string, string, string, string, string];
-export const DEFAULT_COLORS: TajweedColors = ['#000000', '#a5a5a5', '#b50000', '#ff7b00', '#ce9e00'];
-export const MONO_COLORS: TajweedColors = ['#000000', '#000000', '#000000', '#000000', '#000000'];
-
-const paletteName = (page: number) => `--qpc-p${page}`;
-export const paletteOf = (page: number) => paletteName(page);
-
-const registered = new Map<number, TajweedColors>();
-let styleEl: HTMLStyleElement | null = null;
-
-export function registerPalette(page: number, c: TajweedColors) {
-  registered.set(page, c);
-  if (!styleEl) {
-    styleEl = document.createElement('style');
-    styleEl.id = 'qpc-palettes';
-    document.head.appendChild(styleEl);
-  }
-  styleEl.textContent = Array.from(registered.entries())
-    .map(([n, k]) => `@font-palette-values ${paletteName(n)} { font-family: ${fontFamily(n)}; override-colors: 0 ${k[0]}, 1 ${k[1]}, 2 ${k[1]}, 3 ${k[2]}, 4 ${k[3]}, 5 ${k[4]}; }`)
-    .join('\n');
-}

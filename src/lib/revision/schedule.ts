@@ -1,5 +1,4 @@
-import { SURAHS } from '@/data/quran/quran-structure';
-import { RUBS } from '@/data/quran/rub';
+import { SURAHS, RUBS, unitPageRange } from '@/data/quran/quran-structure';
 
 export type Level = 'nouveau' | 'intermediaire' | 'ancien';
 export type Split =
@@ -82,7 +81,7 @@ const ORD_M = ['', '1er', '2e', '3e', '4e'];
 
 export function scopeLabel(item: RevisionItem): string {
   const base = scopeBase(item);
-  if (!item.groupId && item.split === 'sourate') return base;
+  if (!item.groupId && item.split === 'sourate') return `${base} · ${pagesLabel(item)}`;
   const v = verseLabel(item);
   return v ? `${base} · ${v}` : base;
 }
@@ -141,11 +140,23 @@ export function verseRange(scope: { surahNumber: number; split: Split; from?: nu
   return [first, last];
 }
 
-/** e.g. "v. 152 – 170" ("≈" when the verses are worked out from pages). */
+/** Number of mushaf pages a block covers. */
+export function pagesCount(scope: { surahNumber: number; split: Split; from?: number; to?: number; part?: number }): number {
+  const [a, b] = pageRange(scope);
+  return b - a + 1;
+}
+
+/** e.g. "15 p" */
+export function pagesLabel(scope: { surahNumber: number; split: Split; from?: number; to?: number; part?: number }): string {
+  return `${pagesCount(scope)} p`;
+}
+
+/** e.g. "v. 152 – 170 · 4 p" ("≈" when the verses are worked out from pages). */
 export function verseLabel(scope: { surahNumber: number; split: Split; from?: number; to?: number; part?: number }): string {
   const [a, b] = verseRange(scope);
-  const approx = scope.split === 'verset' ? '' : '≈ ';
-  return a === b ? `${approx}v. ${a}` : `${approx}v. ${a} – ${b}`;
+  const approx = scope.split === 'verset' || scope.split === 'sourate' ? '' : '≈ ';
+  const verses = a === b ? `${approx}v. ${a}` : `${approx}v. ${a} – ${b}`;
+  return `${verses} · ${pagesLabel(scope)}`;
 }
 
 export function frequencyLabel(days: number): string {
@@ -242,10 +253,15 @@ export function currentStreak(items: RevisionItem[], today: string): number {
 
 // ---- workload (in pages / hizb / juz) ----
 const TOTAL_PAGES = 604;
+/** Unit of workload: 1 hizb = 1/60 of the mushaf (not the real page count of a given hizb, which varies 9–14). */
 export const PAGES_PER_HIZB = TOTAL_PAGES / 60;
 export const PAGES_PER_JUZ = TOTAL_PAGES / 30;
 
-/** Approximate number of mushaf pages covered by an item. */
+/**
+ * Workload of an item, in "page-equivalents". A hizb is by definition 1/60 of the Quran (PAGES_PER_HIZB),
+ * so a juz/hizb/rub' item weighs exactly 2 / 1 / 0.25 hizb whatever its real page count. The real pages to
+ * read are given by pageRange().
+ */
 export function itemPages(item: RevisionItem): number {
   const s = getSurah(item.surahNumber);
   const surahPages = s ? s.pageEnd - s.pageStart + 1 : 1;
@@ -586,9 +602,15 @@ export function pageRange(scope: { surahNumber: number; split: Split; from?: num
       const v = s?.verseCount ?? 1;
       return clamp(ps + Math.floor(((from - 1) / v) * sp), ps + Math.ceil((to / v) * sp) - 1);
     }
-    case 'juz':  return clamp((from - 1) * PAGES_PER_JUZ + 1, to * PAGES_PER_JUZ);
-    case 'hizb': return clamp((from - 1) * PAGES_PER_HIZB + 1, to * PAGES_PER_HIZB);
-    case 'rub':  return clamp((from - 1) * (PAGES_PER_HIZB / 4) + 1, to * (PAGES_PER_HIZB / 4));
+    case 'juz':
+    case 'hizb':
+    case 'rub': {
+      // a juz/hizb/rub' of a surah only covers the pages of that surah (not the neighbouring surahs sharing the unit)
+      const [a, b] = unitPageRange(scope.split, from, to);
+      const lo = Math.max(a, ps), hi = Math.min(b, pe);
+      if (lo <= hi) return [lo, hi];
+      return b < ps ? [ps, ps] : [pe, pe]; // unit entirely outside the surah: nearest page of the surah
+    }
     case 'moitie': return frac(scope.part ?? 1, 2);
     case 'tiers':  return frac(scope.part ?? 1, 3);
     case 'quart':  return frac(scope.part ?? 1, 4);

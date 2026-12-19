@@ -1,16 +1,20 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { loadPage, loadPageFont, fontFamily, registerPalette, paletteOf, DEFAULT_COLORS, type QpcPage, type TajweedColors } from '@/lib/quran/qpc';
+import { loadPage, loadPageFont, fontFamily, type QpcPage } from '@/lib/quran/qpc';
 import { SURAHS } from '@/data/quran/surahs';
 
 const NO_BASMALA = new Set([1, 9]);
 // pages 1-2 are the short, centred opening pages of the mushaf
 const CENTERED = (page: number) => page <= 2;
 
-export default function QuranPage({ page, onLoaded, colors = DEFAULT_COLORS }: { page: number; onLoaded?: (p: QpcPage) => void; colors?: TajweedColors }) {
+export default function QuranPage({ page, onLoaded, hideText = false }: { page: number; onLoaded?: (p: QpcPage) => void; hideText?: boolean }) {
   const [data, setData] = useState<QpcPage | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
+  // verses the reader uncovered by tapping them while the text is hidden
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  useEffect(() => { setRevealed(new Set()); }, [page, hideText]);
+  const reveal = (key: string) => setRevealed((r) => new Set(r).add(key));
 
   useEffect(() => {
     let cancelled = false;
@@ -31,7 +35,6 @@ export default function QuranPage({ page, onLoaded, colors = DEFAULT_COLORS }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
-  useEffect(() => { registerPalette(page, colors); }, [page, colors]);
 
   if (error) return <div className="py-20 text-center text-[14px] text-[#6b7683]">Impossible de charger la page {page}. Vérifiez votre connexion.</div>;
   if (!data || !ready) return <div className="py-20 text-center text-[14px] text-[#6b7683]">Chargement…</div>;
@@ -68,9 +71,19 @@ export default function QuranPage({ page, onLoaded, colors = DEFAULT_COLORS }: {
         key={n}
         dir="rtl"
         className="flex whitespace-nowrap"
-        style={{ fontFamily: `${fontFamily(page)}, var(--font-amiri)`, fontPalette: paletteOf(page), lineHeight: 1.9, justifyContent: centered ? 'center' : 'space-between', gap: centered ? '0.4em' : undefined }}
+        style={{ fontFamily: `${fontFamily(page)}, var(--font-amiri)`, lineHeight: 1.9, justifyContent: centered ? 'center' : 'space-between', gap: centered ? '0.4em' : undefined }}
       >
-        {line.words.map((w, i) => <span key={i}>{w.glyph}</span>)}
+        {line.words.map((w, i) => {
+          // hidden: the words are blurred (layout unchanged), the verse-end numbers stay sharp
+          const hide = hideText && !w.isEnd && !revealed.has(w.verseKey);
+          return (
+            <span
+              key={i}
+              onClick={hideText ? () => reveal(w.verseKey) : undefined}
+              style={{ filter: hide ? 'blur(0.28em)' : undefined, cursor: hideText ? 'pointer' : undefined }}
+            >{w.glyph}</span>
+          );
+        })}
       </div>
     );
   }

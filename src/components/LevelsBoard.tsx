@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pencil, GripVertical, Plus, Layers } from 'lucide-react';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import {
-  LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeCandidate, fmtQty, levelLoads, LEVEL_STYLE, frequencyLabel, formatFull, getSurah, lastRevision, scopeLabel,
+  LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeCandidate, fmtQty, levelLoads, LEVEL_STYLE, frequencyLabel, formatFull, getSurah, lastRevision, scopeLabel, pagesLabel,
   todayISO, diffDays, relativeDays, type Level, type RevisionItem,
 } from '@/lib/revision/schedule';
 
@@ -37,8 +37,8 @@ export default function LevelsBoard({ items, onEdit, onAdd }: Props) {
     const last = parts.map(lastRevision).filter((d): d is string => !!d).sort().slice(-1)[0] ?? null;
     const grouped = parts.length > 1 || !!item.groupId;
     const scope = grouped && item.origin ? { ...item, ...item.origin, groupId: undefined } : item;
-    // a whole surah needs no caption: only partial blocks show their portion
-    const label = scope.split === 'sourate' ? '' : scopeLabel(scope);
+    // a whole surah shows its page count only; partial blocks show their portion (verses · pages)
+    const label = scope.split === 'sourate' ? pagesLabel(scope) : scopeLabel(scope);
     return (
       <div
         key={item.groupId ?? item.id}

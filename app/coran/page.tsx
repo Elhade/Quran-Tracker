@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Palette } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Eye, EyeOff } from 'lucide-react';
 import AppShell, { GREEN } from '@/components/AppShell';
 import QuranPage from '@/components/QuranPage';
-import { clampPage, TOTAL_PAGES, DEFAULT_COLORS, MONO_COLORS, PALETTE_LABELS, type QpcPage, type TajweedColors } from '@/lib/quran/qpc';
-import { SURAHS } from '@/data/quran/surahs';
+import { clampPage, TOTAL_PAGES, type QpcPage } from '@/lib/quran/qpc';
+import { SURAHS, RUBS } from '@/data/quran/quran-structure';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import { isRevisedToday, pageRange, scopeLabel, todayISO } from '@/lib/revision/schedule';
 
@@ -26,17 +26,18 @@ const BTN_FONT = [16, 18, 21, 24];
 const BTN_PAD = [14, 17, 21, 26];
 const ZOOM_KEY = 'qt:coran-zoom';
 const LAST_KEY = 'qt:coran-last-page';
+const HIDE_KEY = 'qt:coran-hide';
 
 export default function CoranPage() {
   const [page, setPage] = useState<number | null>(null);
   const [meta, setMeta] = useState<QpcPage | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  const [jump, setJump] = useState('');
   const router = useRouter();
-  const [colors, setColors] = useState<TajweedColors>(DEFAULT_COLORS);
-  const [showColors, setShowColors] = useState(false);
-  useEffect(() => { try { const c = JSON.parse(localStorage.getItem('qt:coran-colors') || 'null'); if (Array.isArray(c) && c.length === 5) setColors(c as TajweedColors); } catch { /* ignore */ } }, []);
-  const updateColors = (c: TajweedColors) => { setColors(c); localStorage.setItem('qt:coran-colors', JSON.stringify(c)); };
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => { setHidden(localStorage.getItem(HIDE_KEY) === '1'); }, []);
+  const toggleHidden = () => setHidden((h) => { localStorage.setItem(HIDE_KEY, h ? '0' : '1'); return !h; });
   const [zoom, setZoom] = useState(2);
   useEffect(() => { const z = Number(localStorage.getItem(ZOOM_KEY)); if (z >= 0 && z < WIDTHS.length && localStorage.getItem(ZOOM_KEY)) setZoom(z); }, []);
   const changeZoom = (d: number) => setZoom((z) => { const n = Math.min(WIDTHS.length - 1, Math.max(0, z + d)); localStorage.setItem(ZOOM_KEY, String(n)); return n; });
@@ -122,34 +123,54 @@ export default function CoranPage() {
           )}
         </div>
 
+        <form
+          onSubmit={(e) => { e.preventDefault(); if (jump.trim()) { go(Number(jump)); setJump(''); (document.activeElement as HTMLElement | null)?.blur(); } }}
+          className="flex gap-2 mb-3"
+        >
+          <select
+            aria-label="Choisir une sourate"
+            value={meta?.firstSurah ?? ''}
+            onChange={(e) => { const sr = SURAHS.find((x) => x.number === Number(e.target.value)); if (sr) go(sr.pageStart); }}
+            className="min-w-0 flex-1 h-10 px-2 rounded-lg border border-[#ece8df] bg-white text-[14px] font-semibold text-[#14202b]"
+          >
+            <option value="" disabled>Sourate…</option>
+            {SURAHS.map((sr) => <option key={sr.number} value={sr.number}>{sr.number}. {sr.name}</option>)}
+          </select>
+          <select
+            aria-label="Choisir un juz"
+            value={meta?.juz ?? ''}
+            onChange={(e) => go(RUBS[(Number(e.target.value) - 1) * 8].pageStart)}
+            className="w-[88px] h-10 px-2 rounded-lg border border-[#ece8df] bg-white text-[14px] font-semibold text-[#14202b]"
+          >
+            <option value="" disabled>Juz…</option>
+            {Array.from({ length: 30 }, (_, k) => <option key={k + 1} value={k + 1}>Juz {k + 1}</option>)}
+          </select>
+          <input
+            aria-label="Aller à la page"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={TOTAL_PAGES}
+            value={jump}
+            onChange={(e) => setJump(e.target.value)}
+            placeholder="Page"
+            className="w-[76px] h-10 rounded-lg border border-[#ece8df] bg-white px-2 text-center text-[14px] font-semibold"
+          />
+          <button type="submit" aria-label="Aller à la page" className="h-10 px-3 rounded-lg text-white text-[14px] font-bold" style={{ background: GREEN }}>OK</button>
+        </form>
+
         <div className="flex justify-end gap-2 mb-2">
-          <button aria-label="Couleurs du tajwid" onClick={() => setShowColors((v) => !v)} className="w-9 h-9 rounded-lg bg-white border border-[#ece8df] flex items-center justify-center"><Palette size={18} style={{ color: GREEN }} /></button>
           <button aria-label="Réduire le texte" disabled={zoom === 0} onClick={() => changeZoom(-1)} className="w-9 h-9 rounded-lg bg-white border border-[#ece8df] flex items-center justify-center disabled:opacity-40"><ZoomOut size={18} style={{ color: GREEN }} /></button>
           <button aria-label="Agrandir le texte" disabled={zoom === WIDTHS.length - 1} onClick={() => changeZoom(1)} className="w-9 h-9 rounded-lg bg-white border border-[#ece8df] flex items-center justify-center disabled:opacity-40"><ZoomIn size={18} style={{ color: GREEN }} /></button>
         </div>
-        {showColors && (
-          <div className="mb-2 bg-white rounded-2xl border border-[#ece8df] p-3">
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
-              {PALETTE_LABELS.map((label, i) => (
-                <label key={label} className="flex items-center gap-2 text-[13px] text-[#3b4654]">
-                  <input type="color" value={colors[i]} onChange={(e) => { const c = [...colors] as TajweedColors; c[i] = e.target.value; updateColors(c); }} className="w-8 h-8 rounded border border-[#ece8df] p-0 bg-transparent" />
-                  {label}
-                </label>
-              ))}
-            </div>
-            <div className="flex gap-2 mt-3">
-              <button onClick={() => updateColors(DEFAULT_COLORS)} className="px-3 py-1.5 rounded-lg border border-[#ece8df] text-[13px] font-semibold" style={{ color: GREEN }}>Couleurs d’origine</button>
-              <button onClick={() => updateColors(MONO_COLORS)} className="px-3 py-1.5 rounded-lg border border-[#ece8df] text-[13px] font-semibold" style={{ color: GREEN }}>Sans couleurs</button>
-            </div>
-          </div>
-        )}
         <div className="bg-white rounded-2xl border border-[#ece8df] px-1.5 sm:px-4 py-4 select-none">
-          {page != null && <QuranPage page={page} onLoaded={setMeta} colors={colors} />}
+          {page != null && <QuranPage page={page} onLoaded={setMeta} hideText={reading && hidden} />}
         </div>
 
         <div className="flex items-center justify-between mt-4">
-          <button aria-label="Page précédente" disabled={page === 1} onClick={() => page && go(page - 1)} className="w-12 h-12 rounded-xl bg-white border border-[#ece8df] flex items-center justify-center disabled:opacity-40">
-            <ChevronLeft size={22} style={{ color: GREEN }} />
+          {/* sens de lecture du mushaf (droite → gauche) : la page suivante est à gauche */}
+          <button aria-label="Page suivante" disabled={page === TOTAL_PAGES} onClick={() => page && go(page + 1)} className="w-12 h-12 rounded-xl flex items-center justify-center text-white disabled:opacity-40" style={{ background: GREEN }}>
+            <ChevronLeft size={22} />
           </button>
           {editing ? (
             <form onSubmit={(e) => { e.preventDefault(); go(Number(draft)); setEditing(false); }} className="flex items-center gap-2">
@@ -161,16 +182,21 @@ export default function CoranPage() {
               Page {page ?? '…'} <span className="text-[#6b7683] font-semibold">/ {TOTAL_PAGES}</span>
             </button>
           )}
-          <button aria-label="Page suivante" disabled={page === TOTAL_PAGES} onClick={() => page && go(page + 1)} className="w-12 h-12 rounded-xl flex items-center justify-center text-white disabled:opacity-40" style={{ background: GREEN }}>
-            <ChevronRight size={22} />
+          <button aria-label="Page précédente" disabled={page === 1} onClick={() => page && go(page - 1)} className="w-12 h-12 rounded-xl bg-white border border-[#ece8df] flex items-center justify-center disabled:opacity-40">
+            <ChevronRight size={22} style={{ color: GREEN }} />
           </button>
         </div>
 
         {reading && page != null && range && (
           <div className="sticky bottom-[72px] lg:bottom-0 z-30 mt-3 pt-2 pb-2 bg-[#f6f4ef]">
-            <p className="text-[13px] text-[#6b7683] mb-2">
-              {getSurahName(item!.surahNumber)} · {scopeLabel(item!)} · {Object.keys(ratings).length}/{range[1] - range[0] + 1} pages validées
-            </p>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <p className="text-[13px] text-[#6b7683]">
+                {getSurahName(item!.surahNumber)} · {scopeLabel(item!)} · {Object.keys(ratings).length}/{range[1] - range[0] + 1} pages validées
+              </p>
+              <button onClick={toggleHidden} className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#ece8df] text-[13px] font-semibold" style={{ color: GREEN }}>
+                {hidden ? <Eye size={16} /> : <EyeOff size={16} />}{hidden ? 'Afficher les versets' : 'Cacher les versets'}
+              </button>
+            </div>
             <p className="text-[15px] font-semibold mb-2">Comment était ta révision ?</p>
             <div className="grid grid-cols-3 gap-2">
               {RATINGS.map((r) => (

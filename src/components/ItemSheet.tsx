@@ -58,7 +58,7 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
 
   const f0 = clamp(from);
   const t0 = Math.max(f0, clamp(to));
-  const preview = split === 'sourate' ? null : verseLabel({ surahNumber: surah, split, from: isRange ? f0 : undefined, to: isRange ? t0 : undefined, part: parts ? part : undefined });
+  const preview = verseLabel({ surahNumber: surah, split, from: isRange ? f0 : undefined, to: isRange ? t0 : undefined, part: parts ? part : undefined });
   const draft = { surahNumber: surah, level, split, from: isRange ? f0 : undefined, to: isRange ? t0 : undefined, part: parts ? part : undefined };
   const conflict = placementConflict(items, draft, item?.id);
   const mergeTarget = conflict ? mergeTargetFor(items, draft, item?.id) : null;
@@ -109,7 +109,7 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
           className="w-full mb-4 px-3 py-3 rounded-xl border border-[#e1ddd3] bg-white text-[15px]"
         >
           {SURAHS.map((s) => (
-            <option key={s.number} value={s.number}>{s.number}. {s.name}</option>
+            <option key={s.number} value={s.number}>{s.number}. {s.name} · {s.pageEnd - s.pageStart + 1} p</option>
           ))}
         </select>
 
