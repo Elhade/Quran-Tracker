@@ -1,0 +1,135 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { useAuthStore } from '@/store/useAuthStore';
+import { Brand, GREEN, GOLD } from '@/components/AppShell';
+
+const field = 'w-full rounded-xl border border-[#e1ddd3] bg-white px-4 py-3 text-[15px] outline-none focus:border-[#0f4a3a]';
+
+function explain(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login')) return 'E-mail ou mot de passe incorrect.';
+  if (m.includes('already registered')) return 'Un compte existe déjà avec cet e-mail.';
+  if (m.includes('email not confirmed')) return 'E-mail non confirmé : clique sur le lien reçu par e-mail.';
+  if (m.includes('password') && m.includes('characters')) return 'Le mot de passe doit contenir au moins 6 caractères.';
+  if (m.includes('rate limit')) return 'Trop de tentatives, réessaie dans quelques minutes.';
+  if (m.includes('fetch') || m.includes('network')) return 'Connexion impossible : vérifie ta connexion internet.';
+  return message;
+}
+
+/** Sign-in / sign-up dialog, shown over the current page. Opened with useAuthStore().openAuth(). */
+export default function AuthModal() {
+  const { modal, openAuth, closeAuth } = useAuthStore();
+  const signup = modal === 'inscription';
+  const [prenom, setPrenom] = useState('');
+  const [nom, setNom] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  useEffect(() => { setError(''); setInfo(''); }, [modal]);
+  useEffect(() => {
+    if (!modal) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeAuth(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modal, closeAuth]);
+
+  if (!modal) return null;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+    setError(''); setInfo('');
+    if (signup && password !== confirm) { setError('Les mots de passe ne correspondent pas.'); return; }
+    setBusy(true);
+    try {
+      if (signup) {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(), password,
+          options: { data: { prenom: prenom.trim(), nom: nom.trim() } },
+        });
+        if (error) throw error;
+        if (!data.session) { setInfo('Compte créé ! Vérifie ta boîte e-mail et clique sur le lien de confirmation, puis connecte-toi.'); setPassword(''); setConfirm(''); }
+        // with a session, AuthProvider sets the user and the modal closes
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+      }
+    } catch (err) {
+      setError(explain(err instanceof Error ? err.message : String(err)));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const tab = (mode: 'connexion' | 'inscription', label: string) => (
+    <button
+      type="button" onClick={() => openAuth(mode)}
+      className="flex-1 py-2 rounded-lg text-[14px] font-semibold"
+      style={modal === mode ? { background: GREEN, color: '#fff' } : { color: '#6b7683' }}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) closeAuth(); }}
+      role="dialog" aria-modal="true" aria-label={signup ? 'Inscription' : 'Connexion'}
+    >
+      <form onSubmit={submit} className="relative w-full sm:max-w-[400px] max-h-[92vh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-2xl p-6 shadow-xl space-y-3">
+        <button type="button" onClick={closeAuth} aria-label="Fermer" className="absolute right-4 top-4 text-[#6b7683]"><X size={20} /></button>
+        <div className="text-center pb-1">
+          <Brand className="text-[26px]" />
+          <div className="mx-auto mt-2 h-[3px] w-10 rounded-full" style={{ background: GOLD }} />
+        </div>
+
+        <div className="flex gap-1 p-1 rounded-xl bg-[#f1eee6]">
+          {tab('connexion', 'Connexion')}
+          {tab('inscription', 'Inscription')}
+        </div>
+
+        <p className="text-[13px] text-[#6b7683]">
+          {signup
+            ? 'Tes sourates et ton programme sont sauvegardés en ligne : tu les retrouves même si les données du navigateur sont effacées.'
+            : 'Retrouve tes sourates et ton programme sur cet appareil.'}
+        </p>
+
+        {!supabase && (
+          <p className="text-[13px] rounded-xl bg-[#fdf1e7] text-[#9a4d12] p-3">
+            Service en ligne non configuré (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).
+          </p>
+        )}
+
+        {signup && (
+          <div className="flex gap-3">
+            <input className={field} placeholder="Prénom" autoComplete="given-name" value={prenom} onChange={(e) => setPrenom(e.target.value)} />
+            <input className={field} placeholder="Nom" autoComplete="family-name" value={nom} onChange={(e) => setNom(e.target.value)} />
+          </div>
+        )}
+        <input className={field} type="email" required placeholder="E-mail" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className={field} type="password" required minLength={6} placeholder="Mot de passe" autoComplete={signup ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+        {signup && (
+          <input className={field} type="password" required minLength={6} placeholder="Confirmer le mot de passe" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        )}
+
+        {error && <p className="text-[13px] text-[#b42318]" role="alert">{error}</p>}
+        {info && <p className="text-[13px] text-[#0f4a3a] bg-[#e6f1ec] rounded-xl p-3">{info}</p>}
+
+        <button
+          type="submit" disabled={busy || !supabase}
+          className="w-full rounded-xl py-3 text-[15px] font-semibold text-white disabled:opacity-60"
+          style={{ background: GREEN }}
+        >
+          {busy ? '…' : signup ? 'S’inscrire' : 'Se connecter'}
+        </button>
+      </form>
+    </div>
+  );
+}

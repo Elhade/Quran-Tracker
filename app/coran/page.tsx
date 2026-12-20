@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Eye, EyeOff } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Eye, EyeOff } from 'lucide-react';
 import AppShell, { GREEN } from '@/components/AppShell';
 import QuranPage from '@/components/QuranPage';
 import { clampPage, TOTAL_PAGES, type QpcPage } from '@/lib/quran/qpc';
 import { SURAHS, RUBS } from '@/data/quran/quran-structure';
 import { useRevisionStore } from '@/store/useRevisionStore';
+import { useReadLogStore } from '@/store/useReadLogStore';
+import { ratingHistory, ratingSummary, type Rating } from '@/lib/revision/stats';
 import { bundleMembers, bundleTitle, isRevisedToday, pageRange, scopeLabel, todayISO, type RevisionItem } from '@/lib/revision/schedule';
 
 /** Members of the item still to read today (all surah segments of a juz/hizb, or the item alone) and the pages they need. */
@@ -18,7 +20,6 @@ function pendingOf(items: RevisionItem[], id: string | null) {
   return { members, pending, pages };
 }
 
-type Rating = 'difficile' | 'ok' | 'facile';
 const RATINGS: { key: Rating; label: string; style: React.CSSProperties }[] = [
   { key: 'difficile', label: 'Difficile', style: { background: '#fde8e8', color: '#b42318', border: '1.5px solid #f2a7a2' } },
   { key: 'ok', label: 'OK', style: { background: '#fef6e0', color: '#8a5a00', border: '1.5px solid #f0cf7a' } },
@@ -53,6 +54,21 @@ export default function CoranPage() {
   const { items, markRevised } = useRevisionStore();
   const [itemId, setItemId] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<number, Rating>>({});
+  // "difficult pages" session: every tracked page last rated difficile, one after the other (no item validation)
+  const [focus, setFocus] = useState<number[] | null>(null);
+  const [focusDone, setFocusDone] = useState<Record<number, Rating>>({});
+  const [focusQs, setFocusQs] = useState('focus=difficiles&'); // kept in the URL so a refresh resumes the same session
+  const [focusLabel, setFocusLabel] = useState('');
+
+  // warning when the page shown was last rated "difficile" (in a previous or the current session)
+  const readLog = useReadLogStore((s) => s.log);
+  const hist = useMemo(() => ratingHistory(readLog), [readLog]);
+  const hard = useMemo(() => {
+    const h = page != null ? hist.get(page) ?? [] : [];
+    const last = h[h.length - 1];
+    if (!last || last.rating !== 'difficile') return null;
+    return { times: h.filter((x) => x.rating === 'difficile').length };
+  }, [hist, page]);
 
   const item = useMemo(() => items.find((i) => i.id === itemId) ?? null, [items, itemId]);
   const { members, pending, pages: required } = useMemo(() => pendingOf(items, itemId), [items, itemId]);
@@ -60,6 +76,7 @@ export default function CoranPage() {
   const reading = !!item && required.length > 0;
   const sessionKey = item?.bundleId ?? item?.id ?? '';
   const inBlock = (n: number) => required.includes(n);
+  const focusMode = !!focus && !item;
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -67,6 +84,24 @@ export default function CoranPage() {
     const q = Number(sp.get('page'));
     const saved = Number(localStorage.getItem(LAST_KEY));
     setItemId(id);
+    if (!id && sp.get('focus') === 'difficiles') {
+      const st = useRevisionStore.getState();
+      let list = ratingSummary(st.items, useReadLogStore.getState().log).difficile;
+      // `pages` = only these pages, in this order (a card, or the "à retravailler" board); still-difficult ones only
+      const rawPages = sp.get('pages');
+      const label = sp.get('label') ?? '';
+      if (rawPages) {
+        const still = new Set(list);
+        list = Array.from(new Set(rawPages.split(',').map(Number))).filter((n) => still.has(n));
+      }
+      if (list.length) {
+        setFocusLabel(label);
+        setFocusQs(`focus=difficiles&${rawPages ? `pages=${rawPages}&` : ''}${label ? `label=${encodeURIComponent(label)}&` : ''}`);
+        setFocus(list);
+        setPage(q && list.includes(q) ? q : list[0]);
+        return;
+      }
+    }
     if (id) {
       const st = useRevisionStore.getState().items;
       const it = st.find((i) => i.id === id);
@@ -86,6 +121,7 @@ export default function CoranPage() {
     if (!item || page == null || !inBlock(page)) return;
     const next = { ...ratings, [page]: rating };
     setRatings(next);
+    useReadLogStore.getState().record(todayISO(), page, rating);
     const sessions = loadSessions();
     // a surah segment is read once all its pages are rated; a page shared by two segments counts for both
     const stillOpen = pending.filter((m) => {
@@ -106,12 +142,21 @@ export default function CoranPage() {
     go(missing.find((n) => n > page) ?? missing[0]);
   };
 
+  const validateFocus = (rating: Rating) => {
+    if (!focus || page == null || !focus.includes(page)) return;
+    useReadLogStore.getState().record(todayISO(), page, rating);
+    setFocusDone((d) => ({ ...d, [page]: rating }));
+    const next = focus[focus.indexOf(page) + 1];
+    if (next === undefined) { router.push('/progression'); return; }
+    go(next);
+  };
+
   useEffect(() => {
     if (page == null) return;
     localStorage.setItem(LAST_KEY, String(page));
-    window.history.replaceState(null, '', `/coran?${itemId ? `item=${encodeURIComponent(itemId)}&` : ''}page=${page}`);
+    window.history.replaceState(null, '', `/coran?${itemId ? `item=${encodeURIComponent(itemId)}&` : focus ? focusQs : ''}page=${page}`);
     window.scrollTo({ top: 0 });
-  }, [page, itemId]);
+  }, [page, itemId, focus, focusQs]);
 
   const go = (n: number) => { setMeta(null); setPage(clampPage(n)); };
   const surah = meta ? SURAHS.find((s) => s.number === meta.firstSurah) : undefined;
@@ -179,8 +224,14 @@ export default function CoranPage() {
           <button aria-label="Réduire le texte" disabled={zoom === 0} onClick={() => changeZoom(-1)} className="w-9 h-9 rounded-lg bg-white border border-[#ece8df] flex items-center justify-center disabled:opacity-40"><ZoomOut size={18} style={{ color: GREEN }} /></button>
           <button aria-label="Agrandir le texte" disabled={zoom === WIDTHS.length - 1} onClick={() => changeZoom(1)} className="w-9 h-9 rounded-lg bg-white border border-[#ece8df] flex items-center justify-center disabled:opacity-40"><ZoomIn size={18} style={{ color: GREEN }} /></button>
         </div>
-        <div className="bg-white rounded-2xl border border-[#ece8df] px-1.5 sm:px-4 py-4 select-none">
-          {page != null && <QuranPage page={page} onLoaded={setMeta} hideText={reading && hidden} />}
+        {hard && (
+          <div role="status" className="mb-2 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[14px] font-semibold" style={{ background: '#fde8e8', color: '#b42318', border: '1.5px solid #f2a7a2' }}>
+            <AlertTriangle size={18} className="shrink-0" />
+            <span>{hard.times >= 2 ? 'Page très compliquée' : 'Page difficile'} · Fais attention.</span>
+          </div>
+        )}
+        <div className="bg-white rounded-2xl border px-1.5 sm:px-4 py-4 select-none" style={{ borderColor: hard ? '#f2a7a2' : '#ece8df', borderWidth: hard ? 2 : 1 }}>
+          {page != null && <QuranPage page={page} onLoaded={setMeta} hideText={(reading || focusMode) && hidden} />}
         </div>
 
         <div className="flex items-center justify-between mt-4">
@@ -202,6 +253,29 @@ export default function CoranPage() {
             <ChevronRight size={22} style={{ color: GREEN }} />
           </button>
         </div>
+
+        {focusMode && page != null && focus && (
+          <div className="sticky bottom-[72px] lg:bottom-0 z-30 mt-3 pt-2 pb-2 bg-[#f6f4ef]">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <p className="text-[13px] text-[#6b7683]">
+                Pages difficiles{focusLabel ? ` · ${focusLabel}` : ''} · {Object.keys(focusDone).length}/{focus.length} revues
+                {focus.includes(page) ? '' : ' · cette page n’est pas dans la liste'}
+              </p>
+              <button onClick={toggleHidden} className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#ece8df] text-[13px] font-semibold" style={{ color: GREEN }}>
+                {hidden ? <Eye size={16} /> : <EyeOff size={16} />}{hidden ? 'Afficher les versets' : 'Cacher les versets'}
+              </button>
+            </div>
+            <p className="text-[15px] font-semibold mb-2">Où en es-tu sur cette page ?</p>
+            <div className="grid grid-cols-3 gap-2">
+              {RATINGS.map((r) => (
+                <button key={r.key} onClick={() => validateFocus(r.key)} disabled={!focus.includes(page)} className="disabled:opacity-40 rounded-xl font-bold" style={{ ...r.style, fontSize: BTN_FONT[zoom], paddingBlock: BTN_PAD[zoom] }}>
+                  {r.label}
+                  {focusDone[page] === r.key && ' ✓'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {reading && page != null && range && (
           <div className="sticky bottom-[72px] lg:bottom-0 z-30 mt-3 pt-2 pb-2 bg-[#f6f4ef]">

@@ -34,8 +34,8 @@ for (const c of chapters) {
   }
 }
 
-// quran.com place le rub 106 en 15:49 ; Tanzil/AlQuran Cloud (référence traditionnelle) en 15:50.
-const OVERRIDES = { 106: [15, 50] };
+// Aucune correction : on suit quran.com tel quel (rub 106 = 15:49, comme dans le lecteur de l'app).
+const OVERRIDES = {};
 
 const row = (surah, ayah) => {
   const page = pageOf.get(`${surah}:${ayah}`);

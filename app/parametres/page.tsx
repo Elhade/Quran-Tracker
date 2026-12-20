@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
+import AccountCard from '@/components/AccountCard';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import { MAX_CYCLE, AUTO_MAX_CYCLE, LEVELS, LEVEL_LABEL, LEVEL_STYLE, fmtQty, getSurah, itemPages, levelLoads, loadProfile, scopeLabel, toHizb, todayISO, totalPerDay } from '@/lib/revision/schedule';
 
@@ -8,6 +10,7 @@ const card = 'bg-white rounded-2xl border border-black/5 p-5 shadow-sm';
 
 export default function ParametresPage() {
   const { items, levelDays, plan, setLevelDays, setPlan, removeItem } = useRevisionStore();
+  const user = useAuthStore((st) => st.user);
   const [mounted, setMounted] = useState(false);
   const [cap, setCap] = useState('5');
   useEffect(() => setMounted(true), []);
@@ -38,7 +41,8 @@ export default function ParametresPage() {
     <AppShell>
       <PageTitle>Paramètres</PageTitle>
       {mounted && (
-        <div className="space-y-5 max-w-[620px]">
+        <div className="grid gap-5 lg:grid-cols-2 items-stretch">
+          {/* Ligne 1 : les deux réglages qui se complètent */}
           <section className={card}>
             <h2 className="text-[17px] font-bold mb-1">Cycle des tableaux</h2>
             <p className="text-[13px] text-[#6b7683] mb-4">
@@ -95,32 +99,47 @@ export default function ParametresPage() {
 
           </section>
 
-          {items.length > 0 && (
-            <section className={card}>
-              <h2 className="text-[17px] font-bold mb-1">Régularité des journées</h2>
-              <p className="text-[13px] text-[#6b7683] mb-3">
-                Les sourates de tous les tableaux sont réparties ensemble pour que chaque jour demande à peu près la même charge.
+          <section className={`${card} flex flex-col`}>
+            <h2 className="text-[17px] font-bold mb-1">Régularité des journées</h2>
+            <p className="text-[13px] text-[#6b7683] mb-4">
+              Résultat des cycles choisis à gauche : les sourates de tous les tableaux sont réparties ensemble pour que chaque jour demande à peu près la même charge.
+            </p>
+            {items.length === 0 ? (
+              <p className="flex-1 flex items-center justify-center text-center text-[14px] text-[#8a939e] rounded-xl bg-[#f6f4ef] p-6">
+                Ajoutez des sourates pour voir la charge de vos journées.
               </p>
-              <div className="flex items-end gap-1 h-20 mb-2">
-                {profile.perDay.map((v, i) => (
-                  <div key={i} className="flex-1 rounded-t" title={`Jour ${i + 1} : ${fmtQty(v)} hizb`} style={{ height: `${(v / Math.max(profile.max, 0.1)) * 100}%`, minHeight: 2, background: GREEN }} />
-                ))}
-              </div>
-              <div className="text-[14px]">
-                De <b>{fmtQty(profile.min)}</b> à <b>{fmtQty(profile.max)}</b> hizb par jour (moyenne {fmtQty(profile.avg)}) sur {profile.perDay.length} jour{profile.perDay.length > 1 ? 's' : ''}.
-              </div>
-              {profile.spread > 1 && heavy.length > 0 && (
-                <p className="mt-2 text-[13px] text-[#a31d1d]">
-                  Écart de {fmtQty(profile.spread)} hizb entre vos jours : des blocs sont trop gros pour être lissés. Découpez-les (moitié, tiers, quart, pages…) :{' '}
-                  {heavy.map((i) => `${getSurah(i.surahNumber)?.name} (${scopeLabel(i)}, ${fmtQty(toHizb(itemPages(i)))} hizb)`).join(' · ')}.
-                </p>
-              )}
-            </section>
-          )}
+            ) : (
+              <>
+                <div className="flex items-end gap-1 h-44 mb-4">
+                  {profile.perDay.map((v, i) => (
+                    <div key={i} className="flex-1 rounded-t" title={`Jour ${i + 1} : ${fmtQty(v)} hizb`} style={{ height: `${(v / Math.max(profile.max, 0.1)) * 100}%`, minHeight: 2, background: GREEN }} />
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {[['Min', profile.min], ['Moyenne', profile.avg], ['Max', profile.max]].map(([label, v]) => (
+                    <div key={label as string} className="rounded-xl bg-[#f6f4ef] py-2.5">
+                      <div className="text-[18px] font-bold" style={{ color: GREEN }}>{fmtQty(v as number)}</div>
+                      <div className="text-[11px] text-[#6b7683]">{label} · hizb/jour</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-[12px] text-[#6b7683]">Sur {profile.perDay.length} jour{profile.perDay.length > 1 ? 's' : ''}.</p>
+                {profile.spread > 1 && heavy.length > 0 && (
+                  <p className="mt-2 text-[13px] text-[#a31d1d]">
+                    Écart de {fmtQty(profile.spread)} hizb entre vos jours : des blocs sont trop gros pour être lissés. Découpez-les (moitié, tiers, quart, pages…) :{' '}
+                    {heavy.map((i) => `${getSurah(i.surahNumber)?.name} (${scopeLabel(i)}, ${fmtQty(toHizb(itemPages(i)))} hizb)`).join(' · ')}.
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* Ligne 2 : compte et données */}
+          <AccountCard />
 
           <section className={card}>
             <h2 className="text-[17px] font-bold mb-1">Données</h2>
-            <p className="text-[13px] text-[#6b7683] mb-4">Stockées uniquement sur cet appareil. {items.length} sourate{items.length > 1 ? 's' : ''} suivie{items.length > 1 ? 's' : ''}.</p>
+            <p className="text-[13px] text-[#6b7683] mb-4">{user ? 'Sauvegardées sur cet appareil et sur ton compte.' : 'Stockées uniquement sur cet appareil.'} {items.length} sourate{items.length > 1 ? 's' : ''} suivie{items.length > 1 ? 's' : ''}.</p>
             <button
               disabled={items.length === 0}
               onClick={() => { if (window.confirm('Supprimer toutes les sourates et l’historique ?')) items.forEach((i) => removeItem(i.id)); }}

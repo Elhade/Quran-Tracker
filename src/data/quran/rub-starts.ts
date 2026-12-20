@@ -106,7 +106,7 @@ export const RUB_STARTS: ReadonlyArray<readonly [page: number, surah: number, ay
   [256, 14, 10, 0],
   [259, 14, 28, 0],
   [262, 15, 1, 1],
-  [264, 15, 50, 0],
+  [264, 15, 49, 0],
   [267, 16, 1, 0],
   [270, 16, 30, 0],
   [272, 16, 51, 0],

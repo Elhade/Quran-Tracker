@@ -21,13 +21,17 @@ Next.js 13 App Router PWA (French UI) for planning the **revision of memorized s
 
 **Planning**: manual mode (user picks cycles, bounded by `MAX_CYCLE`) or semi-auto (`autoCycles` picks cycles to stay under `maxHizbPerDay`, bounded by `AUTO_MAX_CYCLE`). `pickSlot`, `placeGroup`, `rebalanceAll`, `normalizeSplits` spread items over days to even out the daily load. All date helpers use ISO `YYYY-MM-DD` strings (`todayISO`, `addDays`, `diffDays`).
 
-**State** (`src/store/useRevisionStore.ts`): single Zustand store with `persist`, key `qt:revision-store` (items, levelDays, plan). `applyPlan()` re-plans after each mutation. Always mutate through the store. Other localStorage keys used by `/coran`: `qt:read-session` (per-item page ratings of the day), `qt:coran-zoom`, `qt:coran-last-page`, `qt:coran-hide` (hide verses while validating).
+**State** (`src/store/useRevisionStore.ts`): single Zustand store with `persist`, key `qt:revision-store` (items, levelDays, plan). `applyPlan()` re-plans after each mutation. Always mutate through the store. Other localStorage keys used by `/coran`: `qt:read-session` (per-item page ratings of the day), `qt:coran-zoom`, `qt:coran-last-page`, `qt:coran-hide` (hide verses while validating), and `qt:read-log` (`useReadLogStore`: every page rating given in the reader, by day — the only history of Difficile/OK/Facile, used by `/progression`).
+
+**Stats** (`src/lib/revision/stats.ts`, tested): pages revised per day (derived from items' `history` + `pageRange`), coverage (surahs/hizb/juz), and per-surah stats (difficult pages from the read log, lateness, priority score).
+
+**Accounts / cloud save** (`src/lib/supabase.ts`, `src/lib/cloud/sync.ts`, `AuthProvider`, `AuthModal`): optional Supabase email auth in a modal (`useAuthStore().openAuth()`); a JSON snapshot (items, levelDays, plan, read log, `qt:*` extras) is upserted in `user_state` and restored when localStorage is empty. Schema in `supabase/migrations/`.
 
 **Quran text** (`src/lib/quran/qpc.ts`): QPC v4 colour-tajweed glyph fonts loaded per page from `verses.quran.foundation`, with verses fetched from the quran.com API (`verses/by_page`). Text needs network; it is the only online dependency. `src/components/QuranPage.tsx` renders a page; `app/coran/page.tsx` is the reader (opened from the daily programme with `?item=<id>`, validates page by page with a Difficile/OK/Facile rating, then calls `markRevised`).
 
 **Static Quran structure** (`src/data/quran/`):
 - `surahs.ts` — the 114 surahs (names, Arabic name, verse count, `pageStart`/`pageEnd`).
-- `rub-starts.ts` — **generated** by `scripts/gen-quran-structure.mjs` from the quran.com API: `[page, surah, ayah, top]` for each of the 240 rubs (`top` = starts at the top of its page) (rub 106 is overridden to 15:50 to match Tanzil). Never edit by hand.
+- `rub-starts.ts` — **generated** by `scripts/gen-quran-structure.mjs` from the quran.com API: `[page, surah, ayah, top]` for each of the 240 rubs (`top` = starts at the top of its page) (no override: rub 106 starts at 15:49, as in quran.com and the in-app reader). Never edit by hand.
 - `quran-structure.ts` — the public entry point: exports `SURAHS`, `RUBS`, `hizbOfRub`, `juzOfRub`, and `unitPageRange(unit, from, to)`, the real pages to read for juz/hizb/rub ranges (used by `pageRange` in `schedule.ts`). Workload (`itemPages`, `PAGES_PER_HIZB`) is deliberately *not* based on real pages: 1 hizb = 1/60 of the Quran by definition, so a hizb item weighs exactly 1 hizb (real hizb sizes vary from 9 to 14 pages). Juz and hizb have no data of their own: hizb = ceil(rub/4), juz = ceil(rub/8). Import from here, not from the individual files.
 - `src/types/quran.ts` only holds the `Surah` type.
 

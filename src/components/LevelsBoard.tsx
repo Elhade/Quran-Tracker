@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { Pencil, GripVertical, Plus, Layers } from 'lucide-react';
+import Link from 'next/link';
+import { Pencil, GripVertical, Plus, ArrowRight } from 'lucide-react';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import {
   LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeCandidate, fmtQty, levelLoads, LEVEL_STYLE, frequencyLabel, formatFull, getSurah, lastRevision, scopeLabel, pagesLabel, bundleTitle, bundleMembers, itemPages, compactUnits,
@@ -11,9 +12,11 @@ interface Props {
   items: RevisionItem[];
   onEdit: (item: RevisionItem) => void;
   onAdd: (level: Level) => void;
+  /** max cards shown per level; the rest is behind a link to /sourates */
+  limit?: number;
 }
 
-export default function LevelsBoard({ items, onEdit, onAdd }: Props) {
+export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
   const { levelDays, setLevel, mergeInto } = useRevisionStore();
   const [filter, setFilter] = useState<Level>('nouveau');
   const [over, setOver] = useState<Level | null>(null);
@@ -165,6 +168,9 @@ export default function LevelsBoard({ items, onEdit, onAdd }: Props) {
   const column = (level: Level, hiddenOnMobile: boolean) => {
     const s = LEVEL_STYLE[level];
     const list = items.filter((i) => i.level === level);
+    const all = entries(list);
+    const shown = limit ? all.slice(0, limit) : all;
+    const hidden = all.length - shown.length;
     return (
       <div
         key={level}
@@ -199,13 +205,18 @@ export default function LevelsBoard({ items, onEdit, onAdd }: Props) {
           <span className="px-2.5 py-0.5 rounded-full text-[12px] font-medium" style={{ background: s.badgeBg, color: s.badgeText }}>
             {frequencyLabel(levelDays[level])}
           </span>
-          <span className="ml-auto text-[12px] font-semibold rounded-full bg-black/5 px-2 py-0.5">{entries(list).length}</span>
+          <span className="ml-auto text-[12px] font-semibold rounded-full bg-black/5 px-2 py-0.5">{all.length}</span>
         </div>
         <p className="text-[12px] text-[#6b7683] px-1 -mt-1.5 mb-3">
           {fmtQty(loads.find((l) => l.level === level)!.hizb)} hizb · cycle {levelDays[level]} j · <b>{fmtQty(loads.find((l) => l.level === level)!.perDay)} hizb/jour</b>
         </p>
         <div className="space-y-2.5">
-          {entries(list).map(card)}
+          {shown.map(card)}
+          {hidden > 0 && (
+            <Link href="/sourates" className="flex items-center justify-center gap-1.5 py-2 text-[13px] font-semibold rounded-xl bg-white/70 border border-black/5 hover:bg-white" style={{ color: s.badgeText }}>
+              Voir les {hidden} autre{hidden > 1 ? 's' : ''} <ArrowRight size={14} />
+            </Link>
+          )}
           {list.length === 0 && <p className="text-[13px] text-[#8a939e] text-center py-5">Aucune sourate</p>}
           <button onClick={() => onAdd(level)} className="w-full flex items-center justify-center gap-1.5 py-2 text-[13px] font-medium text-[#6b7683] rounded-xl border border-dashed border-black/15">
             <Plus size={14} /> Ajouter

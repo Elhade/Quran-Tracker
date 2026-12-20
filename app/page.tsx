@@ -1,14 +1,15 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, BarChart3, CalendarCheck, ChevronRight, Check, RefreshCw, FileText, Plus } from 'lucide-react';
+import { BookOpen, CalendarCheck, ChevronRight, Check, RefreshCw, FileText, Plus, ArrowRight, Layers } from 'lucide-react';
 import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
 import LevelBadge from '@/components/LevelBadge';
 import LevelsBoard from '@/components/LevelsBoard';
 import ItemSheet from '@/components/ItemSheet';
 import { useRevisionStore } from '@/store/useRevisionStore';
+import { pagesOf } from '@/lib/revision/stats';
 import {
-  addDays, fmtQty, formatLong, levelLoads, loadProfile, totalPerDay, LEVEL_LABEL, LEVEL_STYLE, frequencyLabel, getSurah, isRevisedToday, regularity, todaysItems, tomorrowsItems,
+  addDays, fmtQty, formatLong, levelLoads, loadProfile, totalPerDay, LEVEL_LABEL, LEVEL_STYLE, LEVELS, frequencyLabel, getSurah, isRevisedToday, todaysItems, tomorrowsItems,
   scopeLabel, programEntries, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
 } from '@/lib/revision/schedule';
 
@@ -29,8 +30,12 @@ export default function HomePage() {
     const tomorrowItems = tomorrowsItems(items, today);
     const tomorrow = programEntries(tomorrowItems);
     const remaining = programItems.filter((i) => !isRevisedToday(i, today));
+    // real mushaf pages: read today (any validated item) out of those to read today
+    const readSet = new Set(items.filter((i) => isRevisedToday(i, today)).flatMap(pagesOf));
+    const planSet = new Set([...programItems.flatMap(pagesOf), ...Array.from(readSet)]);
     return {
-      program, done, tomorrow, tomorrowPages: sumPages(tomorrowItems), toReview: program.length - done, reg: regularity(items, today),
+      readPages: readSet.size, planPages: planSet.size,
+      program, done, tomorrow, tomorrowPages: sumPages(tomorrowItems), toReview: program.length - done,
       loads: levelLoads(items, levelDays), perDayTotal: totalPerDay(items, levelDays), profile: loadProfile(items, levelDays, today), remainingPages: sumPages(remaining), totalPages: sumPages(programItems), trackedPages: sumPages(items),
     };
   }, [items, levelDays, today]);
@@ -79,15 +84,30 @@ export default function HomePage() {
     </span>
   );
 
-  const stat = (icon: React.ReactNode, label: string, value: string, href: string, cls = '', hint?: string) => (
-    <Link href={href} className={`flex items-center gap-4 bg-white rounded-2xl border border-black/5 p-4 lg:p-5 shadow-sm ${cls}`}>
-      <span className="w-12 h-12 lg:w-14 lg:h-14 rounded-full flex items-center justify-center shrink-0" style={{ background: '#e6f1ec', color: GREEN }}>{icon}</span>
-      <span className="flex-1 min-w-0">
-        <span className="block text-[13px] lg:text-[14px] text-[#6b7683]">{label}</span>
-        <span className="block text-[22px] lg:text-[26px] font-bold leading-tight">{value}</span>
-        {hint && <span className="block text-[12px] lg:text-[13px] text-[#6b7683] mt-0.5">{hint}</span>}
-      </span>
-      <ChevronRight size={18} className="hidden lg:block text-[#8a939e]" />
+  interface StatProps {
+    icon: React.ReactNode; tint: string; accent: string; label: string; value: string; total?: string;
+    /** progress bar (0-100) or, when absent, segments */
+    pct?: number; segments?: { n: number; color: string }[]; hint: string; href: string; cls?: string;
+  }
+  const stat = ({ icon, tint, accent, label, value, total, pct, segments, hint, href, cls = '' }: StatProps) => (
+    <Link href={href} className={`group flex flex-col bg-white rounded-2xl border border-black/5 p-4 lg:p-5 shadow-sm hover:shadow-md transition-shadow ${cls}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2.5 min-w-0 text-[13px] lg:text-[14px] font-medium text-[#6b7683]">
+          <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: tint, color: accent }}>{icon}</span>
+          <span className="truncate">{label}</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-[#b5bcc5] group-hover:translate-x-0.5 transition-transform" />
+      </div>
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span className="text-[30px] lg:text-[36px] font-bold leading-none tracking-tight">{value}</span>
+        {total && <span className="text-[15px] lg:text-[18px] font-medium text-[#8a939e]">/ {total}</span>}
+      </div>
+      <div className="mt-3 flex h-2 gap-0.5 rounded-full overflow-hidden bg-[#eee9df]" role="img" aria-label={pct != null ? `${Math.round(pct)} %` : label}>
+        {pct != null
+          ? <span className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, pct)}%`, background: accent }} />
+          : segments?.map((g, k) => <span key={k} className="h-full" style={{ flex: g.n, background: g.color }} />)}
+      </div>
+      <div className="mt-2 text-[12px] lg:text-[13px] text-[#6b7683]">{hint}</div>
     </Link>
   );
 
@@ -151,9 +171,22 @@ export default function HomePage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-5 mb-6">
-        {stat(<CalendarCheck size={24} />, 'À réviser aujourd’hui', `${data.toReview} session${data.toReview > 1 ? 's' : ''}`, '/', 'hidden lg:flex', data.toReview > 0 ? `Reste ≈ ${workloadLabel(data.remainingPages)}` : 'Tout est fait 🎉')}
-        {stat(<BookOpen size={22} />, 'Sourates suivies', String(new Set(items.map((i) => i.surahNumber)).size), '/sourates', '', `≈ ${workloadLabel(data.trackedPages)}`)}
-        {stat(<BarChart3 size={22} />, 'Régularité', `${data.reg} %`, '/progression')}
+        {stat({
+          icon: <CalendarCheck size={20} />, tint: '#e6f1ec', accent: GREEN, label: 'Sessions du jour',
+          value: String(data.done), total: String(data.program.length), pct: data.program.length ? (data.done / data.program.length) * 100 : 0,
+          hint: data.toReview > 0 ? `Reste ${data.toReview} session${data.toReview > 1 ? 's' : ''}` : data.program.length ? 'Tout est fait 🎉' : 'Rien de prévu', href: '/', cls: 'hidden lg:flex',
+        })}
+        {stat({
+          icon: <FileText size={20} />, tint: '#fbf3dd', accent: '#c9962b', label: 'Pages lues aujourd’hui',
+          value: String(data.readPages), total: String(data.planPages), pct: data.planPages ? (data.readPages / data.planPages) * 100 : 0,
+          hint: data.planPages > data.readPages ? `Reste ${data.planPages - data.readPages} page${data.planPages - data.readPages > 1 ? 's' : ''} à lire` : data.planPages ? 'Objectif du jour atteint 🎉' : 'Aucune page prévue', href: '/progression',
+        })}
+        {stat({
+          icon: <Layers size={20} />, tint: '#e7eef9', accent: '#3b6bb5', label: 'Sourates suivies',
+          value: String(new Set(items.map((i) => i.surahNumber)).size),
+          segments: LEVELS.map((l) => ({ n: items.filter((i) => i.level === l).length, color: LEVEL_STYLE[l].dot })).filter((g) => g.n > 0),
+          hint: `≈ ${workloadLabel(data.trackedPages)}`, href: '/sourates',
+        })}
       </div>
 
       {!empty && (
@@ -246,8 +279,11 @@ export default function HomePage() {
             <div className="flex items-baseline gap-4 mb-4">
               <h2 className="text-[20px] font-bold">Mes sourates par niveau</h2>
               <span className="text-[13px] text-[#6b7683]">Glissez une sourate pour changer de catégorie</span>
+              <Link href="/sourates" className="ml-auto flex items-center gap-1.5 text-[14px] font-semibold hover:underline" style={{ color: GREEN }}>
+                Voir le planning complet <ArrowRight size={16} />
+              </Link>
             </div>
-            <LevelsBoard items={items} onEdit={openEdit} onAdd={openAdd} />
+            <LevelsBoard items={items} onEdit={openEdit} onAdd={openAdd} limit={4} />
           </section>
         </>
       )}
