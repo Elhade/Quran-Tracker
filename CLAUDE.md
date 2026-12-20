@@ -6,66 +6,49 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 npm run dev        # Start dev server (Next.js 13)
-npm run build      # Production build
+npm run build      # Production build (static export → out/)
 npm run lint       # ESLint
 npm run typecheck  # tsc --noEmit (type-check only)
+npm test           # Vitest (src/data/quran/__tests__)
+node scripts/gen-quran-structure.mjs   # Regenerate src/data/quran/rub-starts.ts (needs network)
 ```
-
-There are no tests in this project.
 
 ## Architecture
 
-This is a Next.js 13 App Router PWA for tracking Quran reading/memorization (French UI). All data is stored in `localStorage` — there is no backend or auth (Supabase is wired up in `lib/supabase/` but not actively used; `FEATURES.AUTH_ENABLED = false`).
+Next.js 13 App Router PWA (French UI) for planning the **revision of memorized surahs**. Static export (`output: 'export'`), no backend, no auth. All user data lives in `localStorage`. (`supabase/` and `@supabase/supabase-js` are leftovers and unused.)
 
-**The two modes** (`lecture` / `memorisation`) are the primary axis of all data. Every section, revision log, and progress record is scoped to a `modeKey`. The active mode is persisted in `useModeStore`.
+**Core model** (`src/lib/revision/schedule.ts`): a `RevisionItem` is a block of one surah (`surahNumber`) with a `level` (`nouveau` / `intermediaire` / `ancien`), a `split` (whole `sourate`, or a range of `juz`/`hizb`/`rub`/`page`/`verset`, or `moitie`/`tiers`/`quart` parts), a `due` date and a `history` of ISO dates. Each level has a cycle length in days (`LevelDays`); validating an item pushes `due` forward by its level's cycle. Big blocks can be cut into parts (`groupId`, `partIndex`, `partCount`) planned separately; `pageRange()` converts any scope to mushaf pages and `itemPages()`/`toHizb()` measure workload (604 pages = 60 hizb = 30 juz).
 
-**Quran hierarchy** (defined in `data/quran/`): Juz (30) → Hizb (60) → Rub (240) → Sourate (114). Section IDs are prefixed: `juz-1`, `hizb-2`, `rub-3`, `surah-4`. Each hizb has exactly 4 rubs (`hizb.childrenIds = ['rub-1'..'rub-4']` etc.). The hierarchy is static data — never stored in state.
+**Planning**: manual mode (user picks cycles, bounded by `MAX_CYCLE`) or semi-auto (`autoCycles` picks cycles to stay under `maxHizbPerDay`, bounded by `AUTO_MAX_CYCLE`). `pickSlot`, `placeGroup`, `rebalanceAll`, `normalizeSplits` spread items over days to even out the daily load. All date helpers use ISO `YYYY-MM-DD` strings (`todayISO`, `addDays`, `diffDays`).
 
-**Tracking flow:**
-1. User selects sections in `/config` (grouped) or `/config-individuel` (per-section).
-2. `useTrackerStore.selectSections()` auto-expands every selected hizb to also track its 4 rubs, then persists via `LocalTrackerProvider`.
-3. `loadData()` runs an auto-migration on startup: any tracked hizb that lacks rub entries in `qt:sections` gets them added automatically (wrapped in try/catch so it can never crash).
-4. On the home page, `getSectionsWithStatus()` computes each section's `SectionStatus` (`today` / `done` / `upcoming` / `overdue` / `new`) using `lib/tracker/status-engine.ts` and next-revision dates from `lib/tracker/cycle-engine.ts`.
-5. `markAsRevised()` uses cascade logic: marking a juz marks all its hizbs+rubs; marking a hizb marks its 4 rubs; marking all rubs of a hizb auto-marks the hizb; marking all hizbs of a juz auto-marks the juz. `undoRevision()` cascades in reverse.
+**State** (`src/store/useRevisionStore.ts`): single Zustand store with `persist`, key `qt:revision-store` (items, levelDays, plan). `applyPlan()` re-plans after each mutation. Always mutate through the store. Other localStorage keys used by `/coran`: `qt:read-session` (per-item page ratings of the day), `qt:coran-zoom`, `qt:coran-last-page`, `qt:coran-hide` (hide verses while validating), and `qt:read-log` (`useReadLogStore`: every page rating given in the reader, by day — the only history of Difficile/OK/Facile, used by `/progression`).
 
-**State layer** (`store/`):
-- `useTrackerStore` — sections, revisions, daily progress; backed by Zustand `persist` to `localStorage` key `qt:tracker-store` (partializes: sections, revisions, dailyProgress only — `todayRevisionIds: Set<string>` is NOT persisted, rebuilt by `loadData`).
-- `useSettingsStore` — `TrackerSettings` (tracking level, cycle days, mode); key `qt:settings-store`.
-- `useModeStore` — active mode + color theming; key `qt:mode-store`.
+**Stats** (`src/lib/revision/stats.ts`, tested): pages revised per day (derived from items' `history` + `pageRange`), coverage (surahs/hizb/juz), and per-surah stats (difficult pages from the read log, lateness, priority score).
 
-`LocalTrackerProvider` (`lib/providers/LocalTrackerProvider.ts`) is the raw localStorage CRUD layer (key `qt:sections`). `localSaveSections()` does an upsert (not overwrite). Always call through the Zustand store — don't bypass it.
+**Accounts / cloud save** (`src/lib/supabase.ts`, `src/lib/cloud/sync.ts`, `AuthProvider`, `AuthModal`): optional Supabase email auth in a modal (`useAuthStore().openAuth()`); a JSON snapshot (items, levelDays, plan, read log, `qt:*` extras) is upserted in `user_state` and restored when localStorage is empty. Schema in `supabase/migrations/`.
 
-**Dual storage**: `qt:sections` (LocalTrackerProvider) and `qt:tracker-store` (Zustand persist) both store sections. `loadData()` always reads from `qt:sections` as the source of truth and overwrites Zustand state.
+**Quran text** (`src/lib/quran/qpc.ts`): QPC v4 colour-tajweed glyph fonts loaded per page from `verses.quran.foundation`, with verses fetched from the quran.com API (`verses/by_page`). Text needs network; it is the only online dependency. `src/components/QuranPage.tsx` renders a page; `app/coran/page.tsx` is the reader (opened from the daily programme with `?item=<id>`, validates page by page with a Difficile/OK/Facile rating, then calls `markRevised`).
 
-**Cycle engine** (`lib/tracker/cycle-engine.ts`): `computeNextRevisionDate` adjusts cycle length by difficulty (`difficile` → ×0.5, `moyen` → ×0.75) and `internalCycleMultiplier`. `computeCycleStats` drives the header progress display.
+**Static Quran structure** (`src/data/quran/`):
+- `surahs.ts` — the 114 surahs (names, Arabic name, verse count, `pageStart`/`pageEnd`).
+- `rub-starts.ts` — **generated** by `scripts/gen-quran-structure.mjs` from the quran.com API: `[page, surah, ayah, top]` for each of the 240 rubs (`top` = starts at the top of its page) (no override: rub 106 starts at 15:49, as in quran.com and the in-app reader). Never edit by hand.
+- `quran-structure.ts` — the public entry point: exports `SURAHS`, `RUBS`, `hizbOfRub`, `juzOfRub`, and `unitPageRange(unit, from, to)`, the real pages to read for juz/hizb/rub ranges (used by `pageRange` in `schedule.ts`). Workload (`itemPages`, `PAGES_PER_HIZB`) is deliberately *not* based on real pages: 1 hizb = 1/60 of the Quran by definition, so a hizb item weighs exactly 1 hizb (real hizb sizes vary from 9 to 14 pages). Juz and hizb have no data of their own: hizb = ceil(rub/4), juz = ceil(rub/8). Import from here, not from the individual files.
+- `src/types/quran.ts` only holds the `Surah` type.
 
-**Status filter on home page**: The `'today'` filter covers both `today` AND `overdue` statuses (overdue = must read now to stay on track). There is no separate overdue chip. The helper `statusMatches()` in `app/page.tsx` centralises this logic.
+**Pages** (`app/`, all `'use client'`): `/` today's items + levels board, `/sourates` manage items per level, `/coran` reader, `/programme` upcoming days, `/progression` streak/regularity stats, `/parametres` cycles, plan mode and load chart. `src/components/AppShell.tsx` is the layout (sidebar on desktop, bottom nav on mobile) and exports `PageTitle` and the `GREEN`/`GOLD` palette; `ItemSheet`, `LevelsBoard` and `LevelBadge` are the domain components.
 
-**App layout**: `AppShell` wraps every page with `TopModeBar` (mode switcher) + `BottomNav` (Groupe / Individuel / Stats). Max-width is 420px — mobile-first.
-
-**UI components**: shadcn/ui in `src/components/ui/` (generated, don't hand-edit). Domain components are in `src/components/tracker/` and `src/components/layout/`. Use `lucide-react` for icons; do not add other icon libraries.
-
-**Difficulty & cycle multiplier**: Both are set on individual sections (hizb-level in practice). Difficulty buttons F/M/D appear inline on `HizbCard` and on hizb rows inside `JuzCard`. The `internalCycleMultiplier` shows as a `×N` badge on the card when > 1. Both are also editable on the detail page (`app/detail/[type]/[id]/page.tsx`).
-
-**Rub progress display**: `HizbCard` and hizb rows in `JuzCard` show a `doneRubs/4` counter (0/4 → 4/4) with 4 fill segments. Individual `RubRow` components show a dot indicator (not a fraction label) plus page number — no transliteration text.
-
-**Feature flags** (`src/config/features.ts`): `LOCAL_USER_ID = 'local-user'` is the hardcoded user ID used everywhere while auth is off.
-
-**Routing**: App Router pages are in `app/` (at the root). Detail pages use `app/detail/[type]/[id]/page.tsx`. All pages are `'use client'` since the app is state-driven. Pages import from `src/` via the `@/` alias (e.g. `@/store/useTrackerStore`).
+**Conventions**: `@/` alias resolves to `src/`. Icons come from `lucide-react` only. Styling is Tailwind plus inline styles using the palette constants from `AppShell`.
 
 ## Project structure
 
 ```
-app/          ← Next.js App Router pages (routing only, stays at root)
+app/            ← Next.js pages (routing only)
 src/
-  components/ ← layout/ and tracker/ domain components + ui/ (shadcn)
-  config/     ← feature flags (features.ts)
-  data/       ← static Quran structure (juz, hizb, rub, surahs)
-  hooks/      ← React hooks (use-toast)
-  lib/        ← business logic: tracker/, utils/, providers/, supabase/
-  store/      ← Zustand stores (useModeStore, useSettingsStore, useTrackerStore)
-  types/      ← TypeScript types (tracker, quran, modes, database)
-public/       ← static assets + manifest.json
+  components/   ← AppShell, ItemSheet, LevelsBoard, LevelBadge, QuranPage
+  data/quran/   ← surahs.ts, rub-starts.ts (generated), quran-structure.ts, __tests__/
+  lib/          ← revision/schedule.ts (business logic), quran/qpc.ts (fonts + API)
+  store/        ← useRevisionStore.ts
+  types/        ← quran.ts
+scripts/        ← gen-quran-structure.mjs
+public/         ← manifest.json, fonts
 ```
-
-The `@/` alias (tsconfig `paths`) resolves to `src/`, so `@/store/foo` → `src/store/foo`.

@@ -1,418 +1,294 @@
 'use client';
-import { useEffect, useState, useMemo } from 'react';
-import AppShell from '@/components/layout/AppShell';
-import TrackerHeader from '@/components/tracker/TrackerHeader';
-import JuzCard from '@/components/tracker/JuzCard';
-import HizbCard from '@/components/tracker/HizbCard';
-import SourateCard from '@/components/tracker/SourateCard';
-import FilterBar, { type ViewType, type StatusFilter } from '@/components/tracker/FilterBar';
-import { useTrackerStore } from '@/store/useTrackerStore';
-import { useModeStore } from '@/store/useModeStore';
-import { useSettingsStore } from '@/store/useSettingsStore';
-import { LOCAL_USER_ID } from '@/config/features';
-import { JUZS, HIZBS, RUBS, SURAHS, getRubsForSurah } from '@/data/quran/quran-structure';
-import type { SectionWithStatus, SectionStatus, DifficultyLevel } from '@/types/tracker';
-import type { SectionType } from '@/types/quran';
-import { computeCycleStats } from '@/lib/tracker/cycle-engine';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { BookOpen, CalendarCheck, ChevronRight, Check, RefreshCw, FileText, Plus, ArrowRight, Layers } from 'lucide-react';
+import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
+import LevelBadge from '@/components/LevelBadge';
+import LevelsBoard from '@/components/LevelsBoard';
+import ItemSheet from '@/components/ItemSheet';
+import { useRevisionStore } from '@/store/useRevisionStore';
+import { pagesOf } from '@/lib/revision/stats';
+import {
+  addDays, fmtQty, formatLong, levelLoads, loadProfile, totalPerDay, LEVEL_LABEL, LEVEL_STYLE, LEVELS, frequencyLabel, getSurah, isRevisedToday, todaysItems, tomorrowsItems,
+  scopeLabel, programEntries, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
+} from '@/lib/revision/schedule';
 
-export default function GroupTrackerPage() {
-  const { activeMode, getModeColor, getModeHeaderBg } = useModeStore();
-  const { getModeSettings, updateModeSettings } = useSettingsStore();
-  const { loadData, sections: rawSections, getSectionsWithStatus, markAsRevised, undoRevision, setDifficulty, todayRevisionIds, resetCycle } = useTrackerStore();
+export default function HomePage() {
+  const { items, levelDays, markRevised, undoToday } = useRevisionStore();
+  const [mounted, setMounted] = useState(false);
+  const [started, setStarted] = useState<Set<string>>(new Set());
+  const [sheet, setSheet] = useState<{ open: boolean; item: RevisionItem | null; level: Level }>({ open: false, item: null, level: 'nouveau' });
 
-  const [viewType, setViewType] = useState<ViewType>('juz');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  useEffect(() => setMounted(true), []);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const view = params.get('view') as ViewType | null;
-    if (view && (['juz', 'hizb', 'sourate'] as ViewType[]).includes(view)) {
-      setViewType(view);
-      window.history.replaceState({}, '', '/');
-    }
-  }, []);
-
-  const { cycleDays, cycleStartDate } = getModeSettings(activeMode);
-  const modeColor = getModeColor();
-  const headerBg = getModeHeaderBg();
-  const modeLabel = activeMode === 'lecture' ? 'Lecture' : 'Memorisation';
-
-  useEffect(() => {
-    loadData(LOCAL_USER_ID, activeMode);
-  }, [activeMode, loadData]);
-
-  // All tracked sections with status
-  const allSections = getSectionsWithStatus(activeMode, cycleDays, cycleStartDate);
-
-  // Derive sourate sections from tracked hizbs/rubs
-  const derivedSurahSections = useMemo<SectionWithStatus[]>(() => {
-    const hizbMap = new Map(allSections.filter(s => s.sectionType === 'hizb').map(s => [s.sectionId, s]));
-    const rubMap  = new Map(allSections.filter(s => s.sectionType === 'rub').map(s => [s.sectionId, s]));
-    // Sourate-specific difficulties stored directly (isSelected may be false)
-    const surahDiffMap = new Map(
-      rawSections
-        .filter(s => s.sectionType === 'sourate' && s.modeKey === activeMode)
-        .map(s => [s.sectionId, s.difficulty])
-    );
-
-    const pickStatus = (ss: SectionStatus[]): SectionStatus => {
-      if (ss.some(s => s === 'overdue')) return 'overdue';
-      if (ss.some(s => s === 'today'))   return 'today';
-      if (ss.every(s => s === 'done'))   return 'done';
-      if (ss.some(s => s === 'new'))     return 'new';
-      return 'upcoming';
+  const today = todayISO();
+  const data = useMemo(() => {
+    const programItems = todaysItems(items, today);
+    const program = programEntries(programItems);
+    const allDone = (e: ProgramEntry) => e.members.every((m) => isRevisedToday(m, today));
+    const done = program.filter(allDone).length;
+    const tomorrowItems = tomorrowsItems(items, today);
+    const tomorrow = programEntries(tomorrowItems);
+    const remaining = programItems.filter((i) => !isRevisedToday(i, today));
+    // real mushaf pages: read today (any validated item) out of those to read today
+    const readSet = new Set(items.filter((i) => isRevisedToday(i, today)).flatMap(pagesOf));
+    const planSet = new Set([...programItems.flatMap(pagesOf), ...Array.from(readSet)]);
+    return {
+      readPages: readSet.size, planPages: planSet.size,
+      program, done, tomorrow, tomorrowPages: sumPages(tomorrowItems), toReview: program.length - done,
+      loads: levelLoads(items, levelDays), perDayTotal: totalPerDay(items, levelDays), profile: loadProfile(items, levelDays, today), remainingPages: sumPages(remaining), totalPages: sumPages(programItems), trackedPages: sumPages(items),
     };
+  }, [items, levelDays, today]);
 
-    return SURAHS.flatMap(surah => {
-      const rubsInSurah = getRubsForSurah(surah.number);
-      const hizbNumbers = Array.from(new Set(rubsInSurah.map(r => r.hizbNumber)));
-      const trackedHizbNumbers = hizbNumbers.filter(n => {
-        const h = HIZBS.find(h => h.number === n);
-        return h && hizbMap.has(h.id);
-      });
-      if (trackedHizbNumbers.length === 0) return [];
+  if (!mounted) return <AppShell>{null}</AppShell>;
 
-      const statuses: SectionStatus[] = [];
-      for (const hn of trackedHizbNumbers) {
-        const hizb     = HIZBS.find(h => h.number === hn)!;
-        const allRubs  = RUBS.filter(r => r.hizbNumber === hn);
-        const surahRubs = rubsInSurah.filter(r => r.hizbNumber === hn);
-        if (surahRubs.length >= allRubs.length) {
-          // Full hizb → hizb status
-          const hs = hizbMap.get(hizb.id);
-          if (hs) statuses.push(hs.status);
-        } else {
-          // Sub-hizb → individual rub statuses
-          for (const rub of surahRubs) {
-            const rs = rubMap.get(rub.id);
-            if (rs) statuses.push(rs.status);
-          }
-        }
-      }
-      if (statuses.length === 0) return [];
+  const openAdd = (level: Level = 'nouveau') => setSheet({ open: true, item: null, level });
+  const openEdit = (item: RevisionItem) => setSheet({ open: true, item, level: item.level });
+  const pct = data.program.length ? Math.round((data.done / data.program.length) * 100) : 0;
 
-      // cycleRevisionCount = min across hizbs (= number of full passes through the sourate)
-      // internalCycleMultiplier = common value only if all hizbs agree, else 1
-      const hizbStatEntries = trackedHizbNumbers
-        .map(n => HIZBS.find(h => h.number === n))
-        .filter((h): h is NonNullable<typeof h> => h !== undefined)
-        .map(h => hizbMap.get(h.id))
-        .filter((hs): hs is SectionWithStatus => hs !== undefined);
-      const surahCycleRevCount = hizbStatEntries.length > 0
-        ? Math.min(...hizbStatEntries.map(hs => hs.cycleRevisionCount))
-        : 0;
-      const allSameMultiplier = hizbStatEntries.length > 0
-        && hizbStatEntries.every(hs => hs.internalCycleMultiplier === hizbStatEntries[0].internalCycleMultiplier);
-      const surahMultiplier = allSameMultiplier ? hizbStatEntries[0].internalCycleMultiplier : 1;
-
-      // Earliest next revision date across hizbs (most urgent)
-      const surahNextRevDates = hizbStatEntries
-        .map(hs => hs.nextRevisionDate)
-        .filter((d): d is string => d !== null);
-      const surahNextRevDate = surahNextRevDates.length > 0 ? surahNextRevDates.sort()[0] : null;
-
-      return [{
-        sectionId: surah.id, sectionType: 'sourate' as const,
-        status: pickStatus(statuses),
-        difficulty: surahDiffMap.get(surah.id) ?? null,
-        lastRevisionDate: null, nextRevisionDate: surahNextRevDate,
-        revisionCount: 0, cycleRevisionCount: surahCycleRevCount, individualCycleDays: cycleDays,
-        internalCycleMultiplier: surahMultiplier, notes: '',
-      }];
-    });
-  }, [allSections, cycleDays, rawSections, activeMode]);
-
-  // Sections scoped to current view type
-  const viewSections: SectionWithStatus[] = viewType === 'juz'
-    ? allSections.filter(s => s.sectionType === 'juz')
-    : viewType === 'hizb'
-      ? allSections.filter(s => s.sectionType === 'hizb')
-      : derivedSurahSections;
-
-  // Header KPIs — vary by active view type
-  const isDoneThisCycle = (s: SectionWithStatus) => s.status === 'done' || s.status === 'upcoming';
-  const isTodayRevised  = (s: SectionWithStatus) => todayRevisionIds.has(`${activeMode}:${s.sectionId}`);
-
-  const allHizbs = allSections.filter(s => s.sectionType === 'hizb');
-  const allJuzs  = allSections.filter(s => s.sectionType === 'juz');
-  const getHizbPages = (id: string) => {
-    const h = HIZBS.find(h => h.id === id);
-    return h ? h.pageEnd - h.pageStart + 1 : 0;
+  const isDone = (e: ProgramEntry) => e.members.every((m) => isRevisedToday(m, today));
+  const act = (e: ProgramEntry) => {
+    if (isDone(e)) return e.members.forEach((m) => undoToday(m.id));
+    if (started.has(e.key)) {
+      e.members.forEach((m) => { if (!isRevisedToday(m, today)) markRevised(m.id); });
+      setStarted((s) => { const n = new Set(s); n.delete(e.key); return n; });
+    } else setStarted((s) => new Set(s).add(e.key));
   };
 
-  let headerCycleTotal: number, headerCycleDone: number,
-      headerTodayDone: number, headerTargetPerDay: number, headerUnit: string;
+  const actionBtn = (e: ProgramEntry, wrap: string, className: string) => {
+    const done = isDone(e);
+    const going = started.has(e.key);
+    const next = e.members.find((m) => !isRevisedToday(m, today)) ?? e.lead;
+    return (
+      <div className={`flex gap-2 ${wrap}`}>
+        {!done && (
+          <Link href={`/coran?item=${encodeURIComponent(next.id)}`} className={`flex items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold border border-[#cfe0d8] ${className}`} style={{ color: GREEN }}>
+            <BookOpen size={16} /> Lire
+          </Link>
+        )}
+        <button
+          onClick={() => act(e)}
+          className={`flex items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold ${className}`}
+          style={done ? { background: '#e6f1ec', color: GREEN } : { background: GREEN, color: '#fff' }}
+        >
+          {done ? <><Check size={16} /> Révisée</> : going ? <><Check size={16} /> Terminer</> : <>Commencer <ChevronRight size={16} className="lg:hidden" /></>}
+        </button>
+      </div>
+    );
+  };
 
-  if (viewType === 'sourate') {
-    headerCycleTotal   = allHizbs.reduce((sum, s) => sum + getHizbPages(s.sectionId), 0);
-    headerCycleDone    = allHizbs.filter(isDoneThisCycle).reduce((sum, s) => sum + getHizbPages(s.sectionId), 0);
-    headerTodayDone    = allHizbs.filter(isTodayRevised).reduce((sum, s) => sum + getHizbPages(s.sectionId), 0);
-    headerTargetPerDay = cycleDays > 0 ? Math.round(headerCycleTotal / cycleDays) : 0;
-    headerUnit         = 'pages';
-  } else if (viewType === 'juz') {
-    // 1 juz = 2 hizbs — derive juz-equivalent counts from hizb progress so
-    // validating individual hizbs updates the header even before the full juz is done
-    const juzTotal     = allJuzs.length > 0 ? allJuzs.length : allHizbs.length / 2;
-    headerCycleTotal   = juzTotal;
-    headerCycleDone    = allHizbs.filter(isDoneThisCycle).length / 2;
-    headerTodayDone    = allHizbs.filter(isTodayRevised).length / 2;
-    headerTargetPerDay = cycleDays > 0 ? juzTotal / cycleDays : 0;
-    headerUnit         = 'juz';
-  } else {
-    headerCycleTotal   = allHizbs.length;
-    headerCycleDone    = allHizbs.filter(isDoneThisCycle).length;
-    headerTodayDone    = allHizbs.filter(isTodayRevised).length;
-    headerTargetPerDay = cycleDays > 0 ? allHizbs.length / cycleDays : 0;
-    headerUnit         = 'hizb';
+  const sub = (e: ProgramEntry) => (
+    <span className="flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[13px] text-[#6b7683]">
+      <span className="flex items-center gap-1.5"><RefreshCw size={13} />{frequencyLabel(levelDays[e.lead.level])}</span>
+      <span className="flex items-center gap-1.5"><FileText size={13} />{entryScope(e)}</span>
+    </span>
+  );
+
+  interface StatProps {
+    icon: React.ReactNode; tint: string; accent: string; label: string; value: string; total?: string;
+    /** progress bar (0-100) or, when absent, segments */
+    pct?: number; segments?: { n: number; color: string }[]; hint: string; href: string; cls?: string;
   }
-
-  // If no cycleStartDate, infer start from earliest revision date so KPI4 is meaningful
-  const earliestRevision = allHizbs
-    .map(s => s.lastRevisionDate)
-    .filter((d): d is string => d !== null)
-    .sort()[0] ?? null;
-  const effectiveStartDate = cycleStartDate ?? earliestRevision;
-
-  // Days elapsed/remaining (hizb base for consistency)
-  const cycleStats = allHizbs.length > 0 ? computeCycleStats({
-    totalSections: allHizbs.length,
-    completedSections: allHizbs.filter(isDoneThisCycle).length,
-    cycleDays,
-    startDate: effectiveStartDate,
-    revisionsToday: allHizbs.filter(isTodayRevised).length,
-  }) : null;
-
-  const counts: Partial<Record<StatusFilter, number>> = {
-    non_fait:  viewSections.filter(s => s.status === 'new' || s.status === 'today' || s.status === 'overdue').length,
-    fait:      viewSections.filter(s => s.status === 'done' || s.status === 'upcoming').length,
-    facile:    viewSections.filter(s => s.difficulty === 'facile').length,
-    moyen:     viewSections.filter(s => s.difficulty === 'moyen').length,
-    difficile: viewSections.filter(s => s.difficulty === 'difficile').length,
-  };
-
-  const sectionMatches = (s: SectionWithStatus): boolean => {
-    if (statusFilter === 'all')       return true;
-    if (statusFilter === 'non_fait')  return s.status === 'new' || s.status === 'today' || s.status === 'overdue';
-    if (statusFilter === 'fait')      return s.status === 'done' || s.status === 'upcoming';
-    if (statusFilter === 'facile')    return s.difficulty === 'facile';
-    if (statusFilter === 'moyen')     return s.difficulty === 'moyen';
-    if (statusFilter === 'difficile') return s.difficulty === 'difficile';
-    return false;
-  };
-
-  const filteredSections = statusFilter === 'all'
-    ? viewSections
-    : viewSections.filter(s => sectionMatches(s));
-
-  // Status maps by type
-  const statusMap = new Map<string, SectionWithStatus>(allSections.map(s => [s.sectionId, s]));
-  const hizbStatusMap = new Map<string, SectionWithStatus>(
-    allSections.filter(s => s.sectionType === 'hizb').map(s => [s.sectionId, s])
-  );
-  const rubStatusMap = new Map<string, SectionWithStatus>(
-    allSections.filter(s => s.sectionType === 'rub').map(s => [s.sectionId, s])
+  const stat = ({ icon, tint, accent, label, value, total, pct, segments, hint, href, cls = '' }: StatProps) => (
+    <Link href={href} className={`group flex flex-col bg-white rounded-2xl border border-black/5 p-4 lg:p-5 shadow-sm hover:shadow-md transition-shadow ${cls}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2.5 min-w-0 text-[13px] lg:text-[14px] font-medium text-[#6b7683]">
+          <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: tint, color: accent }}>{icon}</span>
+          <span className="truncate">{label}</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-[#b5bcc5] group-hover:translate-x-0.5 transition-transform" />
+      </div>
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span className="text-[30px] lg:text-[36px] font-bold leading-none tracking-tight">{value}</span>
+        {total && <span className="text-[15px] lg:text-[18px] font-medium text-[#8a939e]">/ {total}</span>}
+      </div>
+      <div className="mt-3 flex h-2 gap-0.5 rounded-full overflow-hidden bg-[#eee9df]" role="img" aria-label={pct != null ? `${Math.round(pct)} %` : label}>
+        {pct != null
+          ? <span className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, pct)}%`, background: accent }} />
+          : segments?.map((g, k) => <span key={k} className="h-full" style={{ flex: g.n, background: g.color }} />)}
+      </div>
+      <div className="mt-2 text-[12px] lg:text-[13px] text-[#6b7683]">{hint}</div>
+    </Link>
   );
 
-  const filteredJuzSectionIds = new Set(filteredSections.map(s => s.sectionId));
-  const filteredJuzs = JUZS.filter(juz => {
-    if (statusFilter === 'all') {
-      return statusMap.has(juz.id) || juz.childrenIds.some((hId: string) => statusMap.has(hId));
-    }
+  const tomorrowCard = (cls: string) => (
+    <section className={`bg-white rounded-2xl border border-black/5 p-5 lg:p-6 shadow-sm ${cls}`}>
+      <div className="flex items-center justify-between mb-1">
+        <Link href="/programme" className="text-[20px] font-bold">Prochaines révisions</Link>
+        <Link href="/programme" aria-label="Voir le programme"><ChevronRight size={18} className="text-[#8a939e]" /></Link>
+      </div>
+      <p className="text-[13px] text-[#6b7683] mb-2">
+        Demain · {formatLong(addDays(today, 1))}{data.tomorrow.length > 0 && ` · ≈ ${workloadLabel(data.tomorrowPages)}`}
+      </p>
+      {data.tomorrow.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">Rien de prévu demain.</p>}
+      <div className="divide-y divide-[#eee9df]">
+        {data.tomorrow.map((e, idx) => {
+          const ahead = isDone(e);
+          return (
+            <div key={e.key} className="flex items-center gap-3 py-3.5">
+              <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
+              <div className="flex-1 min-w-0">
+                <div className="text-[16px] font-bold truncate">{entryTitle(e)}</div>
+                <div className="text-[13px] text-[#6b7683]">{entryScope(e)}</div>
+              </div>
+              <button
+                onClick={() => e.members.forEach((m) => (ahead ? undoToday(m.id) : isRevisedToday(m, today) || markRevised(m.id)))}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold shrink-0"
+                style={ahead ? { background: '#e6f1ec', color: GREEN } : { background: GREEN, color: '#fff' }}
+              >
+                <Check size={14} /> {ahead ? 'Validée' : 'Valider'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 
-    const trackedHizbsForJuz = juz.childrenIds
-      .map((hId: string) => hizbStatusMap.get(hId))
-      .filter((h): h is SectionWithStatus => h !== undefined);
-
-    if (trackedHizbsForJuz.length > 0) {
-      // "Révisé/Lu" : un juz n'est révisé que si TOUS ses hizbs le sont
-      if (statusFilter === 'fait') return trackedHizbsForJuz.every(h => sectionMatches(h));
-      // Autres filtres (non_fait, difficultés) : au moins un hizb correspond
-      return trackedHizbsForJuz.some(h => sectionMatches(h));
-    }
-
-    // Aucun hizb tracké : se baser sur le statut propre du juz
-    return filteredJuzSectionIds.has(juz.id);
-  });
-
-  // For hizb view: match filteredSections to HIZBS static data
-  const filteredHizbs = HIZBS
-    .map(h => ({ hizb: h, status: filteredSections.find(s => s.sectionId === h.id) }))
-    .filter(({ status }) => !!status) as { hizb: typeof HIZBS[0]; status: SectionWithStatus }[];
-
-  // For sourate view: match filteredSections to SURAHS static data
-  const filteredSurahs = SURAHS
-    .map(s => ({ surah: s, status: filteredSections.find(fs => fs.sectionId === s.id) }))
-    .filter(({ status }) => !!status) as { surah: typeof SURAHS[0]; status: SectionWithStatus }[];
-
-  const hasSections = allSections.length > 0;
-  const hasViewSections = viewSections.length > 0;
-
-  const handleMark = (sectionId: string, sectionType: 'juz' | 'hizb' | 'rub' | 'sourate') => {
-    if (sectionType === 'sourate') {
-      const surah = SURAHS.find(s => s.id === sectionId);
-      if (!surah) return;
-      const rubsInSurah = getRubsForSurah(surah.number);
-      const hizbNumbers = Array.from(new Set(rubsInSurah.map(r => r.hizbNumber)));
-      for (const hn of hizbNumbers) {
-        const allRubs   = RUBS.filter(r => r.hizbNumber === hn);
-        const surahRubs = rubsInSurah.filter(r => r.hizbNumber === hn);
-        if (surahRubs.length >= allRubs.length) {
-          const hizb = HIZBS.find(h => h.number === hn);
-          if (hizb) markAsRevised(LOCAL_USER_ID, activeMode, hizb.id, 'hizb', cycleDays);
-        } else {
-          for (const rub of surahRubs) {
-            markAsRevised(LOCAL_USER_ID, activeMode, rub.id, 'rub', cycleDays);
-          }
-        }
-      }
-    } else {
-      markAsRevised(LOCAL_USER_ID, activeMode, sectionId, sectionType, cycleDays);
-    }
-  };
-
-  const handleUndo = (sectionId: string) => {
-    if (sectionId.startsWith('surah-')) {
-      const surah = SURAHS.find(s => s.id === sectionId);
-      if (!surah) return;
-      const rubsInSurah = getRubsForSurah(surah.number);
-      const hizbNumbers = Array.from(new Set(rubsInSurah.map(r => r.hizbNumber)));
-      for (const hn of hizbNumbers) {
-        const allRubs   = RUBS.filter(r => r.hizbNumber === hn);
-        const surahRubs = rubsInSurah.filter(r => r.hizbNumber === hn);
-        if (surahRubs.length >= allRubs.length) {
-          const hizb = HIZBS.find(h => h.number === hn);
-          if (hizb) undoRevision(LOCAL_USER_ID, activeMode, hizb.id);
-        } else {
-          for (const rub of surahRubs) undoRevision(LOCAL_USER_ID, activeMode, rub.id);
-        }
-      }
-    } else {
-      undoRevision(LOCAL_USER_ID, activeMode, sectionId);
-    }
-  };
-
-  const handleDifficulty = (sectionId: string, difficulty: DifficultyLevel | null) => {
-    const sType: SectionType = sectionId.startsWith('juz-') ? 'juz'
-      : sectionId.startsWith('hizb-') ? 'hizb'
-      : sectionId.startsWith('rub-') ? 'rub'
-      : 'sourate';
-    setDifficulty(LOCAL_USER_ID, activeMode, sectionId, sType, difficulty);
-  };
+  const empty = items.length === 0;
 
   return (
-    <AppShell>
-      <TrackerHeader
-        headerBg={headerBg}
-        mode={activeMode}
-        cycleDays={cycleDays}
-        cycleStartDate={cycleStartDate}
-        onReset={() => {
-          resetCycle(LOCAL_USER_ID, activeMode);
-          updateModeSettings(activeMode, { cycleStartDate: new Date().toISOString().split('T')[0] });
-        }}
-        daysRemaining={cycleStats?.daysRemaining ?? cycleDays}
-        daysElapsed={cycleStats?.daysElapsed ?? 0}
-        targetPerDay={headerTargetPerDay}
-        cycleDone={headerCycleDone}
-        cycleTotal={headerCycleTotal}
-        todayDone={headerTodayDone}
-        unit={headerUnit}
-      />
+    <AppShell onAdd={() => openAdd()}>
+      <PageTitle sub={`${data.toReview + data.done} révision${data.toReview + data.done > 1 ? 's' : ''} prévue${data.toReview + data.done > 1 ? 's' : ''}`}>
+        <span className="lg:hidden">Aujourd’hui</span>
+        <span className="hidden lg:inline">Mon programme de révision</span>
+      </PageTitle>
 
-      {hasSections && (
-        <div className="px-4 pt-3 pb-3">
-          <FilterBar
-            viewType={viewType}
-            onViewType={(v) => { setViewType(v); setStatusFilter('all'); }}
-            statusFilter={statusFilter}
-            onStatusFilter={setStatusFilter}
-            color={modeColor}
-            counts={counts}
-            mode={activeMode}
-          />
+      {/* Mobile programme card */}
+      <div className="lg:hidden bg-white rounded-2xl border border-black/5 p-4 shadow-sm mb-4">
+        <div className="flex items-baseline justify-between">
+          <span className="text-[18px] font-bold">Votre programme</span>
+          <span className="text-[14px] text-[#4a5562]"><b>{data.done}</b> / {data.program.length} terminées</span>
         </div>
+        <div className="mt-3 flex items-center gap-3">
+          <div className="flex-1 h-2.5 rounded-full bg-[#e8ecef] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: GREEN }} /></div>
+          <span className="text-[14px] text-[#4a5562]">{pct}%</span>
+        </div>
+        <p className="mt-2 text-[13px] text-[#6b7683]">
+          {data.toReview > 0 ? `Reste ≈ ${workloadLabel(data.remainingPages)} · sur ${workloadLabel(data.totalPages)}` : 'Tout est fait 🎉'}
+        </p>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-5 mb-6">
+        {stat({
+          icon: <CalendarCheck size={20} />, tint: '#e6f1ec', accent: GREEN, label: 'Sessions du jour',
+          value: String(data.done), total: String(data.program.length), pct: data.program.length ? (data.done / data.program.length) * 100 : 0,
+          hint: data.toReview > 0 ? `Reste ${data.toReview} session${data.toReview > 1 ? 's' : ''}` : data.program.length ? 'Tout est fait 🎉' : 'Rien de prévu', href: '/', cls: 'hidden lg:flex',
+        })}
+        {stat({
+          icon: <FileText size={20} />, tint: '#fbf3dd', accent: '#c9962b', label: 'Pages lues aujourd’hui',
+          value: String(data.readPages), total: String(data.planPages), pct: data.planPages ? (data.readPages / data.planPages) * 100 : 0,
+          hint: data.planPages > data.readPages ? `Reste ${data.planPages - data.readPages} page${data.planPages - data.readPages > 1 ? 's' : ''} à lire` : data.planPages ? 'Objectif du jour atteint 🎉' : 'Aucune page prévue', href: '/progression',
+        })}
+        {stat({
+          icon: <Layers size={20} />, tint: '#e7eef9', accent: '#3b6bb5', label: 'Sourates suivies',
+          value: String(new Set(items.map((i) => i.surahNumber)).size),
+          segments: LEVELS.map((l) => ({ n: items.filter((i) => i.level === l).length, color: LEVEL_STYLE[l].dot })).filter((g) => g.n > 0),
+          hint: `≈ ${workloadLabel(data.trackedPages)}`, href: '/sourates',
+        })}
+      </div>
+
+      {!empty && (
+        <section className="bg-white rounded-2xl border border-black/5 p-4 lg:p-5 shadow-sm mb-6">
+          <div className="flex items-baseline justify-between mb-3">
+            <h2 className="text-[16px] lg:text-[18px] font-bold">Minimum à lire par jour</h2>
+            <span className="text-[18px] lg:text-[20px] font-bold" style={{ color: GREEN }}>≈ {fmtQty(Math.ceil(data.perDayTotal * 10) / 10)} hizb</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 lg:gap-4">
+            {data.loads.map((l) => (
+              <Link href="/parametres" key={l.level} className="rounded-xl p-2.5 lg:p-3" style={{ background: LEVEL_STYLE[l.level].colBg, border: `1px solid ${LEVEL_STYLE[l.level].colBorder}` }}>
+                <div className="flex items-center gap-1.5 text-[12px] lg:text-[13px] font-semibold" style={{ color: LEVEL_STYLE[l.level].badgeText }}>
+                  <span className="w-2 h-2 rounded-full" style={{ background: LEVEL_STYLE[l.level].dot }} />{LEVEL_LABEL[l.level]}
+                </div>
+                <div className="text-[18px] lg:text-[20px] font-bold leading-tight mt-0.5">{fmtQty(l.perDay)} <span className="text-[12px] font-medium text-[#6b7683]">hizb/j</span></div>
+                <div className="text-[11px] lg:text-[12px] text-[#6b7683]">{fmtQty(l.hizb)} hizb · cycle {l.cycle} j</div>
+              </Link>
+            ))}
+          </div>
+          <p className="mt-3 text-[12px] lg:text-[13px] text-[#6b7683]">
+            Sur {data.profile.perDay.length} jour{data.profile.perDay.length > 1 ? 's' : ''} : de <b>{fmtQty(data.profile.min)}</b> à <b>{fmtQty(data.profile.max)}</b> hizb par jour
+            {data.profile.spread > 1 && <span className="text-[#a31d1d]"> — écart élevé, voir Paramètres</span>}
+          </p>
+        </section>
       )}
 
-      <div className="px-4 pb-4 space-y-3">
-        {!hasSections ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div
-              className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
-              style={{ background: `${modeColor}15` }}
-            >
-              <Plus size={28} style={{ color: modeColor }} />
+      {empty ? (
+        <div className="bg-white rounded-2xl border border-black/5 p-10 text-center shadow-sm">
+          <div className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center mb-4" style={{ background: '#e6f1ec', color: GREEN }}><Plus size={26} /></div>
+          <h3 className="text-[18px] font-bold mb-1">Aucune sourate suivie</h3>
+          <p className="text-[14px] text-[#6b7683] mb-5">Ajoutez une sourate, choisissez son niveau et son découpage.</p>
+          <button onClick={() => openAdd()} className="px-6 py-3 rounded-xl text-white font-semibold text-[15px]" style={{ background: GREEN }}>Ajouter une sourate</button>
+        </div>
+      ) : (
+        <>
+          {/* Mobile: À réviser */}
+          <section className="lg:hidden mb-6">
+            <h2 className="text-[22px] font-bold mb-3">À réviser</h2>
+            {data.program.length === 0 && <p className="text-[14px] text-[#6b7683]">Rien à réviser aujourd’hui 🎉</p>}
+            <div className="space-y-3">
+              {data.program.map((e, idx) => (
+                <div key={e.key} className="bg-white rounded-2xl border border-black/5 p-4 shadow-sm">
+                  <div className="flex gap-3">
+                    <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <span className="text-[18px] font-bold">{entryTitle(e)}</span>
+                        <LevelBadge level={e.lead.level} />
+                      </div>
+                      {sub(e)}
+                    </div>
+                  </div>
+                  {actionBtn(e, 'mt-3', 'flex-1 py-3')}
+                </div>
+              ))}
             </div>
-            <h3 className="text-[16px] font-bold text-[#1a1714] mb-1">Aucune section configurée</h3>
-            <p className="text-[13px] text-[#9c9890] mb-5 max-w-[260px]">
-              Configurez les sections du Coran que vous souhaitez suivre
-            </p>
-            <Link
-              href="/config"
-              className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white"
-              style={{ background: modeColor }}
-            >
-              Configurer
-            </Link>
+          </section>
+
+          {tomorrowCard('lg:hidden mb-6')}
+
+          {/* Desktop: Programme du jour + Prochaines révisions */}
+          <div className="hidden lg:grid grid-cols-[1.75fr_1fr] gap-5 mb-6">
+            <section className="bg-white rounded-2xl border border-black/5 p-6 shadow-sm">
+              <div className="flex items-baseline justify-between mb-3">
+                <h2 className="text-[20px] font-bold">Programme du jour</h2>
+                <span className="text-[13px] text-[#6b7683]">≈ {workloadLabel(data.totalPages)}</span>
+              </div>
+              {data.program.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">Rien à réviser aujourd’hui 🎉</p>}
+              <div className="divide-y divide-[#eee9df]">
+                {data.program.map((e, idx) => (
+                  <div key={e.key} className="flex items-center gap-4 py-4">
+                    <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className="text-[18px] font-bold">{entryTitle(e)}</span>
+                        <LevelBadge level={e.lead.level} />
+                      </div>
+                      {sub(e)}
+                    </div>
+                    {actionBtn(e, '', 'w-[110px] py-3')}
+                  </div>
+                ))}
+              </div>
+            </section>
+            {tomorrowCard('')}
           </div>
-        ) : !hasViewSections ? (
-          <div className="py-12 text-center">
-            <p className="text-[13px] text-[#9c9890]">
-              Aucune section de type <span className="font-semibold">{viewType}</span> configurée
-            </p>
-            <Link href="/config" className="mt-2 inline-block text-[12px] font-semibold" style={{ color: modeColor }}>
-              Configurer
-            </Link>
-          </div>
-        ) : filteredSections.length === 0 ? (
-          <div className="py-12 text-center">
-            <p className="text-[14px] text-[#9c9890]">Aucune section avec ce filtre</p>
-          </div>
-        ) : viewType === 'juz' ? (
-          filteredJuzs.map(juz => (
-            <JuzCard
-              key={juz.id}
-              juz={juz}
-              sectionStatus={statusMap.get(juz.id)}
-              hizbStatuses={hizbStatusMap}
-              rubStatuses={rubStatusMap}
-              modeColor={modeColor}
-              onMark={handleMark}
-              onUndo={handleUndo}
-              onDifficulty={handleDifficulty}
-            />
-          ))
-        ) : viewType === 'hizb' ? (
-          filteredHizbs.map(({ hizb, status }) => (
-            <HizbCard
-              key={hizb.id}
-              hizb={hizb}
-              sectionStatus={status}
-              rubStatuses={rubStatusMap}
-              modeColor={modeColor}
-              fromView="hizb"
-              onMark={(id, type) => handleMark(id, type)}
-              onUndo={handleUndo}
-              onDifficulty={handleDifficulty}
-            />
-          ))
-        ) : (
-          filteredSurahs.map(({ surah, status }) => (
-            <SourateCard
-              key={surah.id}
-              surah={surah}
-              sectionStatus={status}
-              hizbStatuses={hizbStatusMap}
-              rubStatuses={rubStatusMap}
-              modeColor={modeColor}
-              onMark={handleMark}
-              onUndo={handleUndo}
-              onDifficulty={handleDifficulty}
-            />
-          ))
-        )}
-      </div>
+
+          {/* Desktop: levels board */}
+          <section className="hidden lg:block bg-white rounded-2xl border border-black/5 p-6 shadow-sm">
+            <div className="flex items-baseline gap-4 mb-4">
+              <h2 className="text-[20px] font-bold">Mes sourates par niveau</h2>
+              <span className="text-[13px] text-[#6b7683]">Glissez une sourate pour changer de catégorie</span>
+              <Link href="/sourates" className="ml-auto flex items-center gap-1.5 text-[14px] font-semibold hover:underline" style={{ color: GREEN }}>
+                Voir le planning complet <ArrowRight size={16} />
+              </Link>
+            </div>
+            <LevelsBoard items={items} onEdit={openEdit} onAdd={openAdd} limit={4} />
+          </section>
+        </>
+      )}
+
+      <ItemSheet open={sheet.open} item={sheet.item} defaultLevel={sheet.level} onClose={() => setSheet((s) => ({ ...s, open: false }))} />
     </AppShell>
   );
 }
