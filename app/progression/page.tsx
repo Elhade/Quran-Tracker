@@ -5,36 +5,35 @@ import { ArrowRight, BookOpen, ChevronDown, ChevronUp, Flame, Target } from 'luc
 import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
 import MarkedPages from '@/components/MarkedPages';
 import { useRevisionStore } from '@/store/useRevisionStore';
-import { useReadLogStore } from '@/store/useReadLogStore';
-import { coverage, dailySeries, entryStats, masteryOf, ratingSummary, recoveredPages, type Mastery, type SurahStat } from '@/lib/revision/stats';
+import { useMarksStore } from '@/store/useMarksStore';
+import { HARD_FROM_STROKES, coverage, dailySeries, difficultySummary, entryStats, masteryOf, type Mastery, type SurahStat } from '@/lib/revision/stats';
 import { LEVEL_LABEL, LEVEL_STYLE, currentStreak, diffDays, fmtQty, formatShort, regularity, scopeLabel, todayISO } from '@/lib/revision/schedule';
 
 const card = 'bg-white rounded-2xl border border-black/5 p-5 shadow-sm';
 /** cards shown per board before "Voir les autres" (same compact cards as « Mes sourates ») */
 const LIMIT = 4;
-const RATING_COLOR = { difficile: '#d6544a', ok: '#e0a526', facile: GREEN, unrated: '#e1ddd3' };
+const DIFF_COLOR = { hard: '#d6544a', watch: '#e0a526', clean: '#e1ddd3' };
 
-/** Stacked bar: difficile / ok / facile / not rated yet. 2px gaps, labelled by the counts beside it. */
-function RatingBar({ s }: { s: SurahStat }) {
+/** Stacked bar: difficult pages / pages to watch / pages without stroke. 2px gaps, labelled by the counts beside it. */
+function DifficultyBar({ s }: { s: SurahStat }) {
   const parts = [
-    { k: 'difficile', n: s.difficile.length, label: 'difficiles' },
-    { k: 'ok', n: s.ok, label: 'OK' },
-    { k: 'facile', n: s.facile, label: 'faciles' },
-    { k: 'unrated', n: s.unrated, label: 'non notées' },
+    { k: 'hard', n: s.hard.length, label: 'difficiles' },
+    { k: 'watch', n: s.watch.length, label: 'à surveiller' },
+    { k: 'clean', n: s.clean, label: 'sans trait' },
   ] as const;
   return (
     <div role="img" aria-label={parts.map((p) => `${p.n} ${p.label}`).join(', ')} className="flex h-2.5 gap-0.5 rounded-full overflow-hidden">
       {parts.filter((p) => p.n > 0).map((p) => (
-        <span key={p.k} title={`${p.n} page${p.n > 1 ? 's' : ''} ${p.label}`} style={{ flex: p.n, background: RATING_COLOR[p.k] }} />
+        <span key={p.k} title={`${p.n} page${p.n > 1 ? 's' : ''} ${p.label}`} style={{ flex: p.n, background: DIFF_COLOR[p.k] }} />
       ))}
     </div>
   );
 }
 
 const MASTERY: { key: Mastery; label: string; hint: string; empty: string; dot: string; bg: string; border: string }[] = [
-  { key: 'retravailler', label: 'À retravailler', hint: 'Pages difficiles ou révision en retard', empty: 'Aucune sourate en difficulté 🎉', dot: RATING_COLOR.difficile, bg: '#fdf3f2', border: '#f2d0cc' },
-  { key: 'consolider', label: 'À consolider', hint: 'Pages OK ou pas encore notées', empty: 'Rien à consolider', dot: RATING_COLOR.ok, bg: '#fefaee', border: '#f3e3b3' },
-  { key: 'solide', label: 'Solides', hint: 'Toutes les pages notées Facile', empty: 'Aucune sourate maîtrisée pour l’instant', dot: GREEN, bg: '#f0f7f4', border: '#cfe0d8' },
+  { key: 'retravailler', label: 'À retravailler', hint: `Pages difficiles (${HARD_FROM_STROKES} traits ou plus) ou révision en retard`, empty: 'Aucune sourate en difficulté 🎉', dot: DIFF_COLOR.hard, bg: '#fdf3f2', border: '#f2d0cc' },
+  { key: 'consolider', label: 'À consolider', hint: 'Pages à surveiller (1 ou 2 traits) ou pas encore révisées', empty: 'Rien à consolider', dot: DIFF_COLOR.watch, bg: '#fefaee', border: '#f3e3b3' },
+  { key: 'solide', label: 'Solides', hint: 'Révisées à jour, sans aucun trait', empty: 'Aucune sourate maîtrisée pour l’instant', dot: GREEN, bg: '#f0f7f4', border: '#cfe0d8' },
 ];
 
 function dueText(due: string | null, late: number, today: string): string {
@@ -46,8 +45,7 @@ function dueText(due: string | null, late: number, today: string): string {
 
 export default function ProgressionPage() {
   const items = useRevisionStore((s) => s.items);
-  const levelDays = useRevisionStore((s) => s.levelDays);
-  const log = useReadLogStore((s) => s.log);
+    const marks = useMarksStore((s) => s.marks);
   const [mounted, setMounted] = useState(false);
   const [unit, setUnit] = useState<'pages' | 'hizb'>('pages');
   const [range, setRange] = useState<7 | 14 | 30>(14);
@@ -60,18 +58,18 @@ export default function ProgressionPage() {
   const d = useMemo(() => {
     const series = dailySeries(items, today, range);
     const week = dailySeries(items, today, 7);
-    const stats = entryStats(items, log, today, levelDays);
+    const stats = entryStats(items, marks, today);
     return {
-      series, stats, sum: ratingSummary(items, log), recovered: recoveredPages(items, log, today),
+      series, stats, sum: difficultySummary(items, marks),
       cov: coverage(items),
       streak: currentStreak(items, today),
       reg: regularity(items, today),
       todayPages: series[series.length - 1].pages,
       avg7: week.reduce((n, p) => n + p.pages, 0) / 7,
       total: series.reduce((n, p) => n + p.pages, 0),
-      noted: stats.reduce((n, s) => n + s.difficile.length + s.ok + s.facile, 0),
+      strokes: stats.reduce((n, s) => n + s.strokes, 0),
     };
-  }, [items, log, today, range, levelDays]);
+  }, [items, marks, today, range]);
 
   const value = (p: { pages: number; hizb: number }) => (unit === 'pages' ? p.pages : p.hizb);
   const max = Math.max(1, ...d.series.map(value));
@@ -83,7 +81,7 @@ export default function ProgressionPage() {
     const by: Record<Mastery, SurahStat[]> = { retravailler: [], consolider: [], solide: [] };
     d.stats.forEach((st) => by[masteryOf(st)].push(st));
     by.retravailler.sort((x, y) => y.score - x.score || x.surahNumber - y.surahNumber);
-    by.consolider.sort((x, y) => y.unrated + y.ok - (x.unrated + x.ok) || x.surahNumber - y.surahNumber);
+    by.consolider.sort((x, y) => y.watch.length - x.watch.length || x.surahNumber - y.surahNumber);
     by.solide.sort((x, y) => x.surahNumber - y.surahNumber);
     return by;
   }, [d.stats]);
@@ -120,12 +118,7 @@ export default function ProgressionPage() {
       {text}
     </span>
   );
-  const tagsOf = (s: SurahStat) => s.reasons.map((r) => tag(r, r.includes('difficile') ? 'red' : r.includes('retard') ? 'amber' : 'grey'));
-
-  /** reader session on a chosen list of pages (kept in this order) */
-  const focusHref = (pages: number[], label: string) => `/coran?focus=difficiles&pages=${pages.join(',')}&label=${encodeURIComponent(label)}`;
-  // pages of the "à retravailler" board, most urgent block first
-  const urgentPages = Array.from(new Set(boards.retravailler.flatMap((b) => b.difficile)));
+  const tagsOf = (s: SurahStat) => s.reasons.map((r) => tag(r, r.includes('difficile') ? 'red' : r.includes('retard') || r.includes('surveiller') ? 'amber' : 'grey'));
 
   const surahCard = (s: SurahStat) => (
     <details key={s.key} className="group bg-white rounded-2xl border border-black/5 shadow-sm">
@@ -137,15 +130,9 @@ export default function ProgressionPage() {
           </div>
           <div className="text-[13px] text-[#6b7683] truncate">
             {s.label || `${s.pages} page${s.pages > 1 ? 's' : ''}`}
-            {s.difficile.length > 0 && <> · <b style={{ color: '#b42318' }}>{s.difficile.length} difficile{s.difficile.length > 1 ? 's' : ''}</b></>}
+            {s.hard.length > 0 && <> · <b style={{ color: '#b42318' }}>{s.hard.length} difficile{s.hard.length > 1 ? 's' : ''}</b></>}
           </div>
-          <div className="mt-2"><RatingBar s={s} /></div>
-          {s.trend && s.trend.before !== s.trend.now && (
-            <div className="mt-1.5 text-[12px] font-semibold" style={{ color: s.trend.now < s.trend.before ? GREEN : '#b42318' }}>
-              {s.trend.now < s.trend.before ? '↓' : '↑'} {s.trend.before} → {s.trend.now} difficile{Math.max(s.trend.before, s.trend.now) > 1 ? 's' : ''} depuis la séance précédente
-            </div>
-          )}
-          {s.note && <div className="mt-1 text-[12px] text-[#8a5a00]">{s.note}</div>}
+          <div className="mt-2"><DifficultyBar s={s} /></div>
           <div className="mt-1.5 text-[11px] text-[#aab1ba]">
             {s.late > 0 && <b style={{ color: '#8a5a00' }}>En retard de {s.late} j · </b>}{s.lastRead ? <>Dernière lecture : {formatShort(s.lastRead)}</> : 'Jamais révisée'}
           </div>
@@ -156,26 +143,26 @@ export default function ProgressionPage() {
       </summary>
 
       <div className="px-3.5 pb-3.5 space-y-3 border-t border-[#eee9df] pt-3">
-        {s.difficile.length > 0 && (
-          <div>
-            <div className="text-[12px] font-semibold text-[#6b7683] mb-1.5">{s.difficile.length} page{s.difficile.length > 1 ? 's' : ''} difficile{s.difficile.length > 1 ? 's' : ''} · ouvrir dans le Coran</div>
-            <div className="flex flex-wrap gap-1.5">
-              {s.difficile.map((p) => {
-                const chronic = s.chronic.includes(p);
-                return (
-                  <Link key={p} href={`/coran?page=${p}`} title={chronic ? 'Difficile plusieurs fois' : undefined} className="px-2.5 py-1 rounded-lg text-[12px] font-semibold" style={{ background: chronic ? '#f8c9c4' : '#fde8e8', color: '#b42318', border: chronic ? '1.5px solid #d6544a' : '1.5px solid transparent' }}>
-                    {chronic && '⚠ '}p. {p}
-                  </Link>
-                );
-              })}
-            </div>
-            {s.chronic.length > 0 && <p className="mt-1.5 text-[11px] text-[#6b7683]">⚠ = difficile plusieurs fois</p>}
-            <Link href={focusHref(s.difficile, s.label ? `${s.name} · ${s.label}` : s.name)} className="mt-2.5 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[13px] font-semibold text-white" style={{ background: GREEN }}>
-              <BookOpen size={14} /> Réviser ses {s.difficile.length} page{s.difficile.length > 1 ? 's' : ''} difficile{s.difficile.length > 1 ? 's' : ''}
-            </Link>
+        {s.hard.length + s.watch.length > 0 ? (
+          <div className="space-y-2.5">
+            {([['hard', s.hard, 'difficile', '#fde8e8', '#b42318'], ['watch', s.watch, 'à surveiller', '#fef6e0', '#8a5a00']] as const)
+              .filter(([, pages]) => pages.length > 0)
+              .map(([k, pages, label, bg, fg]) => (
+                <div key={k}>
+                  <div className="text-[12px] font-semibold text-[#6b7683] mb-1.5">{pages.length} page{pages.length > 1 ? 's' : ''} {label}{k === 'hard' && pages.length > 1 ? 's' : ''} · ouvrir dans le Coran</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {pages.map((p) => (
+                      <Link key={p} href={`/coran?page=${p}`} className="px-2.5 py-1 rounded-lg text-[12px] font-semibold" style={{ background: bg, color: fg }}>
+                        p. {p} · {marks[p]?.length ?? 0} trait{(marks[p]?.length ?? 0) > 1 ? 's' : ''}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
           </div>
+        ) : (
+          <p className="text-[12px] text-[#6b7683]">Aucun trait sur ces pages.</p>
         )}
-        {s.difficile.length === 0 && <p className="text-[12px] text-[#6b7683]">Aucune page difficile{s.unrated === s.pages ? ' — pages pas encore notées.' : '.'}</p>}
         <Link href={`/coran?item=${encodeURIComponent(s.target.id)}`} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[13px] font-semibold border border-[#cfe0d8]" style={{ color: GREEN }}>
           <BookOpen size={14} /> Lire
         </Link>
@@ -263,40 +250,32 @@ export default function ProgressionPage() {
         <section>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
             <h2 className="text-[20px] font-bold">Maîtrise de mes sourates</h2>
-            <span className="text-[13px] text-[#6b7683]">Classement d’après la dernière note (Difficile / OK / Facile) de chaque page. Un bloc par carte de « Mes sourates ». Pour travailler une seule sourate, ouvre sa carte.</span>
+            <span className="text-[13px] text-[#6b7683]">La difficulté d’une page se mesure aux traits posés au stylet dans le lecteur : 1 ou 2 traits, à surveiller ; {HARD_FROM_STROKES} ou plus, difficile. Un bloc par carte de « Mes sourates ».</span>
           </div>
 
           {/* Synthèse : où j'en suis sur l'ensemble de mes pages */}
           <div className={`${card} mb-4`}>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
-              <div className="mr-auto">
-                <div className="text-[15px] font-bold">
-                  {d.sum.total - d.sum.unrated} page{d.sum.total - d.sum.unrated > 1 ? 's' : ''} notée{d.sum.total - d.sum.unrated > 1 ? 's' : ''} sur {d.sum.total}
-                </div>
-                <div className="text-[13px] text-[#6b7683]">
-                  {d.sum.difficile.length > 0
-                    ? <><b style={{ color: '#b42318' }}>{d.sum.difficile.length} page{d.sum.difficile.length > 1 ? 's' : ''} difficile{d.sum.difficile.length > 1 ? 's' : ''}</b> à retravailler</>
-                    : d.sum.total - d.sum.unrated > 0 ? 'Aucune page difficile pour l’instant 🎉' : 'Note tes pages dans le lecteur Coran pour voir tes points faibles.'}
-                  {d.recovered > 0 && <> · <b style={{ color: GREEN }}>{d.recovered} page{d.recovered > 1 ? 's' : ''} rattrapée{d.recovered > 1 ? 's' : ''}</b> ce mois-ci</>}
-                </div>
+            <div className="mb-3">
+              <div className="text-[15px] font-bold">
+                {d.sum.hard.length + d.sum.watch.length} page{d.sum.hard.length + d.sum.watch.length > 1 ? 's' : ''} marquée{d.sum.hard.length + d.sum.watch.length > 1 ? 's' : ''} sur {d.sum.total}
               </div>
-              {d.sum.difficile.length > 0 && (
-                <Link href="/coran?focus=difficiles" className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-[14px] font-semibold text-white" style={{ background: GREEN }}>
-                  <BookOpen size={16} /> Toutes mes pages difficiles <span className="px-1.5 rounded-md bg-white/20 text-[12px]">{d.sum.difficile.length}</span>
-                </Link>
-              )}
+              <div className="text-[13px] text-[#6b7683]">
+                {d.sum.hard.length > 0
+                  ? <><b style={{ color: '#b42318' }}>{d.sum.hard.length} page{d.sum.hard.length > 1 ? 's' : ''} difficile{d.sum.hard.length > 1 ? 's' : ''}</b> à retravailler</>
+                  : d.strokes > 0 ? 'Aucune page difficile pour l’instant 🎉' : 'Marque tes erreurs au stylet dans le lecteur Coran pour voir tes points faibles.'}
+              </div>
             </div>
             <div
               role="img" className="flex h-3 gap-0.5 rounded-full overflow-hidden"
-              aria-label={`${d.sum.difficile.length} difficiles, ${d.sum.ok} OK, ${d.sum.facile} faciles, ${d.sum.unrated} non notées`}
+              aria-label={`${d.sum.hard.length} difficiles, ${d.sum.watch.length} à surveiller, ${d.sum.clean} sans trait`}
             >
-              {([['difficile', d.sum.difficile.length], ['ok', d.sum.ok], ['facile', d.sum.facile], ['unrated', d.sum.unrated]] as const)
+              {([['hard', d.sum.hard.length], ['watch', d.sum.watch.length], ['clean', d.sum.clean]] as const)
                 .filter(([, n]) => n > 0)
-                .map(([k, n]) => <span key={k} title={`${n} page${n > 1 ? 's' : ''}`} style={{ flex: n, background: RATING_COLOR[k] }} />)}
+                .map(([k, n]) => <span key={k} title={`${n} page${n > 1 ? 's' : ''}`} style={{ flex: n, background: DIFF_COLOR[k] }} />)}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#4a5562] mt-2.5">
-              {([['difficile', 'Difficile', d.sum.difficile.length], ['ok', 'OK', d.sum.ok], ['facile', 'Facile', d.sum.facile], ['unrated', 'Pas encore notée', d.sum.unrated]] as const).map(([k, label, n]) => (
-                <span key={k} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: RATING_COLOR[k] }} />{label} <b>{n}</b></span>
+              {([['hard', 'Difficile', d.sum.hard.length], ['watch', 'À surveiller', d.sum.watch.length], ['clean', 'Sans trait', d.sum.clean]] as const).map(([k, label, n]) => (
+                <span key={k} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: DIFF_COLOR[k] }} />{label} <b>{n}</b></span>
               ))}
             </div>
           </div>
@@ -317,9 +296,9 @@ export default function ProgressionPage() {
               );
             })}
           </div>
-          {d.noted === 0 && (
+          {d.strokes === 0 && (
             <p className="mb-3 text-[13px] rounded-xl bg-[#fef6e0] text-[#8a5a00] p-3">
-              Aucune page notée pour l’instant : en attendant, les blocs sont classés « à consolider » (ou « à retravailler » s’ils sont en retard).
+              Aucun trait posé pour l’instant : en attendant, les blocs sont classés « à consolider » (ou « à retravailler » s’ils sont en retard).
             </p>
           )}
           <div className="grid gap-4 lg:grid-cols-3 items-start">
@@ -331,11 +310,6 @@ export default function ProgressionPage() {
                   <span className="ml-auto text-[12px] font-semibold rounded-full bg-black/5 px-2 py-0.5">{boards[m.key].length}</span>
                 </div>
                 <p className="text-[12px] text-[#6b7683] px-1 mt-1 mb-3">{m.hint}</p>
-                {m.key === 'retravailler' && urgentPages.length > 0 && (
-                  <Link href={focusHref(urgentPages, 'À retravailler')} className="mb-3 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[13px] font-semibold text-white" style={{ background: GREEN }}>
-                    <BookOpen size={14} /> Réviser ces {urgentPages.length} page{urgentPages.length > 1 ? 's' : ''}, les plus urgentes d’abord
-                  </Link>
-                )}
                 <div className="space-y-2.5">
                   {(open[m.key] ? boards[m.key] : boards[m.key].slice(0, LIMIT)).map(surahCard)}
                   {boards[m.key].length > LIMIT && (
