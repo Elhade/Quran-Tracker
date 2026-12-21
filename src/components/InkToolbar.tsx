@@ -1,43 +1,37 @@
 'use client';
 import { useState } from 'react';
-import { Check, Eraser, Eye, EyeOff, FileX2, PenLine, Trash2, Undo2 } from 'lucide-react';
+import { Check, Eraser, Eye, EyeOff, FileX2, Trash2, Undo2 } from 'lucide-react';
 import { useMarksStore, marksOfSurah, MARK_COLORS } from '@/store/useMarksStore';
 import { SURAHS } from '@/data/quran/quran-structure';
 import { GREEN } from './AppShell';
 import ConfirmModal from './ConfirmModal';
 import type { Tool } from './InkLayer';
 
-interface Props { page: number; tool: Tool | null; setTool: (t: Tool | null) => void; hidden: boolean; setHidden: (h: boolean) => void }
+interface Props { page: number; tool: Tool; setTool: (t: Tool | null) => void }
 
 const btn = 'h-10 min-w-10 px-2 rounded-lg border flex items-center justify-center gap-1.5 text-[13px] font-semibold disabled:opacity-40';
 
-/** Pen, colours, eraser, undo and visibility of the marks of a page. */
-export default function InkToolbar({ page, tool, setTool, hidden, setHidden }: Props) {
+/** Show / hide the marks already drawn on the pages (to read without them). */
+export function MarksToggle({ hidden, setHidden }: { hidden: boolean; setHidden: (h: boolean) => void }) {
+  return (
+    <button onClick={() => setHidden(!hidden)} aria-pressed={hidden} aria-label={hidden ? 'Afficher mes traits' : 'Masquer mes traits'} className={`${btn} bg-white border-[#ece8df]`} style={{ color: GREEN }}>
+      {hidden ? <EyeOff size={18} /> : <Eye size={18} />}
+    </button>
+  );
+}
+
+/** Bottom panel over the page: colours, eraser, bin, undo and validation. Opened by the floating pen button (InkFab). */
+export default function InkToolbar({ page, tool, setTool }: Props) {
   const strokes = useMarksStore((s) => s.marks[page]) ?? [];
   const { marks, remove, clear } = useMarksStore();
   const [confirm, setConfirm] = useState<'page' | 'sourate' | null>(null);
   // every surah of the page can be erased on its own
   const onPage = SURAHS.filter((sr) => page >= sr.pageStart && page <= sr.pageEnd).map((sr) => ({ sr, ...marksOfSurah(marks, sr.number) }));
   const off = 'bg-white border-[#ece8df]';
-  const toggle = (
-    <button onClick={() => setHidden(!hidden)} aria-pressed={hidden} aria-label={hidden ? 'Afficher mes traits' : 'Masquer mes traits'} className={`${btn} ${off}`} style={{ color: GREEN }}>
-      {hidden ? <EyeOff size={18} /> : <Eye size={18} />}
-    </button>
-  );
-
-  if (!tool) {
-    return (
-      <div className="flex gap-2 mr-auto">
-        <button onClick={() => { setHidden(false); setTool('rouge'); }} className={`${btn} ${off}`} style={{ color: GREEN }}>
-          <PenLine size={18} /> Stylet{strokes.length > 0 && ` · ${strokes.length}`}
-        </button>
-        {strokes.length > 0 && toggle}
-      </div>
-    );
-  }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 w-full">
+    <div role="toolbar" aria-label="Stylet" className="fixed inset-x-0 bottom-0 z-50 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#f6f4ef] border-t border-[#ece8df] shadow-[0_-6px_20px_rgba(0,0,0,0.08)] lg:left-[244px]">
+    <div className="mx-auto flex max-w-[520px] flex-wrap items-center gap-1.5">
       {/* row 1: colours; row 2: eraser, bin, undo */}
       <div className="flex gap-1.5 w-full">
         {MARK_COLORS.map((c) => (
@@ -90,6 +84,7 @@ export default function InkToolbar({ page, tool, setTool, hidden, setHidden }: P
           Les traits de la sourate sont effacés sur toutes ses pages. Cette action est définitive.
         </ConfirmModal>
       )}
+    </div>
     </div>
   );
 }
