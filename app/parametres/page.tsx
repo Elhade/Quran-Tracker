@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import { Monitor, Moon, Sun } from 'lucide-react';
 import AppShell, { PageTitle, BRAND, BRAND_INK } from '@/components/AppShell';
 import AccountCard from '@/components/AccountCard';
 import NumberField from '@/components/NumberField';
@@ -7,10 +8,49 @@ import MarksCard from '@/components/MarksCard';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRevisionStore } from '@/store/useRevisionStore';
+import { useThemeStore } from '@/store/useThemeStore';
+import type { Theme } from '@/lib/theme';
 import { MAX_CYCLE, AUTO_MAX_CYCLE, LEVELS, LEVEL_LABEL, fmtQty, getSurah, itemPages, levelLoads, smoothedProfile, overload, scopeLabel, toHizb, todayISO, totalPerDay } from '@/lib/revision/schedule';
 import { LEVEL_STYLE } from '@/lib/revision/level-style';
 
 const card = 'bg-surface rounded-2xl border border-line-soft p-5 shadow-card';
+
+const THEME_CHOICES: { key: Theme; label: string; icon: typeof Sun }[] = [
+  { key: 'light', label: 'Clair', icon: Sun },
+  { key: 'dark', label: 'Sombre', icon: Moon },
+  { key: 'system', label: 'Système', icon: Monitor },
+];
+
+/** Thème de l'application : s'applique tout de suite et se retient sur cet appareil. */
+function DisplayCard({ className }: { className: string }) {
+  const { theme, setTheme } = useThemeStore();
+  return (
+    <section className={className} aria-labelledby="affichage-titre">
+      <h2 id="affichage-titre" className="text-[17px] font-bold">Affichage</h2>
+      <p className="text-[13px] text-ink-3 mt-1 mb-3">Thème de l’application</p>
+      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-sunken">
+        {THEME_CHOICES.map(({ key, label, icon: Icon }) => {
+          const on = theme === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setTheme(key)}
+              className={`min-h-[44px] rounded-[10px] flex items-center justify-center gap-2 text-[15px] font-semibold outline-none focus-visible:ring-2 ring-gold ${on ? 'bg-surface text-ink shadow-card dark:bg-line' : 'text-ink-3'}`}
+            >
+              <Icon size={16} aria-hidden /> {label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[13px] text-ink-3 mt-2.5 leading-snug">
+        « Système » suit le réglage du téléphone. En sombre, la page du Coran peut rester en papier : choix sur la page Coran.
+      </p>
+    </section>
+  );
+}
 
 export default function ParametresPage() {
   const { items, levelDays, plan, setLevelDays, setPlan, removeItem } = useRevisionStore();
@@ -46,6 +86,8 @@ export default function ParametresPage() {
       <PageTitle>Paramètres</PageTitle>
       {mounted && (
         <div className="grid gap-5 lg:grid-cols-2 items-stretch">
+          <DisplayCard className={`${card} lg:col-span-2`} />
+
           {/* Ligne 1 : les deux réglages qui se complètent */}
           <section className={card}>
             <h2 className="text-[17px] font-bold mb-1">Cycle des tableaux</h2>

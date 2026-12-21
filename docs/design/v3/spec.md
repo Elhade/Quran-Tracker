@@ -1,4 +1,4 @@
-# Coran Tracker V3 : spec de design
+# Quran Tracker V3 : spec de design
 
 Date : 21 déc. 2026 · Maquette : `docs/design/v3/maquettes.html`, à ouvrir dans un navigateur ; elle est autonome et embarque la vraie police QPC v4 de la page 50.
 Intention : **un carnet de récitation calme**, avec le vert profond, l'or et le papier crème actuels. On améliore l'existant sans changer de marque. En sombre, l'application devient une nuit verte, jamais un gris neutre.
