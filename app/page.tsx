@@ -1,22 +1,27 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarCheck, ChevronRight, Check, RefreshCw, FileText, Plus, ArrowRight, Layers, CalendarClock, X } from 'lucide-react';
+import { BookOpen, CalendarCheck, ChevronRight, Check, RefreshCw, FileText, Plus, ArrowRight, Layers, CalendarClock, Clock, X } from 'lucide-react';
 import AppShell, { PageTitle, BRAND, BRAND_INK } from '@/components/AppShell';
 import LevelBadge from '@/components/LevelBadge';
 import LateBadge from '@/components/LateBadge';
 import LevelsBoard from '@/components/LevelsBoard';
+import ReadingHomeCard from '@/components/ReadingHomeCard';
 import ItemSheet from '@/components/ItemSheet';
 import { useRevisionStore } from '@/store/useRevisionStore';
+import { useReadingStore } from '@/store/useReadingStore';
+import { latePlannedLabel } from '@/lib/revision/program-view';
 import { pagesOf } from '@/lib/revision/stats';
 import {
-  addDays, fmtQty, formatLong, levelLoads, smoothedProfile, simulate, overload, totalPerDay, LEVEL_LABEL, LEVELS, frequencyLabel, getSurah, isRevisedToday, tomorrowsItems,
-  lateItems, scopeLabel, programEntries, toHizb, PAGES_PER_JUZ, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
+  addDays, fmtQty, formatLong, formatDayMonth, simulate, LEVELS, frequencyLabel, isRevisedToday, tomorrowsItems,
+  lateItems, lateProjection, programEntries, toHizb, PAGES_PER_JUZ, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
 } from '@/lib/revision/schedule';
 import { LEVEL_STYLE } from '@/lib/revision/level-style';
 
 export default function HomePage() {
   const { items, levelDays, plan, markRevised, undoToday, rescheduleLate, restoreDues } = useRevisionStore();
+  const readingPlan = useReadingStore((st) => st.plans[0] ?? null);
+  const advanceCycles = useReadingStore((st) => st.advanceCycles);
   const cap = plan.mode === 'auto' ? plan.maxHizbPerDay : undefined;
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState<'todo' | 'done'>('todo');
@@ -24,7 +29,7 @@ export default function HomePage() {
   const [notice, setNotice] = useState<{ text: string; previous: Record<string, string> | null } | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; item: RevisionItem | null; level: Level }>({ open: false, item: null, level: 'nouveau' });
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => { advanceCycles(); setMounted(true); }, [advanceCycles]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(null), 15000);
@@ -33,23 +38,31 @@ export default function HomePage() {
 
   const today = todayISO();
   const data = useMemo(() => {
-    const { items: programItems, advanced } = simulate(items, levelDays, today, cap, 1)[0];
+    const { items: plannedItems, advanced } = simulate(items, levelDays, today, cap, 1)[0];
+    // every block planned before today and not revised yet, whatever day the plan puts it back on, joins today's list:
+    // it can be done now, and says when the plan would have it (« prévue le … »)
+    const lateList = lateItems(items, today);
+    const inPlan = new Set(plannedItems.map((i) => i.id));
+    const lateAlsoDone = items.filter((i) => i.lastMark?.date === today && i.lastMark.prevDue < today && !inPlan.has(i.id));
+    const programItems = [...plannedItems, ...lateList.map((l) => l.item).filter((i) => !inPlan.has(i.id)), ...lateAlsoDone];
     const program = programEntries(programItems);
     const allDone = (e: ProgramEntry) => e.members.every((m) => isRevisedToday(m, today));
     const done = program.filter(allDone).length;
     const tomorrowItems = tomorrowsItems(items, today).filter((i) => !advanced.has(i.id));
     const tomorrow = programEntries(tomorrowItems);
     const remaining = programItems.filter((i) => !isRevisedToday(i, today));
-    const lateDays = new Map(lateItems(items, today).map((l) => [l.item.id, l.lateDays]));
+    const lateDays = new Map(lateList.map((l) => [l.item.id, l.lateDays]));
+    const projection = lateProjection(items, levelDays, today, cap);
     const lateOf = (e: ProgramEntry) => Math.max(0, ...e.members.map((m) => lateDays.get(m.id) ?? 0));
+    const plannedOf = (e: ProgramEntry) => e.members.map((m) => projection.get(m.id)?.plannedOn).filter((d): d is string => !!d).sort()[0];
     const late = program.filter((e) => lateOf(e) > 0).sort((a, b) => lateOf(b) - lateOf(a));
     // real mushaf pages: read today (any validated item) out of those to read today
     const readSet = new Set(items.filter((i) => isRevisedToday(i, today)).flatMap(pagesOf));
     const planSet = new Set([...programItems.flatMap(pagesOf), ...Array.from(readSet)]);
     return {
       readPages: readSet.size, planPages: planSet.size,
-      program, late, lateOf, done, tomorrow, tomorrowPages: sumPages(tomorrowItems), toReview: program.length - done,
-      loads: levelLoads(items, levelDays), perDayTotal: totalPerDay(items, levelDays), profile: smoothedProfile(items, levelDays, today, cap), advanced, remainingPages: sumPages(remaining), totalPages: sumPages(programItems), trackedPages: sumPages(items),
+      program, late, lateOf, plannedOf, done, tomorrow, tomorrowPages: sumPages(tomorrowItems), toReview: program.length - done,
+      advanced, remainingPages: sumPages(remaining), totalPages: sumPages(programItems), trackedPages: sumPages(items),
     };
   }, [items, levelDays, today, cap]);
 
@@ -74,7 +87,7 @@ export default function HomePage() {
   const lateShown = todo ? data.late.filter((e) => !isDone(e)) : [];
   const shown = data.program.filter((e) => isDone(e) === !todo && !(todo && lateKeys.has(e.key)));
   const canSpread = lateShown.some((e) => levelDays[e.lead.level] > 1);
-  const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  const ddmm = formatDayMonth;
   const spread = () => {
     const r = rescheduleLate();
     setNotice(r.moved > 0
@@ -82,7 +95,12 @@ export default function HomePage() {
       : { text: 'Rien à répartir : ces révisions sont quotidiennes, elles reviennent chaque jour.', previous: null });
   };
   const undoSpread = () => { if (notice?.previous) restoreDues(notice.previous); setNotice(null); };
-  const emptyText = !data.program.length || tab === 'todo' ? (data.program.length ? 'Tout est révisé 🎉' : 'Rien à réviser aujourd’hui 🎉') : 'Rien de révisé pour le moment.';
+  const emptyEl = (
+    <p className="flex items-center gap-2 text-[14px] text-ink-3 py-4">
+      {tab === 'todo' && <Check size={16} className="shrink-0 text-brand-ink" aria-hidden />}
+      {tab !== 'todo' ? 'Rien de révisé pour le moment.' : data.program.length ? 'Tout est révisé' : 'Rien à réviser aujourd’hui'}
+    </p>
+  );
   const tabs = (
     <div className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-2xl bg-sunken" role="tablist">
       {([['todo', 'À réviser', data.toReview], ['done', 'Révisées', data.done]] as const).map(([key, label, n]) => (
@@ -99,7 +117,7 @@ export default function HomePage() {
   // « Votre programme »: shown on its own card on mobile, inside « Sessions du jour » on desktop
   const remainingText = data.toReview > 0
     ? `Reste ≈ ${fmtQty(toHizb(data.remainingPages))} / ${fmtQty(toHizb(data.totalPages))} hizb soit ${fmtQty(data.remainingPages / PAGES_PER_JUZ)} / ${fmtQty(data.totalPages / PAGES_PER_JUZ)} juz`
-    : data.program.length ? 'Tout est fait 🎉' : 'Rien de prévu';
+    : data.program.length ? 'Tout est fait' : 'Rien de prévu';
 
   const actionBtn = (e: ProgramEntry, wrap: string, className: string) => {
     const done = isDone(e);
@@ -201,30 +219,28 @@ export default function HomePage() {
     </div>
   );
 
+  const groupTitle = 'flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.06em]';
   const lateHeader = lateShown.length > 0 && (
-    <div className="mb-2">
-      <div className="flex items-baseline gap-2">
-        <h3 className="text-[16px] font-bold text-late">En retard</h3>
-        <span className="text-[13px] text-ink-3">{lateShown.length} à rattraper</span>
-      </div>
-      {canSpread && (
-        <button onClick={spread} className="mt-2 w-full lg:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-late-line bg-surface text-late">
-          <CalendarClock size={16} /> Répartir les retards sur les prochains jours
-        </button>
-      )}
-    </div>
+    <h3 className={`${groupTitle} text-late mb-2`}><Clock size={15} aria-hidden /> En retard · {lateShown.length}</h3>
   );
-  const todayHeader = (lateShown.length > 0 && shown.length > 0) && <h3 className="text-[16px] font-bold mt-4 mb-2">Aujourd’hui</h3>;
+  const spreadBtn = lateShown.length > 0 && canSpread && (
+    <button onClick={spread} className="mt-3 w-full flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl text-[14px] font-semibold border border-late-line bg-surface text-late">
+      <CalendarClock size={16} aria-hidden /> Répartir les retards sur les prochains jours
+    </button>
+  );
+  const todayHeader = (lateShown.length > 0 && shown.length > 0) && (
+    <h3 className={`${groupTitle} text-ink-3 mt-5 mb-2`}><CalendarCheck size={15} aria-hidden /> Aujourd’hui · {shown.length}</h3>
+  );
   const titleRow = (e: ProgramEntry) => (
     <>
       <span className="text-[18px] font-bold">{entryTitle(e)}</span>
       <LevelBadge level={e.lead.level} />
-      {todo && data.lateOf(e) > 0 && <LateBadge days={data.lateOf(e)} />}
+      {todo && data.lateOf(e) > 0 && <LateBadge days={data.lateOf(e)} planned={data.plannedOf(e) ? latePlannedLabel(data.plannedOf(e)!, today) : undefined} />}
     </>
   );
 
   const mobileCard = (e: ProgramEntry, idx: number, late: boolean) => (
-    <div key={e.key} className={`bg-surface rounded-2xl border p-4 shadow-card ${late ? 'border-late-line' : 'border-line-soft'}`}>
+    <div key={e.key} className="bg-surface rounded-2xl border border-line-soft p-4 shadow-card">
       <div className="flex gap-3">
         <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={late ? { background: 'rgb(var(--qt-late-tint))', color: 'rgb(var(--qt-late))' } : { background: 'rgb(var(--qt-brand-tint))', color: BRAND_INK }}>{idx + 1}</span>
         <div className="min-w-0 flex-1">
@@ -247,10 +263,31 @@ export default function HomePage() {
   );
 
   const empty = items.length === 0;
+  const statsGrid = (cls: string) => (
+      <div className={`grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-5 mb-6 ${cls}`}>
+        {stat({
+          icon: <CalendarCheck size={20} />, tint: 'rgb(var(--qt-brand-tint))', accent: BRAND, label: 'Votre programme',
+          value: String(data.done), total: `${data.program.length} terminée${data.program.length > 1 ? 's' : ''}`, pct: data.program.length ? (data.done / data.program.length) * 100 : 0,
+          hint: remainingText, href: '/', cls: 'hidden lg:flex',
+        })}
+        {stat({
+          icon: <FileText size={20} />, tint: 'rgb(var(--qt-gold-tint))', accent: 'rgb(var(--qt-gold-ink))', label: 'Pages lues aujourd’hui',
+          value: String(data.readPages), total: String(data.planPages), pct: data.planPages ? (data.readPages / data.planPages) * 100 : 0,
+          hint: data.planPages > data.readPages ? `Reste ${data.planPages - data.readPages} page${data.planPages - data.readPages > 1 ? 's' : ''} à lire` : data.planPages ? 'Objectif du jour atteint' : 'Aucune page prévue', href: '/progression',
+        })}
+        {stat({
+          icon: <Layers size={20} />, tint: 'rgb(var(--qt-info-tint))', accent: 'rgb(var(--qt-info))', label: 'Sourates suivies',
+          value: String(new Set(items.map((i) => i.surahNumber)).size),
+          segments: LEVELS.map((l) => ({ n: items.filter((i) => i.level === l).length, color: LEVEL_STYLE[l].dot })).filter((g) => g.n > 0),
+          hint: `≈ ${workloadLabel(data.trackedPages)}`, href: '/sourates',
+        })}
+      </div>
+  );
+
 
   return (
     <AppShell onAdd={() => openAdd()}>
-      <PageTitle sub={`${data.toReview + data.done} révision${data.toReview + data.done > 1 ? 's' : ''} prévue${data.toReview + data.done > 1 ? 's' : ''}`}>
+      <PageTitle sub={`${data.toReview + data.done} révision${data.toReview + data.done > 1 ? 's' : ''} prévue${data.toReview + data.done > 1 ? 's' : ''}${lateShown.length > 0 ? ` · ${lateShown.length} en retard` : ''}`}>
         <span className="lg:hidden">Aujourd’hui</span>
         <span className="hidden lg:inline">Mon programme de révision</span>
       </PageTitle>
@@ -270,59 +307,18 @@ export default function HomePage() {
         </p>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-5 mb-6">
-        {stat({
-          icon: <CalendarCheck size={20} />, tint: 'rgb(var(--qt-brand-tint))', accent: BRAND, label: 'Votre programme',
-          value: String(data.done), total: `${data.program.length} terminée${data.program.length > 1 ? 's' : ''}`, pct: data.program.length ? (data.done / data.program.length) * 100 : 0,
-          hint: remainingText, href: '/', cls: 'hidden lg:flex',
-        })}
-        {stat({
-          icon: <FileText size={20} />, tint: 'rgb(var(--qt-gold-tint))', accent: 'rgb(var(--qt-gold-ink))', label: 'Pages lues aujourd’hui',
-          value: String(data.readPages), total: String(data.planPages), pct: data.planPages ? (data.readPages / data.planPages) * 100 : 0,
-          hint: data.planPages > data.readPages ? `Reste ${data.planPages - data.readPages} page${data.planPages - data.readPages > 1 ? 's' : ''} à lire` : data.planPages ? 'Objectif du jour atteint 🎉' : 'Aucune page prévue', href: '/progression',
-        })}
-        {stat({
-          icon: <Layers size={20} />, tint: 'rgb(var(--qt-info-tint))', accent: 'rgb(var(--qt-info))', label: 'Sourates suivies',
-          value: String(new Set(items.map((i) => i.surahNumber)).size),
-          segments: LEVELS.map((l) => ({ n: items.filter((i) => i.level === l).length, color: LEVEL_STYLE[l].dot })).filter((g) => g.n > 0),
-          hint: `≈ ${workloadLabel(data.trackedPages)}`, href: '/sourates',
-        })}
-      </div>
-
-      {!empty && (
-        <section className="bg-surface rounded-2xl border border-line-soft p-4 lg:p-5 shadow-card mb-6">
-          <div className="flex items-baseline justify-between mb-3">
-            <h2 className="text-[16px] lg:text-[18px] font-bold">Minimum à lire par jour</h2>
-            <span className="text-[18px] lg:text-[20px] font-bold" style={{ color: BRAND_INK }}>≈ {fmtQty(Math.ceil(data.perDayTotal * 10) / 10)} hizb</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2 lg:gap-4">
-            {data.loads.map((l) => (
-              <Link href="/parametres" key={l.level} className="min-w-0 rounded-xl p-2.5 lg:p-4" style={{ background: LEVEL_STYLE[l.level].colBg, border: `1px solid ${LEVEL_STYLE[l.level].colBorder}` }}>
-                <div className="flex items-center gap-1.5 text-[12px] lg:text-[14px] font-semibold" style={{ color: LEVEL_STYLE[l.level].badgeText }}>
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVEL_STYLE[l.level].dot }} />
-                  <span className="truncate">{LEVEL_LABEL[l.level]}</span>
-                </div>
-                <div className="mt-2 whitespace-nowrap text-[22px] lg:text-[26px] font-bold leading-none">{fmtQty(l.perDay)} <span className="text-[13px] font-medium text-ink-3">hizb</span></div>
-                <div className="mt-2 whitespace-nowrap text-[12px] text-ink-3 lg:hidden">soit {fmtQty(l.hizb)} / {l.cycle} j</div>
-                <div className="hidden lg:block mt-2 text-[13px] text-ink-3">{fmtQty(l.hizb)} hizb · {frequencyLabel(l.cycle).toLowerCase()}</div>
-              </Link>
-            ))}
-          </div>
-          <p className="mt-3 text-[12px] lg:text-[13px] text-ink-3">
-            Sur les prochains jours : de <b>{fmtQty(data.profile.min)}</b> à <b>{fmtQty(data.profile.max)}</b> hizb par jour
-            {(cap ? !overload(data.profile.perDay, cap).ok : data.profile.spread > 1) && <span className="text-danger"> — {cap ? 'maximum souvent dépassé' : 'écart élevé'}, voir Paramètres</span>}
-          </p>
-        </section>
-      )}
-
+      {/* Stats: first on desktop (and without any sourate), after the day's work on mobile */}
+      {statsGrid(empty ? '' : 'hidden lg:grid')}
       {empty ? (
+        <>
+        {readingPlan && <ReadingHomeCard plan={readingPlan} today={today} className="mb-6" />}
         <div className="bg-surface rounded-2xl border border-line-soft p-10 text-center shadow-card">
           <div className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center mb-4" style={{ background: 'rgb(var(--qt-brand-tint))', color: BRAND_INK }}><Plus size={26} /></div>
           <h3 className="text-[18px] font-bold mb-1">Aucune sourate suivie</h3>
           <p className="text-[14px] text-ink-3 mb-5">Ajoutez une sourate, choisissez son niveau et son découpage.</p>
           <button onClick={() => openAdd()} className="px-6 py-3 rounded-xl text-on-brand font-semibold text-[15px]" style={{ background: BRAND }}>Ajouter une sourate</button>
         </div>
+        </>
       ) : (
         <>
           {/* Mobile: À réviser */}
@@ -330,18 +326,21 @@ export default function HomePage() {
             <h2 className="text-[22px] font-bold mb-3">Programme du jour</h2>
             {tabs}
             {noticeEl}
-            {shown.length === 0 && lateShown.length === 0 && <p className="text-[14px] text-ink-3">{emptyText}</p>}
+            {shown.length === 0 && lateShown.length === 0 && emptyEl}
             {lateHeader}
             <div className="space-y-3">
               {lateShown.map((e, idx) => mobileCard(e, idx, true))}
             </div>
+            {spreadBtn}
             {todayHeader}
             <div className="space-y-3">
               {shown.map((e, idx) => mobileCard(e, lateShown.length + idx, false))}
             </div>
           </section>
 
+          {readingPlan && <ReadingHomeCard plan={readingPlan} today={today} className="lg:hidden mb-6" />}
           {tomorrowCard('lg:hidden mb-6')}
+          {statsGrid('lg:hidden')}
 
           {/* Desktop: Programme du jour + Prochaines révisions */}
           <div className="hidden lg:grid grid-cols-[1.75fr_1fr] gap-5 mb-6">
@@ -352,17 +351,21 @@ export default function HomePage() {
               </div>
               {tabs}
               {noticeEl}
-              {shown.length === 0 && lateShown.length === 0 && <p className="text-[14px] text-ink-3 py-4">{emptyText}</p>}
+              {shown.length === 0 && lateShown.length === 0 && emptyEl}
               {lateHeader}
               <div className="divide-y divide-line-soft">
                 {lateShown.map((e, idx) => deskRow(e, idx))}
               </div>
+              {spreadBtn}
               {todayHeader}
               <div className="divide-y divide-line-soft">
                 {shown.map((e, idx) => deskRow(e, lateShown.length + idx))}
               </div>
             </section>
-            {tomorrowCard('')}
+            <div className="space-y-5">
+              {readingPlan && <ReadingHomeCard plan={readingPlan} today={today} />}
+              {tomorrowCard('')}
+            </div>
           </div>
 
           {/* Desktop: levels board */}
