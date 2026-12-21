@@ -4,6 +4,7 @@ import { X, Trash2 } from 'lucide-react';
 import { SURAHS, unitSurahs, pageOfVerse, firstVerseOnPage, lastVerseOnPage } from '@/data/quran/quran-structure';
 import NumberField from './NumberField';
 import ReviewSettings from './ReviewSettings';
+import ConfirmModal from './ConfirmModal';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import {
   LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeTargetFor, pageRange, unionScope, LEVEL_STYLE, SPLITS, PART_COUNT, RANGE_SPLITS, rangeBounds,
@@ -42,6 +43,7 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
   // verses chosen by the user for a moitié / tiers / quart (null = the proposed cut)
   // edit of a long block: what was memorised, or how it is revised
   const [tab, setTab] = useState<'memo' | 'revise'>('memo');
+  const [deleting, setDeleting] = useState(false);
   const [custom, setCustom] = useState<VerseSpan | null>(null);
   const [juz, setJuz] = useState(1);
   const [juzMode, setJuzMode] = useState<JuzMode>('all');
@@ -53,6 +55,7 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
   useEffect(() => {
     if (!open) return;
     setTab('memo');
+    setDeleting(false);
     // a block cut into parts is edited as the single block the user chose
     const base = item ? (item.origin ? { ...item, ...item.origin } : item) : null;
     setLevel(base?.level ?? defaultLevel);
@@ -448,11 +451,16 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
         </button>
         {item && (
           <button
-            onClick={() => { removeItem(item.id); onClose(); }}
+            onClick={() => setDeleting(true)}
             className="w-full mt-3 py-2.5 flex items-center justify-center gap-2 text-[14px] font-medium text-[#a31d1d]"
           >
             <Trash2 size={16} /> Supprimer
           </button>
+        )}
+        {item && deleting && (
+          <ConfirmModal title="Supprimer ce bloc ?" onClose={() => setDeleting(false)} actions={[{ label: 'Supprimer', onConfirm: () => { removeItem(item.id); onClose(); } }]}>
+            {item.bundleId ? bundleTitle(item) : surahLabel(item.surahNumber)} et son historique de révision seront retirés de tes tableaux.
+          </ConfirmModal>
         )}
           </>
         )}

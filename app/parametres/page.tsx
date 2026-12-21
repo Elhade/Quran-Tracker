@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
 import AccountCard from '@/components/AccountCard';
 import NumberField from '@/components/NumberField';
+import MarksCard from '@/components/MarksCard';
+import ConfirmModal from '@/components/ConfirmModal';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import { MAX_CYCLE, AUTO_MAX_CYCLE, LEVELS, LEVEL_LABEL, LEVEL_STYLE, fmtQty, getSurah, itemPages, levelLoads, smoothedProfile, overload, scopeLabel, toHizb, todayISO, totalPerDay } from '@/lib/revision/schedule';
@@ -14,6 +16,7 @@ export default function ParametresPage() {
   const user = useAuthStore((st) => st.user);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const [wipe, setWipe] = useState(false);
 
   const loads = useMemo(() => levelLoads(items, levelDays), [items, levelDays]);
   const total = totalPerDay(items, levelDays);
@@ -143,12 +146,19 @@ export default function ParametresPage() {
             <p className="text-[13px] text-[#6b7683] mb-4">{user ? 'Sauvegardées sur cet appareil et sur ton compte.' : 'Stockées uniquement sur cet appareil.'} {items.length} sourate{items.length > 1 ? 's' : ''} suivie{items.length > 1 ? 's' : ''}.</p>
             <button
               disabled={items.length === 0}
-              onClick={() => { if (window.confirm('Supprimer toutes les sourates et l’historique ?')) items.forEach((i) => removeItem(i.id)); }}
+              onClick={() => setWipe(true)}
               className="px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-[#f4c9c6] text-[#a31d1d] disabled:opacity-40"
             >
               Tout supprimer
             </button>
+            {wipe && (
+              <ConfirmModal title="Tout supprimer ?" onClose={() => setWipe(false)} actions={[{ label: 'Supprimer les sourates', onConfirm: () => items.forEach((i) => removeItem(i.id)) }]}>
+                Les sourates suivies et leur historique de révision seront supprimés. Les traits du stylet sont conservés.
+              </ConfirmModal>
+            )}
           </section>
+
+          <MarksCard className={card} />
         </div>
       )}
     </AppShell>

@@ -95,7 +95,7 @@ export default function QuranPage({ page, onLoaded, hideText = false }: { page: 
       const surah = banner ? SURAHS.find((x) => x.number === banner) : undefined;
       const isBasmala = basmalaFor !== undefined && !NO_BASMALA.has(basmalaFor) && !lineMap.has(n - 1) && n > 1 && !starts.get(n);
       rows.push(
-        <div key={n} className="flex items-center justify-center" style={{ height: '1.9em' }}>
+        <div key={n} data-surah={basmalaFor ?? banner} className="flex items-center justify-center" style={{ height: '1.9em' }}>
           {surah && !lineMap.has(n + 1) && (
             <div className="w-full text-center rounded-md border border-[#d9b45f] bg-[#fbf6e8] text-[#0f4a3a] font-bold" style={{ fontFamily: 'var(--font-amiri)', fontSize: '0.8em' }}>
               سورة {surah.arabicName}
@@ -120,6 +120,7 @@ export default function QuranPage({ page, onLoaded, hideText = false }: { page: 
           return (
             <span
               key={i}
+              data-surah={w.verseKey.split(':')[0]}
               onClick={hideText ? () => reveal(w.verseKey) : undefined}
               style={{ filter: hide ? 'blur(0.28em)' : undefined, cursor: hideText ? 'pointer' : undefined }}
             >{w.glyph}</span>

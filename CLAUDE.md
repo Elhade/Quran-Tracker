@@ -23,6 +23,8 @@ Next.js 13 App Router PWA (French UI) for planning the **revision of memorized s
 
 **State** (`src/store/useRevisionStore.ts`): single Zustand store with `persist`, key `qt:revision-store` (items, levelDays, plan). `applyPlan()` re-plans after each mutation. Always mutate through the store. Other localStorage keys used by `/coran`: `qt:read-session` (per-item page ratings of the day), `qt:coran-zoom`, `qt:coran-last-page`, `qt:coran-hide` (hide verses while validating), and `qt:read-log` (`useReadLogStore`: every page rating given in the reader, by day — the only history of Difficile/OK/Facile, used by `/progression`).
 
+**Error marks**: in `/coran`, `InkLayer` lets the user draw on a page (stylet or finger); strokes are stored per page in `useMarksStore` (`qt:marks`, synced to the cloud) in thousandths of the page width (six colours, no imposed meaning). `MarkedPages` lists them in `/progression`; `MarksCard` (`/parametres`) erases them by page, surah or all. Deletions are confirmed with `ConfirmModal`, never `window.confirm`.
+
 **Stats** (`src/lib/revision/stats.ts`, tested): pages revised per day (derived from items' `history` + `pageRange`), coverage (surahs/hizb/juz), and per-surah stats (difficult pages from the read log, lateness, priority score).
 
 **Accounts / cloud save** (`src/lib/supabase.ts`, `src/lib/cloud/sync.ts`, `AuthProvider`, `AuthModal`): optional Supabase email auth in a modal (`useAuthStore().openAuth()`); a JSON snapshot (items, levelDays, plan, read log, `qt:*` extras) is upserted in `user_state` and restored when localStorage is empty. Schema in `supabase/migrations/`.
