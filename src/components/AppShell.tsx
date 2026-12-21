@@ -27,8 +27,8 @@ export interface NavEntry {
 
 export const NAV: NavEntry[] = [
   { href: '/', label: "Aujourd'hui", icon: Home, mobile: true },
-  { href: '/sourates', label: 'Mes sourates', short: 'Sourates', icon: BookOpen, mobile: true },
-  { href: '/coran', label: 'Coran', icon: FileText, mobile: true },
+  { href: '/sourates', label: 'Mes sourates', short: 'Sourates', icon: FileText, mobile: true },
+  { href: '/coran', label: 'Coran', icon: BookOpen, mobile: true },
   { href: '/programme', label: 'Programme', hint: 'Révision et lecture', icon: CalendarRange, mobile: true },
   { href: '/progression', label: 'Progression', hint: 'Pages lues, maîtrise des sourates', icon: BarChart3, mobile: false },
   { href: '/parametres', label: 'Paramètres', hint: 'Affichage, cycles, données', icon: Settings, mobile: false, separated: true },
