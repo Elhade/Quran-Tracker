@@ -4,15 +4,18 @@ import { persist } from 'zustand/middleware';
 import { SURAHS } from '@/data/quran/surahs';
 
 export type MarkColor = 'rouge' | 'orange' | 'vert' | 'bleu' | 'violet' | 'noir';
-/** No imposed meaning: each user decides what a colour stands for. */
-export const MARK_COLORS: { key: MarkColor; hex: string; label: string }[] = [
-  { key: 'rouge', hex: '#e02424', label: 'Rouge' },
-  { key: 'orange', hex: '#f08c00', label: 'Orange' },
-  { key: 'vert', hex: '#16a34a', label: 'Vert' },
-  { key: 'bleu', hex: '#2563eb', label: 'Bleu' },
-  { key: 'violet', hex: '#7c3aed', label: 'Violet' },
-  { key: 'noir', hex: '#111111', label: 'Noir' },
+/** No imposed meaning: each user decides what a colour stands for. The shade itself is a theme token (--qt-mk-<key>), set by the page it is drawn on. */
+export const MARK_COLORS: { key: MarkColor; label: string }[] = [
+  { key: 'rouge', label: 'Rouge' },
+  { key: 'orange', label: 'Orange' },
+  { key: 'vert', label: 'Vert' },
+  { key: 'bleu', label: 'Bleu' },
+  { key: 'violet', label: 'Violet' },
+  { key: 'noir', label: 'Encre' },
 ];
+
+/** CSS colour of an ink, for the page (or the panel) it appears on. */
+export const markColor = (key: MarkColor) => `rgb(var(--qt-mk-${key}))`;
 
 /** One hand-drawn stroke on a mushaf page. */
 export interface Stroke {

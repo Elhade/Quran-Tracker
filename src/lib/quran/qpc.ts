@@ -22,12 +22,29 @@ export interface QpcPage {
 
 export const fontFamily = (page: number) => `qpc-v4-p${page}`;
 
+/** The v4 fonts carry 6 CPAL palettes: 0 tajweed on light, 1 tajweed on dark (white text), 2 sepia, 3-5 without tajweed. */
+const NIGHT_PALETTE = 1;
+export const nightPalette = (page: number) => `--qpc-nuit-p${page}`;
+/** font-palette is missing from older browsers: the « Nuit » page is then unavailable and « Papier » is used. */
+export const supportsNightPalette = () => typeof CSS !== 'undefined' && CSS.supports('font-palette', 'normal');
+
+/** One @font-palette-values rule per page, in a single <style>, so that the dark palette can be picked with font-palette. */
+function registerNightPalette(page: number) {
+  let el = document.getElementById('qpc-palettes') as HTMLStyleElement | null;
+  if (!el) {
+    el = document.createElement('style');
+    el.id = 'qpc-palettes';
+    document.head.appendChild(el);
+  }
+  el.appendChild(document.createTextNode(`@font-palette-values ${nightPalette(page)} { font-family: ${fontFamily(page)}; base-palette: ${NIGHT_PALETTE}; }\n`));
+}
+
 const fontPromises = new Map<number, Promise<void>>();
 export function loadPageFont(page: number): Promise<void> {
   let p = fontPromises.get(page);
   if (!p) {
     const face = new FontFace(fontFamily(page), `url(${FONT_BASE}/p${page}.woff2) format('woff2')`, { display: 'block' });
-    p = face.load().then((f) => { document.fonts.add(f); });
+    p = face.load().then((f) => { document.fonts.add(f); registerNightPalette(page); });
     p.catch(() => fontPromises.delete(page));
     fontPromises.set(page, p);
   }

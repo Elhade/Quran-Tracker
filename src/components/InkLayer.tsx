@@ -1,12 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useMarksStore, MARK_COLORS, type MarkColor } from '@/store/useMarksStore';
+import { useMarksStore, markColor, type MarkColor } from '@/store/useMarksStore';
 import { todayISO } from '@/lib/revision/schedule';
 
 export type Tool = MarkColor | 'gomme';
 
 const ERASE_RADIUS = 14; // screen px
-const hex = (c: MarkColor) => MARK_COLORS.find((m) => m.key === c)!.hex;
 const path = (p: number[]) => p.reduce((d, v, i) => d + (i % 2 ? ` ${v}` : `${i ? ' L' : 'M'}${v}`), '') + (p.length === 2 ? ' l0.1 0' : '');
 
 /** Distance from (x, y) to the polyline. */
@@ -98,7 +97,7 @@ export default function InkLayer({ page, tool, hidden, children }: { page: numbe
   };
 
   const line = (p: number[], color: string, key: string) => (
-    <path key={key} d={path(p)} fill="none" stroke={color} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />
+    <path key={key} d={path(p)} fill="none" style={{ stroke: color }} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />
   );
 
   return (
@@ -113,8 +112,8 @@ export default function InkLayer({ page, tool, hidden, children }: { page: numbe
         style={tool ? { touchAction: 'none', cursor: 'crosshair' } : { pointerEvents: 'none' }}
         aria-hidden
       >
-        {!hidden && strokes?.map((s) => line(s.points, hex(s.color), s.id))}
-        {live && tool && tool !== 'gomme' && line(live, hex(tool), 'live')}
+        {!hidden && strokes?.map((s) => line(s.points, markColor(s.color), s.id))}
+        {live && tool && tool !== 'gomme' && line(live, markColor(tool), 'live')}
       </svg>
     </div>
   );

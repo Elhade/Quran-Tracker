@@ -52,6 +52,7 @@
     --qt-page: 255 255 255;
     --qt-page-ink: 27 36 48;
     --qt-page-frame: 236 232 223;
+    --qt-page-accent: 15 74 58;
     --qt-scrim: 11 20 17;
     --qt-scrim-alpha: 0.45;
     --qt-shadow: 0 1px 2px rgb(20 32 43 / 0.06);
@@ -104,27 +105,38 @@
     --qt-lvl-old-ink: 169 195 230;
     --qt-lvl-old-dot: 111 152 208;
     --qt-page-frame: 34 48 41;
-    --qt-scrim: 0 0 0;
-    --qt-scrim-alpha: 0.6;
-    --qt-shadow: none;
-    --qt-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
-  }
-
-  /* feuille du mushaf : « Papier » garde une page claire en sombre, « Nuit » prend la palette sombre de la police */
-  .dark .paper {
-    --qt-page: 239 232 214;
-    --qt-page-ink: 27 36 48;
-    --qt-page-frame: 42 56 51;
-  }
-  .dark .night {
-    --qt-page: 18 27 24;
-    --qt-page-ink: 255 255 255;
     --qt-mk-rouge: 255 122 112;
     --qt-mk-orange: 255 179 71;
     --qt-mk-vert: 95 211 138;
     --qt-mk-bleu: 122 167 255;
     --qt-mk-violet: 183 155 255;
     --qt-mk-noir: 241 236 224;
+    --qt-scrim: 0 0 0;
+    --qt-scrim-alpha: 0.6;
+    --qt-shadow: none;
+    --qt-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+  }
+
+  /*
+   * Feuille du mushaf. « Papier » garde une page claire en sombre, « Nuit » prend la palette sombre de la police.
+   * Les encres suivent la page : en sombre elles sont éclaircies (.dark), sauf sur une page papier.
+   */
+  .dark .paper {
+    --qt-page: 239 232 214;
+    --qt-page-ink: 27 36 48;
+    --qt-page-frame: 42 56 51;
+    --qt-page-accent: 15 74 58;
+    --qt-mk-rouge: 212 32 32;
+    --qt-mk-orange: 194 106 0;
+    --qt-mk-vert: 19 132 60;
+    --qt-mk-bleu: 37 99 235;
+    --qt-mk-violet: 124 58 237;
+    --qt-mk-noir: 17 17 17;
+  }
+  .dark .night {
+    --qt-page: 18 27 24;
+    --qt-page-ink: 255 255 255;
+    --qt-page-accent: 127 202 168;
   }
 }
 
@@ -140,6 +152,16 @@
   }
   html {
     scroll-behavior: smooth;
+  }
+  input,
+  select,
+  textarea {
+    background-color: rgb(var(--qt-surface));
+    color: rgb(var(--qt-ink));
+  }
+  ::placeholder {
+    color: rgb(var(--qt-ink-3));
+    opacity: 1;
   }
 }
 

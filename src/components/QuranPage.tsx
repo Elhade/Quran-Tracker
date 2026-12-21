@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { loadPage, loadPageFont, fontFamily, type QpcPage } from '@/lib/quran/qpc';
+import { loadPage, loadPageFont, fontFamily, nightPalette, type QpcPage } from '@/lib/quran/qpc';
 import { SURAHS } from '@/data/quran/surahs';
 
 const NO_BASMALA = new Set([1, 9]);
@@ -49,7 +49,11 @@ function Line({ children, style, centered }: { children: React.ReactNode; style:
   );
 }
 
-export default function QuranPage({ page, onLoaded, hideText = false }: { page: number; onLoaded?: (p: QpcPage) => void; hideText?: boolean }) {
+/**
+ * `night`: the words use the dark CPAL palette of the page font (tajweed colours lightened for a dark ground);
+ * the parent sets the ground and the ink with the `.night` / `.paper` classes.
+ */
+export default function QuranPage({ page, onLoaded, hideText = false, night = false }: { page: number; onLoaded?: (p: QpcPage) => void; hideText?: boolean; night?: boolean }) {
   const [data, setData] = useState<QpcPage | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
@@ -78,8 +82,8 @@ export default function QuranPage({ page, onLoaded, hideText = false }: { page: 
   }, [page]);
 
 
-  if (error) return <div className="py-20 text-center text-[14px] text-[#6b7683]">Impossible de charger la page {page}. Vérifiez votre connexion.</div>;
-  if (!data || !ready) return <div className="py-20 text-center text-[14px] text-[#6b7683]">Chargement…</div>;
+  if (error) return <div className="py-20 text-center text-[14px] text-page-ink/70">Impossible de charger la page {page}. Vérifiez votre connexion.</div>;
+  if (!data || !ready) return <div className="py-20 text-center text-[14px] text-page-ink/70">Chargement…</div>;
 
   const lineMap = new Map(data.lines.map((l) => [l.line, l]));
   const starts = new Map(data.surahStarts.map((s) => [s.line, s.surah]));
@@ -97,7 +101,7 @@ export default function QuranPage({ page, onLoaded, hideText = false }: { page: 
       rows.push(
         <div key={n} data-surah={basmalaFor ?? banner} className="flex items-center justify-center" style={{ height: '1.9em' }}>
           {surah && !lineMap.has(n + 1) && (
-            <div className="w-full text-center rounded-md border border-[#d9b45f] bg-[#fbf6e8] text-[#0f4a3a] font-bold" style={{ fontFamily: 'var(--font-amiri)', fontSize: '0.8em' }}>
+            <div className="w-full text-center rounded-md border border-gold bg-gold/[0.12] text-page-accent font-bold" style={{ fontFamily: 'var(--font-amiri)', fontSize: '0.8em' }}>
               سورة {surah.arabicName}
             </div>
           )}
@@ -112,7 +116,7 @@ export default function QuranPage({ page, onLoaded, hideText = false }: { page: 
       <Line
         key={n}
         centered={centered}
-        style={{ fontFamily: `${fontFamily(page)}, var(--font-amiri)`, lineHeight: 1.9 }}
+        style={{ fontFamily: `${fontFamily(page)}, var(--font-amiri)`, lineHeight: 1.9, ...(night ? ({ fontPalette: nightPalette(page) } as React.CSSProperties) : {}) }}
       >
         {line.words.map((w, i) => {
           // hidden: the words are blurred (layout unchanged), the verse-end numbers stay sharp
@@ -132,7 +136,7 @@ export default function QuranPage({ page, onLoaded, hideText = false }: { page: 
 
   return (
     <div style={{ containerType: 'inline-size' }}>
-      <div className="text-[#1b2430]" style={{ fontSize: '5.6cqw' }}>{rows}</div>
+      <div className="text-page-ink" style={{ fontSize: '5.6cqw' }}>{rows}</div>
     </div>
   );
 }
