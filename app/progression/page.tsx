@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BookOpen, ChevronDown, ChevronUp, Flame, Target } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, ChevronDown, ChevronUp, Flame, Target } from 'lucide-react';
 import AppShell, { PageTitle, BRAND, BRAND_INK } from '@/components/AppShell';
 import MarkedPages from '@/components/MarkedPages';
 import { useRevisionStore } from '@/store/useRevisionStore';
@@ -32,7 +32,7 @@ function DifficultyBar({ s }: { s: SurahStat }) {
 }
 
 const MASTERY: { key: Mastery; label: string; hint: string; empty: string; dot: string; bg: string; border: string }[] = [
-  { key: 'retravailler', label: 'À retravailler', hint: `Pages difficiles (${HARD_FROM_STROKES} traits ou plus) ou révision en retard`, empty: 'Aucune sourate en difficulté 🎉', dot: DIFF_COLOR.hard, bg: 'rgb(var(--qt-danger-tint))', border: 'rgb(var(--qt-danger-line))' },
+  { key: 'retravailler', label: 'À retravailler', hint: `Pages difficiles (${HARD_FROM_STROKES} traits ou plus) ou révision en retard`, empty: 'Aucune sourate en difficulté', dot: DIFF_COLOR.hard, bg: 'rgb(var(--qt-danger-tint))', border: 'rgb(var(--qt-danger-line))' },
   { key: 'consolider', label: 'À consolider', hint: 'Pages à surveiller (1 ou 2 traits) ou pas encore révisées', empty: 'Rien à consolider', dot: DIFF_COLOR.watch, bg: 'rgb(var(--qt-gold-tint))', border: 'rgb(var(--qt-gold))' },
   { key: 'solide', label: 'Solides', hint: 'Révisées à jour, sans aucun trait', empty: 'Aucune sourate maîtrisée pour l’instant', dot: BRAND, bg: 'rgb(var(--qt-brand-tint))', border: 'rgb(var(--qt-brand-line))' },
 ];
@@ -263,7 +263,7 @@ export default function ProgressionPage() {
               <div className="text-[13px] text-ink-3">
                 {d.sum.hard.length > 0
                   ? <><b style={{ color: 'rgb(var(--qt-danger))' }}>{d.sum.hard.length} page{d.sum.hard.length > 1 ? 's' : ''} difficile{d.sum.hard.length > 1 ? 's' : ''}</b> à retravailler</>
-                  : d.strokes > 0 ? 'Aucune page difficile pour l’instant 🎉' : 'Marque tes erreurs au stylet dans le lecteur Coran pour voir tes points faibles.'}
+                  : d.strokes > 0 ? <span className="inline-flex items-center gap-1.5"><Check size={14} className="text-brand-ink" aria-hidden />Aucune page difficile pour l’instant</span> : 'Marque tes erreurs au stylet dans le lecteur Coran pour voir tes points faibles.'}
               </div>
             </div>
             <div
@@ -321,7 +321,7 @@ export default function ProgressionPage() {
                       {open[m.key] ? <>Réduire <ChevronUp size={14} /></> : <>Voir les {boards[m.key].length - LIMIT} autre{boards[m.key].length - LIMIT > 1 ? 's' : ''} <ChevronDown size={14} /></>}
                     </button>
                   )}
-                  {boards[m.key].length === 0 && <p className="text-[13px] text-ink-3 text-center py-5">{m.empty}</p>}
+                  {boards[m.key].length === 0 && <p className="flex items-center justify-center gap-1.5 text-[13px] text-ink-3 text-center py-5">{m.key !== 'solide' && <Check size={14} className="text-brand-ink shrink-0" aria-hidden />}{m.empty}</p>}
                 </div>
               </div>
             ))}
