@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
-import { Brand, GREEN, GOLD } from '@/components/AppShell';
+import { Brand, BRAND, GOLD } from '@/components/AppShell';
 
-const field = 'w-full rounded-xl border border-[#e1ddd3] bg-white px-4 py-3 text-[15px] outline-none focus:border-[#0f4a3a]';
+const field = 'w-full rounded-xl border border-line bg-surface text-ink px-4 py-3 text-[15px] outline-none focus:border-brand';
 
 function explain(message: string): string {
   const m = message.toLowerCase();
@@ -71,7 +71,7 @@ export default function AuthModal() {
     <button
       type="button" onClick={() => openAuth(mode)}
       className="flex-1 py-2 rounded-lg text-[14px] font-semibold"
-      style={modal === mode ? { background: GREEN, color: '#fff' } : { color: '#6b7683' }}
+      style={modal === mode ? { background: BRAND, color: 'rgb(var(--qt-on-brand))' } : { color: 'rgb(var(--qt-ink-3))' }}
     >
       {label}
     </button>
@@ -79,30 +79,30 @@ export default function AuthModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-scrim p-0 sm:p-4"
       onMouseDown={(e) => { if (e.target === e.currentTarget) closeAuth(); }}
       role="dialog" aria-modal="true" aria-label={signup ? 'Inscription' : 'Connexion'}
     >
-      <form onSubmit={submit} className="relative w-full sm:max-w-[400px] max-h-[92vh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-2xl p-6 shadow-xl space-y-3">
-        <button type="button" onClick={closeAuth} aria-label="Fermer" className="absolute right-4 top-4 text-[#6b7683]"><X size={20} /></button>
+      <form onSubmit={submit} className="relative w-full sm:max-w-[400px] max-h-[92vh] overflow-y-auto bg-surface rounded-t-3xl sm:rounded-2xl p-6 shadow-xl space-y-3">
+        <button type="button" onClick={closeAuth} aria-label="Fermer" className="absolute right-4 top-4 text-ink-3"><X size={20} /></button>
         <div className="text-center pb-1">
           <Brand className="text-[26px]" />
           <div className="mx-auto mt-2 h-[3px] w-10 rounded-full" style={{ background: GOLD }} />
         </div>
 
-        <div className="flex gap-1 p-1 rounded-xl bg-[#f1eee6]">
+        <div className="flex gap-1 p-1 rounded-xl bg-sunken">
           {tab('connexion', 'Connexion')}
           {tab('inscription', 'Inscription')}
         </div>
 
-        <p className="text-[13px] text-[#6b7683]">
+        <p className="text-[13px] text-ink-3">
           {signup
             ? 'Tes sourates et ton programme sont sauvegardés en ligne : tu les retrouves même si les données du navigateur sont effacées.'
             : 'Retrouve tes sourates et ton programme sur cet appareil.'}
         </p>
 
         {!supabase && (
-          <p className="text-[13px] rounded-xl bg-[#fdf1e7] text-[#9a4d12] p-3">
+          <p className="text-[13px] rounded-xl bg-late-tint text-late p-3">
             Service en ligne non configuré (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).
           </p>
         )}
@@ -119,13 +119,13 @@ export default function AuthModal() {
           <input className={field} type="password" required minLength={6} placeholder="Confirmer le mot de passe" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         )}
 
-        {error && <p className="text-[13px] text-[#b42318]" role="alert">{error}</p>}
-        {info && <p className="text-[13px] text-[#0f4a3a] bg-[#e6f1ec] rounded-xl p-3">{info}</p>}
+        {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
+        {info && <p className="text-[13px] text-brand-ink bg-brand-tint rounded-xl p-3">{info}</p>}
 
         <button
           type="submit" disabled={busy || !supabase}
-          className="w-full rounded-xl py-3 text-[15px] font-semibold text-white disabled:opacity-60"
-          style={{ background: GREEN }}
+          className="w-full rounded-xl py-3 text-[15px] font-semibold text-on-brand disabled:opacity-60"
+          style={{ background: BRAND }}
         >
           {busy ? '…' : signup ? 'S’inscrire' : 'Se connecter'}
         </button>

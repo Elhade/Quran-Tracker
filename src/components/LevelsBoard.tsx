@@ -5,9 +5,10 @@ import { Pencil, GripVertical, Plus, ArrowRight } from 'lucide-react';
 import LateBadge from '@/components/LateBadge';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import {
-  LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeCandidate, fmtQty, levelLoads, LEVEL_STYLE, frequencyLabel, formatFull, getSurah, lastRevision, scopeLabel, pagesLabel, bundleTitle, bundleMembers, itemPages, compactUnits,
+  LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeCandidate, fmtQty, levelLoads, frequencyLabel, formatFull, getSurah, lastRevision, scopeLabel, pagesLabel, bundleTitle, bundleMembers, itemPages, compactUnits,
   todayISO, diffDays, relativeDays, type Level, type RevisionItem,
 } from '@/lib/revision/schedule';
+import { LEVEL_STYLE } from '@/lib/revision/level-style';
 
 interface Props {
   items: RevisionItem[];
@@ -24,7 +25,7 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
   const loads = levelLoads(items, levelDays);
 
   const today = todayISO();
-  const LATE_DOT = '#d9822b';
+  const LATE_DOT = 'rgb(var(--qt-late))';
   const lateBy = (due: string) => Math.max(0, diffDays(due, today));
 
   // parts of a cut-up block are shown as one card with a gauge
@@ -48,7 +49,7 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
     const sorted = [...parts].sort((x, y) => x.surahNumber - y.surahNumber);
     const last = parts.map(lastRevision).filter((d): d is string => !!d).sort().slice(-1)[0] ?? null;
     const doneToday = (p: RevisionItem) => p.history.includes(today);
-    const color = (p: RevisionItem) => (doneToday(p) ? '#0f4a3a' : p.due < today ? LATE_DOT : p.due === today ? '#e0a526' : '#e1ddd3');
+    const color = (p: RevisionItem) => (doneToday(p) ? 'rgb(var(--qt-brand))' : p.due < today ? LATE_DOT : p.due === today ? 'rgb(var(--qt-gold-ink))' : 'rgb(var(--qt-line))');
     const due = [...sorted].filter((p) => !doneToday(p)).map((p) => p.due).sort()[0];
     const nextTxt = due ? (due < today ? <LateBadge days={lateBy(due)} /> : due === today ? 'Aujourd’hui' : relativeDays(diffDays(today, due))) : 'Terminé pour aujourd’hui';
     const compact = compactUnits(item);
@@ -59,19 +60,19 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
       const done = ms.length > 0 && ms.every(doneToday);
       const dueNow = !done && ms.some((p) => !doneToday(p) && p.due <= today);
       const isLate = !done && ms.some((p) => !doneToday(p) && p.due < today);
-      return { label: u.label, count: u.surahs.length, color: done ? '#0f4a3a' : isLate ? LATE_DOT : dueNow ? '#e0a526' : '#e1ddd3', done };
+      return { label: u.label, count: u.surahs.length, color: done ? 'rgb(var(--qt-brand))' : isLate ? LATE_DOT : dueNow ? 'rgb(var(--qt-gold-ink))' : 'rgb(var(--qt-line))', done };
     });
     return (
       <div
         key={item.bundleId}
         draggable
         onDragStart={(e) => e.dataTransfer.setData('text/plain', item.id)}
-        className="flex items-center gap-2 bg-white rounded-2xl border border-black/5 px-3 py-3 shadow-sm cursor-grab"
+        className="flex items-center gap-2 bg-surface rounded-2xl border border-line-soft px-3 py-3 shadow-card cursor-grab"
       >
-        <GripVertical size={16} className="text-[#aab1ba] shrink-0" />
+        <GripVertical size={16} className="text-ink-4 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-[15px] truncate">{bundleTitle(item)}</div>
-          <div className="text-[13px] text-[#6b7683] truncate">{names}</div>
+          <div className="text-[13px] text-ink-3 truncate">{names}</div>
           <details className="mt-2 group">
             <summary className="list-none cursor-pointer">
               <div className="flex gap-0.5">
@@ -80,31 +81,31 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
                   : sorted.map((p) => <span key={p.id} className="h-1.5 rounded-full" style={{ flex: itemPages(p), background: color(p) }} />)}
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[12px]">
-                <span className="font-medium text-[#2b3643]">{nextTxt}</span>
-                <span className="text-[#aab1ba] group-open:rotate-180 transition-transform">▾</span>
+                <span className="font-medium text-ink">{nextTxt}</span>
+                <span className="text-ink-4 group-open:rotate-180 transition-transform">▾</span>
               </div>
             </summary>
             <ul className="mt-1 space-y-1 text-[12px]">
               {subs ? subs.map((u) => (
                 <li key={u.label} className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ background: u.color }} />
-                  <span className="font-medium text-[#2b3643]">{u.label}</span>
-                  <span className="text-[#6b7683]">{u.count} sourate{u.count > 1 ? 's' : ''}</span>
-                  <span className="ml-auto text-[#8a939e]">{u.done ? 'lue' : ''}</span>
+                  <span className="font-medium text-ink">{u.label}</span>
+                  <span className="text-ink-3">{u.count} sourate{u.count > 1 ? 's' : ''}</span>
+                  <span className="ml-auto text-ink-3">{u.done ? 'lue' : ''}</span>
                 </li>
               )) : sorted.map((p) => (
                 <li key={p.id} className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color(p) }} />
-                  <span className="font-medium text-[#2b3643]">{getSurah(p.surahNumber)?.name}</span>
-                  <span className="text-[#6b7683]">{verseLabel(p)}</span>
-                  <span className="ml-auto text-[#8a939e]">{doneToday(p) ? 'lue' : ''}</span>
+                  <span className="font-medium text-ink">{getSurah(p.surahNumber)?.name}</span>
+                  <span className="text-ink-3">{verseLabel(p)}</span>
+                  <span className="ml-auto text-ink-3">{doneToday(p) ? 'lue' : ''}</span>
                 </li>
               ))}
             </ul>
           </details>
-          {last && <div className="text-[11px] text-[#aab1ba] mt-1.5">Dernière lecture : {formatFull(last)}</div>}
+          {last && <div className="text-[12px] text-ink-3 mt-1.5">Dernière lecture : {formatFull(last)}</div>}
         </div>
-        <button onClick={() => onEdit(item)} aria-label="Modifier" className="shrink-0 w-9 h-9 rounded-xl border border-[#e1ddd3] bg-white flex items-center justify-center">
+        <button onClick={() => onEdit(item)} aria-label="Modifier" className="shrink-0 w-9 h-9 rounded-xl border border-line bg-surface flex items-center justify-center">
           <Pencil size={15} />
         </button>
       </div>
@@ -124,17 +125,17 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
         key={item.groupId ?? item.id}
         draggable
         onDragStart={(e) => e.dataTransfer.setData('text/plain', item.id)}
-        className="flex items-center gap-2 bg-white rounded-2xl border border-black/5 px-3 py-3 shadow-sm cursor-grab"
+        className="flex items-center gap-2 bg-surface rounded-2xl border border-line-soft px-3 py-3 shadow-card cursor-grab"
       >
-        <GripVertical size={16} className="text-[#aab1ba] shrink-0" />
+        <GripVertical size={16} className="text-ink-4 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-[15px] truncate">{surah?.name ?? `Sourate ${item.surahNumber}`}</div>
-          {label && <div className="text-[13px] text-[#6b7683]">{label}</div>}
+          {label && <div className="text-[13px] text-ink-3">{label}</div>}
           {!grouped && !item.history.includes(today) && item.due < today && <div className="mt-1"><LateBadge days={lateBy(item.due)} /></div>}
           {grouped && (() => {
             const sorted = [...parts].sort((x, y) => (x.partIndex ?? 0) - (y.partIndex ?? 0));
             const doneToday = (p: RevisionItem) => p.history.includes(today);
-            const color = (p: RevisionItem) => (doneToday(p) ? '#0f4a3a' : p.due < today ? LATE_DOT : p.due === today ? '#e0a526' : '#e1ddd3');
+            const color = (p: RevisionItem) => (doneToday(p) ? 'rgb(var(--qt-brand))' : p.due < today ? LATE_DOT : p.due === today ? 'rgb(var(--qt-gold-ink))' : 'rgb(var(--qt-line))');
             const when = (p: RevisionItem) => (doneToday(p) ? 'lue' : p.due < today ? `en retard de ${lateBy(p.due)} j` : p.due === today ? 'aujourd’hui' : relativeDays(diffDays(today, p.due)));
             const next = sorted.find((p) => !doneToday(p) && p.due <= today) ?? [...sorted].filter((p) => !doneToday(p)).sort((x, y) => x.due.localeCompare(y.due))[0];
             const nextTxt = next
@@ -147,25 +148,25 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
                     {sorted.map((p) => <span key={p.id} className="h-1.5 flex-1 rounded-full" style={{ background: color(p) }} />)}
                   </div>
                   <div className="mt-1.5 flex items-center justify-between text-[12px]">
-                    <span className="font-medium text-[#2b3643] first-letter:uppercase">{nextTxt}</span>
-                    <span className="text-[#aab1ba] group-open:rotate-180 transition-transform">▾</span>
+                    <span className="font-medium text-ink first-letter:uppercase">{nextTxt}</span>
+                    <span className="text-ink-4 group-open:rotate-180 transition-transform">▾</span>
                   </div>
                 </summary>
                 <ul className="mt-1 space-y-1 text-[12px]">
                   {sorted.map((p) => (
                     <li key={p.id} className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color(p) }} />
-                      <span className="text-[#2b3643]">{verseLabel(p)}</span>
-                      <span className="ml-auto text-[#8a939e]">{when(p)}</span>
+                      <span className="text-ink">{verseLabel(p)}</span>
+                      <span className="ml-auto text-ink-3">{when(p)}</span>
                     </li>
                   ))}
                 </ul>
               </details>
             );
           })()}
-          {last && <div className="text-[11px] text-[#aab1ba] mt-1.5">Dernière lecture : {formatFull(last)}</div>}
+          {last && <div className="text-[12px] text-ink-3 mt-1.5">Dernière lecture : {formatFull(last)}</div>}
         </div>
-        <button onClick={() => onEdit(item)} aria-label="Modifier" className="shrink-0 w-9 h-9 rounded-xl border border-[#e1ddd3] bg-white flex items-center justify-center">
+        <button onClick={() => onEdit(item)} aria-label="Modifier" className="shrink-0 w-9 h-9 rounded-xl border border-line bg-surface flex items-center justify-center">
           <Pencil size={15} />
         </button>
       </div>
@@ -212,20 +213,20 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
           <span className="px-2.5 py-0.5 rounded-full text-[12px] font-medium" style={{ background: s.badgeBg, color: s.badgeText }}>
             {frequencyLabel(levelDays[level])}
           </span>
-          <span className="ml-auto text-[12px] font-semibold rounded-full bg-black/5 px-2 py-0.5">{all.length}</span>
+          <span className="ml-auto text-[12px] font-semibold rounded-full bg-sunken px-2 py-0.5">{all.length}</span>
         </div>
-        <p className="text-[12px] text-[#6b7683] px-1 -mt-1.5 mb-3">
+        <p className="text-[12px] text-ink-3 px-1 -mt-1.5 mb-3">
           {fmtQty(loads.find((l) => l.level === level)!.hizb)} hizb · cycle {levelDays[level]} j · <b>{fmtQty(loads.find((l) => l.level === level)!.perDay)} hizb/jour</b>
         </p>
         <div className="space-y-2.5">
           {shown.map(card)}
           {hidden > 0 && (
-            <Link href="/sourates" className="flex items-center justify-center gap-1.5 py-2 text-[13px] font-semibold rounded-xl bg-white/70 border border-black/5 hover:bg-white" style={{ color: s.badgeText }}>
+            <Link href="/sourates" className="flex items-center justify-center gap-1.5 py-2 text-[13px] font-semibold rounded-xl bg-surface/70 border border-line-soft hover:bg-surface" style={{ color: s.badgeText }}>
               Voir les {hidden} autre{hidden > 1 ? 's' : ''} <ArrowRight size={14} />
             </Link>
           )}
-          {list.length === 0 && <p className="text-[13px] text-[#8a939e] text-center py-5">Aucune sourate</p>}
-          <button onClick={() => onAdd(level)} className="w-full flex items-center justify-center gap-1.5 py-2 text-[13px] font-medium text-[#6b7683] rounded-xl border border-dashed border-black/15">
+          {list.length === 0 && <p className="text-[13px] text-ink-3 text-center py-5">Aucune sourate</p>}
+          <button onClick={() => onAdd(level)} className="w-full flex items-center justify-center gap-1.5 py-2 text-[13px] font-medium text-ink-3 rounded-xl border border-dashed border-line">
             <Plus size={14} /> Ajouter
           </button>
         </div>
@@ -245,9 +246,9 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
               key={l}
               onClick={() => setFilter(l)}
               className="flex-1 px-2 py-2 rounded-xl border text-[13px] font-semibold"
-              style={{ background: on ? s.badgeBg : '#fff', color: on ? s.badgeText : '#4a5562', borderColor: on ? s.dot : '#e1ddd3' }}
+              style={{ background: on ? s.badgeBg : 'rgb(var(--qt-surface))', color: on ? s.badgeText : 'rgb(var(--qt-ink-2))', borderColor: on ? s.dot : 'rgb(var(--qt-line))' }}
             >
-              {LEVEL_LABEL[l]} <span className="opacity-70">{items.filter((i) => i.level === l).length}</span>
+              {LEVEL_LABEL[l]} <span className="opacity-90">{items.filter((i) => i.level === l).length}</span>
             </button>
           );
         })}

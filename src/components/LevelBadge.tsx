@@ -1,4 +1,5 @@
-import { LEVEL_LABEL, LEVEL_STYLE, type Level } from '@/lib/revision/schedule';
+import { LEVEL_LABEL, type Level } from '@/lib/revision/schedule';
+import { LEVEL_STYLE } from '@/lib/revision/level-style';
 
 export default function LevelBadge({ level }: { level: Level }) {
   const s = LEVEL_STYLE[level];

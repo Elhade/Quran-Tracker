@@ -7,12 +7,13 @@ import ReviewSettings from './ReviewSettings';
 import ConfirmModal from './ConfirmModal';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import {
-  LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeTargetFor, pageRange, unionScope, LEVEL_STYLE, SPLITS, PART_COUNT, RANGE_SPLITS, rangeBounds,
+  LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeTargetFor, pageRange, unionScope, SPLITS, PART_COUNT, RANGE_SPLITS, rangeBounds,
   bundleMembers, bundleTitle, getSurah, compactUnits, cutVerses, verseRange, pagesCount,
   itemPages, toHizb, DEFAULT_SPLIT_HIZB,
   type VerseSpan, type Level, type Split, type RevisionItem,
 } from '@/lib/revision/schedule';
-import { GREEN, GOLD } from './AppShell';
+import { LEVEL_STYLE } from '@/lib/revision/level-style';
+import { BRAND, BRAND_INK, GOLD } from './AppShell';
 
 interface Props {
   open: boolean;
@@ -204,11 +205,11 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
     onClose();
   };
 
-  const field = 'mt-1 w-full min-w-0 px-3 py-2.5 rounded-xl border border-[#e1ddd3] text-[16px] text-[#1b2430]';
+  const field = 'mt-1 w-full min-w-0 px-3 py-2.5 rounded-xl border border-line text-[16px] text-ink';
   const chip = (on: boolean) =>
-    `px-3 py-2.5 rounded-xl border text-[14px] font-medium transition-colors ${on ? 'text-white' : 'bg-white text-[#2b3643] border-[#e1ddd3]'}`;
-  const on = (v: boolean) => (v ? { background: GREEN, borderColor: GREEN } : undefined);
-  const SEG_COLORS = [GREEN, GOLD, '#5b8a72', '#c9a24a'];
+    `px-3 py-2.5 rounded-xl border text-[14px] font-medium transition-colors ${on ? 'text-on-brand' : 'bg-surface text-ink border-line'}`;
+  const on = (v: boolean) => (v ? { background: BRAND, borderColor: BRAND } : undefined);
+  const SEG_COLORS = [BRAND, GOLD, 'rgb(var(--qt-brand-ink))', 'rgb(var(--qt-gold))'];
 
   const juzLabel = (n: number) => {
     const s = juzSegments('juz', n);
@@ -218,19 +219,19 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
 
   return (
     <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="absolute bottom-0 inset-x-0 max-h-[92vh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-7 shadow-2xl lg:bottom-auto lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 lg:w-[480px] lg:rounded-3xl">
+      <div className="absolute inset-0 bg-scrim" onClick={onClose} />
+      <div className="absolute bottom-0 inset-x-0 max-h-[92vh] overflow-y-auto rounded-t-3xl bg-surface p-5 pb-7 shadow-2xl lg:bottom-auto lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 lg:w-[480px] lg:rounded-3xl">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-[20px] font-bold">{item ? 'Configurer la révision' : 'Ajouter à réviser'}</h2>
           <button onClick={onClose} aria-label="Fermer"><X size={22} /></button>
         </div>
 
         {long && (
-          <div className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-2xl bg-[#f1eee6]" role="tablist">
+          <div className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-2xl bg-sunken" role="tablist">
             {([['memo', 'Mémorisation'], ['revise', 'Révision']] as const).map(([key, label]) => (
               <button
                 key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-                className={`py-2.5 rounded-xl text-[15px] font-semibold transition-colors ${tab === key ? 'bg-white shadow-sm text-[#1b2430]' : 'text-[#6b7683]'}`}
+                className={`py-2.5 rounded-xl text-[15px] font-semibold transition-colors ${tab === key ? 'bg-surface shadow-card text-ink' : 'text-ink-3'}`}
               >
                 {label}
               </button>
@@ -242,12 +243,12 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
           <>
         {/* 1. Sourate ou Juz */}
         {!item && (
-          <div className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-2xl bg-[#f1eee6]">
+          <div className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-2xl bg-sunken">
             {(['sourate', 'juz'] as Kind[]).map((k) => (
               <button
                 key={k}
                 onClick={() => setKind(k)}
-                className={`py-2.5 rounded-xl text-[15px] font-semibold transition-colors ${kind === k ? 'bg-white shadow-sm text-[#1b2430]' : 'text-[#6b7683]'}`}
+                className={`py-2.5 rounded-xl text-[15px] font-semibold transition-colors ${kind === k ? 'bg-surface shadow-card text-ink' : 'text-ink-3'}`}
               >
                 {k === 'sourate' ? 'Sourate' : 'Juz'}
               </button>
@@ -261,7 +262,7 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
             <select
               value={surah}
               onChange={(e) => changeSurah(Number(e.target.value))}
-              className="w-full mb-4 px-3 py-3 rounded-xl border border-[#e1ddd3] bg-white text-[15px]"
+              className="w-full mb-4 px-3 py-3 rounded-xl border border-line bg-surface text-[15px]"
             >
               {SURAHS.map((s) => (
                 <option key={s.number} value={s.number}>{s.number}. {s.name} · {s.pageEnd - s.pageStart + 1} p</option>
@@ -280,10 +281,10 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
 
             {isRange && (
               <div className="flex items-center gap-3 mb-4">
-                <label className="flex-1 text-[13px] text-[#6b7683]">De
+                <label className="flex-1 text-[13px] text-ink-3">De
                   <NumberField min={min} max={max} value={f0} onCommit={(n) => { setFrom(n); if (n > t0) setTo(n); }} className={field} />
                 </label>
-                <label className="flex-1 text-[13px] text-[#6b7683]">À
+                <label className="flex-1 text-[13px] text-ink-3">À
                   <NumberField min={f0} max={max} value={t0} onCommit={setTo} className={field} />
                 </label>
               </div>
@@ -303,25 +304,25 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
                         style={on(sel)}
                       >
                         <span>Partie {k + 1} · v. {sp[0]} – {sp[1]}</span>
-                        <span className="text-[13px] opacity-80 shrink-0">{spanPages(sp)} p / {surahPages}</span>
+                        <span className="text-[13px] shrink-0">{spanPages(sp)} p / {surahPages}</span>
                       </button>
                     );
                   })}
                 </div>
                 <div className="text-[14px] font-semibold mb-1.5">Ajuster la partie {part}</div>
                 <div className="flex items-end gap-3">
-                  <label className="flex-1 text-[13px] text-[#6b7683]">Du verset
+                  <label className="flex-1 text-[13px] text-ink-3">Du verset
                     <NumberField min={1} max={verseCount} value={span[0]} onCommit={(n) => setCustom([n, Math.max(n, span[1])])} className={field} />
                   </label>
-                  <label className="flex-1 text-[13px] text-[#6b7683]">Au verset
+                  <label className="flex-1 text-[13px] text-ink-3">Au verset
                     <NumberField min={span[0]} max={verseCount} value={span[1]} onCommit={(n) => setCustom([span[0], n])} className={field} />
                   </label>
-                  <label className="flex-1 text-[13px] text-[#6b7683]">Pages
+                  <label className="flex-1 text-[13px] text-ink-3">Pages
                     <NumberField min={1} max={surahPages} value={spanPages(span)} onCommit={setPages} className={field} />
                   </label>
                 </div>
                 {custom && (
-                  <button onClick={() => setCustom(null)} className="mt-2 text-[13px] font-semibold" style={{ color: GREEN }}>
+                  <button onClick={() => setCustom(null)} className="mt-2 text-[13px] font-semibold" style={{ color: BRAND_INK }}>
                     Revenir au découpage proposé
                   </button>
                 )}
@@ -335,14 +336,14 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
               value={juz}
               disabled={bundleLocked}
               onChange={(e) => { setJuz(Number(e.target.value)); }}
-              className="w-full mb-3 px-3 py-3 rounded-xl border border-[#e1ddd3] bg-white text-[15px] disabled:opacity-60"
+              className="w-full mb-3 px-3 py-3 rounded-xl border border-line bg-surface text-[15px] disabled:opacity-60"
             >
               {JUZ_NUMBERS.map((n) => <option key={n} value={n}>{juzLabel(n)}</option>)}
             </select>
 
             {/* ce que contient le juz */}
-            <div className="mb-4 rounded-2xl border border-[#e1ddd3] bg-[#faf8f3] p-3">
-              <div className="text-[12px] font-semibold uppercase tracking-wide text-[#8a939e] mb-2">
+            <div className="mb-4 rounded-2xl border border-line bg-canvas p-3">
+              <div className="text-[12px] font-semibold uppercase tracking-wide text-ink-3 mb-2">
                 {juzMode === 'hizb' ? `Hizb ${unitNumber} · Juz ${juz}` : `Juz ${juz}`} contient
               </div>
               {compact ? (
@@ -356,8 +357,8 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
                       <li key={u.label} className="flex items-center gap-2 text-[14px]">
                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: SEG_COLORS[k % 2] }} />
                         <span className="font-semibold">{u.label}</span>
-                        <span className="text-[#6b7683]">{u.surahs.length} sourate{u.surahs.length > 1 ? 's' : ''}</span>
-                        <span className="ml-auto text-[12px] text-[#8a939e]">{u.pages} p</span>
+                        <span className="text-ink-3">{u.surahs.length} sourate{u.surahs.length > 1 ? 's' : ''}</span>
+                        <span className="ml-auto text-[12px] text-ink-3">{u.pages} p</span>
                       </li>
                     ))}
                   </ul>
@@ -377,15 +378,15 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
                         <li key={s.surahNumber} className="flex items-center gap-2 text-[14px]">
                           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: SEG_COLORS[k % SEG_COLORS.length] }} />
                           <span className="font-semibold">{surahLabel(s.surahNumber)}</span>
-                          <span className="text-[#6b7683]">{whole ? 'entière' : `v. ${s.fromAyah} – ${s.toAyah}`}</span>
-                          <span className="ml-auto text-[12px] text-[#8a939e]">{s.pages} p</span>
+                          <span className="text-ink-3">{whole ? 'entière' : `v. ${s.fromAyah} – ${s.toAyah}`}</span>
+                          <span className="ml-auto text-[12px] text-ink-3">{s.pages} p</span>
                         </li>
                       );
                     })}
                   </ul>
                 </>
               )}
-              <div className="mt-2 pt-2 border-t border-[#e8e4da] text-[12px] text-[#6b7683]">
+              <div className="mt-2 pt-2 border-t border-line text-[12px] text-ink-3">
                 p. {segments[0]?.p0} → {segments[segments.length - 1]?.p1} · {segments.length} sourate{segments.length > 1 ? 's' : ''}
               </div>
             </div>
@@ -409,7 +410,7 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
               </div>
             )}
             {bundleLocked && (
-              <p className="mb-4 text-[12px] text-[#6b7683]">
+              <p className="mb-4 text-[12px] text-ink-3">
                 {item ? bundleTitle(item) : ''} : seul le niveau peut être modifié. Pour changer le découpage, supprimez puis ré-ajoutez.
               </p>
             )}
@@ -425,8 +426,9 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
               <button
                 key={l}
                 onClick={() => setLevel(l)}
-                className={chip(sel)}
-                style={sel ? { background: LEVEL_STYLE[l].badgeText, borderColor: LEVEL_STYLE[l].badgeText } : undefined}
+                className={`${chip(false)} ${sel ? 'font-semibold' : ''}`}
+                aria-pressed={sel}
+                style={sel ? { background: LEVEL_STYLE[l].badgeBg, color: LEVEL_STYLE[l].badgeText, borderColor: LEVEL_STYLE[l].dot } : undefined}
               >
                 {LEVEL_LABEL[l]}
               </button>
@@ -434,25 +436,25 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
           })}
         </div>
 
-        {kind === 'sourate' && preview && <p className="mb-3 text-[13px] text-[#6b7683]">Portion : <b>{preview}</b></p>}
+        {kind === 'sourate' && preview && <p className="mb-3 text-[13px] text-ink-3">Portion : <b>{preview}</b></p>}
         {kind === 'juz' && (
-          <p className="mb-3 text-[13px] text-[#6b7683]">
+          <p className="mb-3 text-[13px] text-ink-3">
             Portion : <b>{compact ? `${segments.length} sourates` : segments.map((s) => surahLabel(s.surahNumber)).join(' + ')}</b> · {segments.length > 1 ? 'révisés ensemble, même jour' : '1 bloc'}
           </p>
         )}
-        {conflict && <p className="mb-3 text-[13px] text-[#a31d1d]">{conflict}</p>}
+        {conflict && <p className="mb-3 text-[13px] text-danger">{conflict}</p>}
         {kind === 'sourate' && mergeTarget && (
-          <button onClick={regroup} className="w-full mb-3 py-3 rounded-xl text-[15px] font-semibold border" style={{ borderColor: GREEN, color: GREEN }}>
+          <button onClick={regroup} className="w-full mb-3 py-3 rounded-xl text-[15px] font-semibold border" style={{ borderColor: BRAND, color: BRAND_INK }}>
             Regrouper avec le bloc existant
           </button>
         )}
-        <button onClick={save} disabled={!!conflict} className="w-full py-3.5 rounded-xl text-white text-[16px] font-semibold disabled:opacity-40" style={{ background: GREEN }}>
+        <button onClick={save} disabled={!!conflict} className="w-full py-3.5 rounded-xl text-on-brand text-[16px] font-semibold disabled:opacity-40" style={{ background: BRAND }}>
           Enregistrer
         </button>
         {item && (
           <button
             onClick={() => setDeleting(true)}
-            className="w-full mt-3 py-2.5 flex items-center justify-center gap-2 text-[14px] font-medium text-[#a31d1d]"
+            className="w-full mt-3 py-2.5 flex items-center justify-center gap-2 text-[14px] font-medium text-danger"
           >
             <Trash2 size={16} /> Supprimer
           </button>

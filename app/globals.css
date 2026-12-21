@@ -2,53 +2,166 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Tokens de couleur en canaux RGB : `rgb(var(--qt-ink) / <alpha>)`.
+ * Clair dans :root, sombre dans .dark (classe posée sur <html> par le script du layout).
+ * Valeurs et contrastes mesurés : docs/design/v3/spec.md § 2.2.
+ */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
+    color-scheme: light;
     --radius: 0.5rem;
-    --qt-bg: #f5f3ef;
-    --qt-border: #e2ddd6;
-    --qt-text: #1a1714;
-    --qt-text-secondary: #5c5852;
-    --qt-text-muted: #9c9890;
-    --qt-surface: #ffffff;
-    --qt-lecture: #c92b2b;
-    --qt-memo: #1a5cd4;
-    --qt-success: #1a7a3c;
-    --qt-warning: #b8841a;
-    --qt-error: #c92b2b;
+
+    --qt-bg: 246 244 239;
+    --qt-surface: 255 255 255;
+    --qt-surface-2: 238 235 227;
+    --qt-line: 225 221 211;
+    --qt-line-soft: 236 232 223;
+    --qt-ink: 20 32 43;
+    --qt-ink-2: 74 85 98;
+    --qt-ink-3: 95 106 119;
+    --qt-ink-4: 127 137 148;
+    --qt-brand: 15 74 58;
+    --qt-brand-strong: 11 58 45;
+    --qt-brand-ink: 15 74 58;
+    --qt-brand-tint: 230 241 236;
+    --qt-brand-line: 207 224 216;
+    --qt-on-brand: 255 255 255;
+    --qt-chrome: 15 74 58;
+    --qt-on-chrome: 255 255 255;
+    --qt-gold: 217 180 95;
+    --qt-gold-ink: 138 90 0;
+    --qt-gold-tint: 251 243 221;
+    --qt-late: 154 77 18;
+    --qt-late-tint: 253 241 231;
+    --qt-late-line: 241 211 187;
+    --qt-danger: 163 29 29;
+    --qt-danger-tint: 253 232 232;
+    --qt-danger-line: 244 201 198;
+    --qt-info: 59 107 181;
+    --qt-info-tint: 231 238 249;
+    --qt-lvl-new-bg: 220 242 226;
+    --qt-lvl-new-ink: 31 107 58;
+    --qt-lvl-new-dot: 47 158 87;
+    --qt-lvl-mid-bg: 253 238 203;
+    --qt-lvl-mid-ink: 138 90 0;
+    --qt-lvl-mid-dot: 229 168 35;
+    --qt-lvl-old-bg: 227 234 243;
+    --qt-lvl-old-ink: 47 75 110;
+    --qt-lvl-old-dot: 79 116 168;
+    --qt-page: 255 255 255;
+    --qt-page-ink: 27 36 48;
+    --qt-page-frame: 236 232 223;
+    --qt-page-accent: 15 74 58;
+    --qt-scrim: 11 20 17;
+    --qt-scrim-alpha: 0.45;
+    --qt-shadow: 0 1px 2px rgb(20 32 43 / 0.06);
+    --qt-shadow-lg: 0 12px 32px rgb(20 32 43 / 0.18);
+
+    /* encres du stylet : la couleur d'un trait est enregistrée par sa clé, seule la valeur affichée change */
+    --qt-mk-rouge: 212 32 32;
+    --qt-mk-orange: 194 106 0;
+    --qt-mk-vert: 19 132 60;
+    --qt-mk-bleu: 37 99 235;
+    --qt-mk-violet: 124 58 237;
+    --qt-mk-noir: 17 17 17;
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --qt-bg: 14 23 20;
+    --qt-surface: 22 33 29;
+    --qt-surface-2: 30 43 38;
+    --qt-line: 42 56 51;
+    --qt-line-soft: 34 48 41;
+    --qt-ink: 236 231 220;
+    --qt-ink-2: 195 200 194;
+    --qt-ink-3: 154 164 158;
+    --qt-ink-4: 111 122 116;
+    --qt-brand: 42 125 98;
+    --qt-brand-strong: 35 105 79;
+    --qt-brand-ink: 127 202 168;
+    --qt-brand-tint: 23 58 46;
+    --qt-brand-line: 39 84 67;
+    --qt-chrome: 15 36 29;
+    --qt-on-chrome: 236 231 220;
+    --qt-gold-ink: 227 189 106;
+    --qt-gold-tint: 51 41 15;
+    --qt-late: 240 168 116;
+    --qt-late-tint: 58 38 23;
+    --qt-late-line: 90 58 34;
+    --qt-danger: 242 154 146;
+    --qt-danger-tint: 58 29 27;
+    --qt-danger-line: 92 42 39;
+    --qt-info: 143 178 230;
+    --qt-info-tint: 28 42 61;
+    --qt-lvl-new-bg: 24 56 38;
+    --qt-lvl-new-ink: 143 214 168;
+    --qt-lvl-new-dot: 76 185 120;
+    --qt-lvl-mid-bg: 58 45 18;
+    --qt-lvl-mid-ink: 238 195 106;
+    --qt-lvl-old-bg: 29 43 61;
+    --qt-lvl-old-ink: 169 195 230;
+    --qt-lvl-old-dot: 111 152 208;
+    --qt-page-frame: 34 48 41;
+    --qt-mk-rouge: 255 122 112;
+    --qt-mk-orange: 255 179 71;
+    --qt-mk-vert: 95 211 138;
+    --qt-mk-bleu: 122 167 255;
+    --qt-mk-violet: 183 155 255;
+    --qt-mk-noir: 241 236 224;
+    --qt-scrim: 0 0 0;
+    --qt-scrim-alpha: 0.6;
+    --qt-shadow: none;
+    --qt-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+  }
+
+  /*
+   * Feuille du mushaf. « Papier » garde une page claire en sombre, « Nuit » prend la palette sombre de la police.
+   * Les encres suivent la page : en sombre elles sont éclaircies (.dark), sauf sur une page papier.
+   */
+  .dark .paper {
+    --qt-page: 239 232 214;
+    --qt-page-ink: 27 36 48;
+    --qt-page-frame: 42 56 51;
+    --qt-page-accent: 15 74 58;
+    --qt-mk-rouge: 212 32 32;
+    --qt-mk-orange: 194 106 0;
+    --qt-mk-vert: 19 132 60;
+    --qt-mk-bleu: 37 99 235;
+    --qt-mk-violet: 124 58 237;
+    --qt-mk-noir: 17 17 17;
+  }
+  .dark .night {
+    --qt-page: 18 27 24;
+    --qt-page-ink: 255 255 255;
+    --qt-page-accent: 127 202 168;
   }
 }
 
 @layer base {
   * {
-    @apply border-border;
+    border-color: rgb(var(--qt-line));
   }
   body {
-    @apply bg-[#f5f3ef] text-[#1a1714];
+    background-color: rgb(var(--qt-bg));
+    color: rgb(var(--qt-ink));
     font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
   html {
     scroll-behavior: smooth;
+  }
+  input,
+  select,
+  textarea {
+    background-color: rgb(var(--qt-surface));
+    color: rgb(var(--qt-ink));
+  }
+  ::placeholder {
+    color: rgb(var(--qt-ink-3));
+    opacity: 1;
   }
 }
 
@@ -62,11 +175,9 @@
   .font-amiri {
     font-family: var(--font-amiri), 'Scheherazade New', serif;
   }
-  .text-qt-primary { color: var(--qt-text); }
-  .text-qt-secondary { color: var(--qt-text-secondary); }
-  .text-qt-muted { color: var(--qt-text-muted); }
-  .bg-qt { background-color: var(--qt-bg); }
-  .border-qt { border-color: var(--qt-border); }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Smooth scrolling for all scrollable areas */
@@ -77,4 +188,12 @@
 /* Remove default button styles */
 button {
   -webkit-appearance: none;
+}
+
+/* Appui sur un bouton : retour tactile court, supprimé en mouvement réduit */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active {
+    transform: scale(0.97);
+    transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
 }

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, CalendarCheck, ChevronRight, Check, RefreshCw, FileText, Plus, ArrowRight, Layers, CalendarClock, X } from 'lucide-react';
-import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
+import AppShell, { PageTitle, BRAND, BRAND_INK } from '@/components/AppShell';
 import LevelBadge from '@/components/LevelBadge';
 import LateBadge from '@/components/LateBadge';
 import LevelsBoard from '@/components/LevelsBoard';
@@ -10,9 +10,10 @@ import ItemSheet from '@/components/ItemSheet';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import { pagesOf } from '@/lib/revision/stats';
 import {
-  addDays, fmtQty, formatLong, levelLoads, smoothedProfile, simulate, overload, totalPerDay, LEVEL_LABEL, LEVEL_STYLE, LEVELS, frequencyLabel, getSurah, isRevisedToday, tomorrowsItems,
+  addDays, fmtQty, formatLong, levelLoads, smoothedProfile, simulate, overload, totalPerDay, LEVEL_LABEL, LEVELS, frequencyLabel, getSurah, isRevisedToday, tomorrowsItems,
   lateItems, scopeLabel, programEntries, toHizb, PAGES_PER_JUZ, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
 } from '@/lib/revision/schedule';
+import { LEVEL_STYLE } from '@/lib/revision/level-style';
 
 export default function HomePage() {
   const { items, levelDays, plan, markRevised, undoToday, rescheduleLate, restoreDues } = useRevisionStore();
@@ -83,11 +84,11 @@ export default function HomePage() {
   const undoSpread = () => { if (notice?.previous) restoreDues(notice.previous); setNotice(null); };
   const emptyText = !data.program.length || tab === 'todo' ? (data.program.length ? 'Tout est révisé 🎉' : 'Rien à réviser aujourd’hui 🎉') : 'Rien de révisé pour le moment.';
   const tabs = (
-    <div className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-2xl bg-[#ece9e1]" role="tablist">
+    <div className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-2xl bg-sunken" role="tablist">
       {([['todo', 'À réviser', data.toReview], ['done', 'Révisées', data.done]] as const).map(([key, label, n]) => (
         <button
           key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-          className={`py-2 rounded-xl text-[14px] font-semibold ${tab === key ? 'bg-white shadow-sm text-[#1b2430]' : 'text-[#6b7683]'}`}
+          className={`py-2 rounded-xl text-[14px] font-semibold ${tab === key ? 'bg-surface shadow-card text-ink' : 'text-ink-3'}`}
         >
           {label} ({n})
         </button>
@@ -107,14 +108,14 @@ export default function HomePage() {
     return (
       <div className={`flex gap-2 ${wrap}`}>
         {!done && (
-          <Link href={`/coran?item=${encodeURIComponent(next.id)}`} className={`flex items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold border border-[#cfe0d8] ${className}`} style={{ color: GREEN }}>
+          <Link href={`/coran?item=${encodeURIComponent(next.id)}`} className={`flex items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold border border-brand-line ${className}`} style={{ color: BRAND_INK }}>
             <BookOpen size={16} /> Lire
           </Link>
         )}
         <button
           onClick={() => act(e)}
           className={`flex items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold ${className}`}
-          style={done ? { background: '#e6f1ec', color: GREEN } : { background: GREEN, color: '#fff' }}
+          style={done ? { background: 'rgb(var(--qt-brand-tint))', color: BRAND_INK } : { background: BRAND, color: 'rgb(var(--qt-on-brand))' }}
         >
           {done ? <><Check size={16} /> Révisée</> : going ? <><Check size={16} /> Terminer</> : <>Commencer <ChevronRight size={16} className="lg:hidden" /></>}
         </button>
@@ -123,10 +124,10 @@ export default function HomePage() {
   };
 
   const sub = (e: ProgramEntry) => (
-    <span className="flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[13px] text-[#6b7683]">
+    <span className="flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[13px] text-ink-3">
       <span className="flex items-center gap-1.5"><RefreshCw size={13} />{frequencyLabel(levelDays[e.lead.level])}</span>
       <span className="flex items-center gap-1.5"><FileText size={13} />{entryScope(e)}</span>
-      {data.advanced.has(e.lead.id) && <span className="font-semibold text-[#8a5a00]">Avancée · journée légère</span>}
+      {data.advanced.has(e.lead.id) && <span className="font-semibold text-gold-ink">Avancée · journée légère</span>}
     </span>
   );
 
@@ -136,51 +137,51 @@ export default function HomePage() {
     pct?: number; segments?: { n: number; color: string }[]; hint: string; href: string; cls?: string;
   }
   const stat = ({ icon, tint, accent, label, value, total, pct, segments, hint, href, cls = '' }: StatProps) => (
-    <Link href={href} className={`group flex flex-col bg-white rounded-2xl border border-black/5 p-4 lg:p-5 shadow-sm hover:shadow-md transition-shadow ${cls}`}>
+    <Link href={href} className={`group flex flex-col bg-surface rounded-2xl border border-line-soft p-4 lg:p-5 shadow-card hover:shadow-md transition-shadow ${cls}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2.5 min-w-0 text-[13px] lg:text-[14px] font-medium text-[#6b7683]">
+        <span className="flex items-center gap-2.5 min-w-0 text-[13px] lg:text-[14px] font-medium text-ink-3">
           <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: tint, color: accent }}>{icon}</span>
           <span className="truncate">{label}</span>
         </span>
-        <ChevronRight size={16} className="shrink-0 text-[#b5bcc5] group-hover:translate-x-0.5 transition-transform" />
+        <ChevronRight size={16} className="shrink-0 text-ink-4 group-hover:translate-x-0.5 transition-transform" />
       </div>
       <div className="mt-3 flex items-baseline gap-1.5">
         <span className="text-[30px] lg:text-[36px] font-bold leading-none tracking-tight">{value}</span>
-        {total && <span className="text-[15px] lg:text-[18px] font-medium text-[#8a939e]">/ {total}</span>}
+        {total && <span className="text-[15px] lg:text-[18px] font-medium text-ink-3">/ {total}</span>}
       </div>
-      <div className="mt-3 flex h-2 gap-0.5 rounded-full overflow-hidden bg-[#eee9df]" role="img" aria-label={pct != null ? `${Math.round(pct)} %` : label}>
+      <div className="mt-3 flex h-2 gap-0.5 rounded-full overflow-hidden bg-sunken" role="img" aria-label={pct != null ? `${Math.round(pct)} %` : label}>
         {pct != null
           ? <span className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, pct)}%`, background: accent }} />
           : segments?.map((g, k) => <span key={k} className="h-full" style={{ flex: g.n, background: g.color }} />)}
       </div>
-      <div className="mt-2 text-[12px] lg:text-[13px] text-[#6b7683]">{hint}</div>
+      <div className="mt-2 text-[12px] lg:text-[13px] text-ink-3">{hint}</div>
     </Link>
   );
 
   const tomorrowCard = (cls: string) => (
-    <section className={`bg-white rounded-2xl border border-black/5 p-5 lg:p-6 shadow-sm ${cls}`}>
+    <section className={`bg-surface rounded-2xl border border-line-soft p-5 lg:p-6 shadow-card ${cls}`}>
       <div className="flex items-center justify-between mb-1">
         <Link href="/programme" className="text-[20px] font-bold">Prochaines révisions</Link>
-        <Link href="/programme" aria-label="Voir le programme"><ChevronRight size={18} className="text-[#8a939e]" /></Link>
+        <Link href="/programme" aria-label="Voir le programme"><ChevronRight size={18} className="text-ink-4" /></Link>
       </div>
-      <p className="text-[13px] text-[#6b7683] mb-2">
+      <p className="text-[13px] text-ink-3 mb-2">
         Demain · {formatLong(addDays(today, 1))}{data.tomorrow.length > 0 && ` · ≈ ${workloadLabel(data.tomorrowPages)}`}
       </p>
-      {data.tomorrow.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">Rien de prévu demain.</p>}
-      <div className="divide-y divide-[#eee9df]">
+      {data.tomorrow.length === 0 && <p className="text-[14px] text-ink-3 py-4">Rien de prévu demain.</p>}
+      <div className="divide-y divide-line-soft">
         {data.tomorrow.map((e, idx) => {
           const ahead = isDone(e);
           return (
             <div key={e.key} className="flex items-center gap-3 py-3.5">
-              <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
+              <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: 'rgb(var(--qt-brand-tint))' }}>{idx + 1}</span>
               <div className="flex-1 min-w-0">
                 <div className="text-[16px] font-bold truncate">{entryTitle(e)}</div>
-                <div className="text-[13px] text-[#6b7683]">{entryScope(e)}</div>
+                <div className="text-[13px] text-ink-3">{entryScope(e)}</div>
               </div>
               <button
                 onClick={() => e.members.forEach((m) => (ahead ? undoToday(m.id) : isRevisedToday(m, today) || markRevised(m.id)))}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold shrink-0"
-                style={ahead ? { background: '#e6f1ec', color: GREEN } : { background: GREEN, color: '#fff' }}
+                style={ahead ? { background: 'rgb(var(--qt-brand-tint))', color: BRAND_INK } : { background: BRAND, color: 'rgb(var(--qt-on-brand))' }}
               >
                 <Check size={14} /> {ahead ? 'Validée' : 'Valider'}
               </button>
@@ -192,7 +193,7 @@ export default function HomePage() {
   );
 
   const noticeEl = notice && (
-    <div role="status" className="flex items-center gap-2 mb-3 rounded-xl border border-[#cfe0d8] bg-[#e6f1ec] px-3 py-2.5 text-[14px]" style={{ color: GREEN }}>
+    <div role="status" className="flex items-center gap-2 mb-3 rounded-xl border border-brand-line bg-brand-tint px-3 py-2.5 text-[14px]" style={{ color: BRAND_INK }}>
       <Check size={16} className="shrink-0" />
       <span className="flex-1 min-w-0">{notice.text}</span>
       {notice.previous && <button onClick={undoSpread} className="shrink-0 px-2 py-1 rounded-lg font-semibold underline">Annuler</button>}
@@ -203,11 +204,11 @@ export default function HomePage() {
   const lateHeader = lateShown.length > 0 && (
     <div className="mb-2">
       <div className="flex items-baseline gap-2">
-        <h3 className="text-[16px] font-bold" style={{ color: '#8a5a00' }}>En retard</h3>
-        <span className="text-[13px] text-[#6b7683]">{lateShown.length} à rattraper</span>
+        <h3 className="text-[16px] font-bold text-late">En retard</h3>
+        <span className="text-[13px] text-ink-3">{lateShown.length} à rattraper</span>
       </div>
       {canSpread && (
-        <button onClick={spread} className="mt-2 w-full lg:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-[#f3dfae] bg-[#fff7e6]" style={{ color: '#8a5a00' }}>
+        <button onClick={spread} className="mt-2 w-full lg:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-late-line bg-surface text-late">
           <CalendarClock size={16} /> Répartir les retards sur les prochains jours
         </button>
       )}
@@ -223,9 +224,9 @@ export default function HomePage() {
   );
 
   const mobileCard = (e: ProgramEntry, idx: number, late: boolean) => (
-    <div key={e.key} className={`bg-white rounded-2xl border p-4 shadow-sm ${late ? 'border-[#f3dfae]' : 'border-black/5'}`}>
+    <div key={e.key} className={`bg-surface rounded-2xl border p-4 shadow-card ${late ? 'border-late-line' : 'border-line-soft'}`}>
       <div className="flex gap-3">
-        <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: late ? '#fdeecb' : '#e6f1ec' }}>{idx + 1}</span>
+        <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={late ? { background: 'rgb(var(--qt-late-tint))', color: 'rgb(var(--qt-late))' } : { background: 'rgb(var(--qt-brand-tint))', color: BRAND_INK }}>{idx + 1}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap mb-1">{titleRow(e)}</div>
           {sub(e)}
@@ -236,7 +237,7 @@ export default function HomePage() {
   );
   const deskRow = (e: ProgramEntry, idx: number) => (
     <div key={e.key} className="flex items-center gap-4 py-4">
-      <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: todo && data.lateOf(e) > 0 ? '#fdeecb' : '#e6f1ec' }}>{idx + 1}</span>
+      <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={todo && data.lateOf(e) > 0 ? { background: 'rgb(var(--qt-late-tint))', color: 'rgb(var(--qt-late))' } : { background: 'rgb(var(--qt-brand-tint))', color: BRAND_INK }}>{idx + 1}</span>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap mb-0.5">{titleRow(e)}</div>
         {sub(e)}
@@ -255,16 +256,16 @@ export default function HomePage() {
       </PageTitle>
 
       {/* Mobile programme card */}
-      <div className="lg:hidden bg-white rounded-2xl border border-black/5 p-4 shadow-sm mb-4">
+      <div className="lg:hidden bg-surface rounded-2xl border border-line-soft p-4 shadow-card mb-4">
         <div className="flex items-baseline justify-between">
           <span className="text-[18px] font-bold">Votre programme</span>
-          <span className="text-[14px] text-[#4a5562]"><b>{data.done}</b> / {data.program.length} terminées</span>
+          <span className="text-[14px] text-ink-2"><b>{data.done}</b> / {data.program.length} terminées</span>
         </div>
         <div className="mt-3 flex items-center gap-3">
-          <div className="flex-1 h-2.5 rounded-full bg-[#e8ecef] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: GREEN }} /></div>
-          <span className="text-[14px] text-[#4a5562]">{pct}%</span>
+          <div className="flex-1 h-2.5 rounded-full bg-sunken overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: BRAND }} /></div>
+          <span className="text-[14px] text-ink-2">{pct}%</span>
         </div>
-        <p className="mt-2 text-[13px] text-[#6b7683]">
+        <p className="mt-2 text-[13px] text-ink-3">
           {remainingText}
         </p>
       </div>
@@ -272,17 +273,17 @@ export default function HomePage() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-5 mb-6">
         {stat({
-          icon: <CalendarCheck size={20} />, tint: '#e6f1ec', accent: GREEN, label: 'Votre programme',
+          icon: <CalendarCheck size={20} />, tint: 'rgb(var(--qt-brand-tint))', accent: BRAND, label: 'Votre programme',
           value: String(data.done), total: `${data.program.length} terminée${data.program.length > 1 ? 's' : ''}`, pct: data.program.length ? (data.done / data.program.length) * 100 : 0,
           hint: remainingText, href: '/', cls: 'hidden lg:flex',
         })}
         {stat({
-          icon: <FileText size={20} />, tint: '#fbf3dd', accent: '#c9962b', label: 'Pages lues aujourd’hui',
+          icon: <FileText size={20} />, tint: 'rgb(var(--qt-gold-tint))', accent: 'rgb(var(--qt-gold-ink))', label: 'Pages lues aujourd’hui',
           value: String(data.readPages), total: String(data.planPages), pct: data.planPages ? (data.readPages / data.planPages) * 100 : 0,
           hint: data.planPages > data.readPages ? `Reste ${data.planPages - data.readPages} page${data.planPages - data.readPages > 1 ? 's' : ''} à lire` : data.planPages ? 'Objectif du jour atteint 🎉' : 'Aucune page prévue', href: '/progression',
         })}
         {stat({
-          icon: <Layers size={20} />, tint: '#e7eef9', accent: '#3b6bb5', label: 'Sourates suivies',
+          icon: <Layers size={20} />, tint: 'rgb(var(--qt-info-tint))', accent: 'rgb(var(--qt-info))', label: 'Sourates suivies',
           value: String(new Set(items.map((i) => i.surahNumber)).size),
           segments: LEVELS.map((l) => ({ n: items.filter((i) => i.level === l).length, color: LEVEL_STYLE[l].dot })).filter((g) => g.n > 0),
           hint: `≈ ${workloadLabel(data.trackedPages)}`, href: '/sourates',
@@ -290,10 +291,10 @@ export default function HomePage() {
       </div>
 
       {!empty && (
-        <section className="bg-white rounded-2xl border border-black/5 p-4 lg:p-5 shadow-sm mb-6">
+        <section className="bg-surface rounded-2xl border border-line-soft p-4 lg:p-5 shadow-card mb-6">
           <div className="flex items-baseline justify-between mb-3">
             <h2 className="text-[16px] lg:text-[18px] font-bold">Minimum à lire par jour</h2>
-            <span className="text-[18px] lg:text-[20px] font-bold" style={{ color: GREEN }}>≈ {fmtQty(Math.ceil(data.perDayTotal * 10) / 10)} hizb</span>
+            <span className="text-[18px] lg:text-[20px] font-bold" style={{ color: BRAND_INK }}>≈ {fmtQty(Math.ceil(data.perDayTotal * 10) / 10)} hizb</span>
           </div>
           <div className="grid grid-cols-3 gap-2 lg:gap-4">
             {data.loads.map((l) => (
@@ -302,25 +303,25 @@ export default function HomePage() {
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVEL_STYLE[l.level].dot }} />
                   <span className="truncate">{LEVEL_LABEL[l.level]}</span>
                 </div>
-                <div className="mt-2 whitespace-nowrap text-[22px] lg:text-[26px] font-bold leading-none">{fmtQty(l.perDay)} <span className="text-[13px] font-medium text-[#6b7683]">hizb</span></div>
-                <div className="mt-2 whitespace-nowrap text-[12px] text-[#6b7683] lg:hidden">soit {fmtQty(l.hizb)} / {l.cycle} j</div>
-                <div className="hidden lg:block mt-2 text-[13px] text-[#6b7683]">{fmtQty(l.hizb)} hizb · {frequencyLabel(l.cycle).toLowerCase()}</div>
+                <div className="mt-2 whitespace-nowrap text-[22px] lg:text-[26px] font-bold leading-none">{fmtQty(l.perDay)} <span className="text-[13px] font-medium text-ink-3">hizb</span></div>
+                <div className="mt-2 whitespace-nowrap text-[12px] text-ink-3 lg:hidden">soit {fmtQty(l.hizb)} / {l.cycle} j</div>
+                <div className="hidden lg:block mt-2 text-[13px] text-ink-3">{fmtQty(l.hizb)} hizb · {frequencyLabel(l.cycle).toLowerCase()}</div>
               </Link>
             ))}
           </div>
-          <p className="mt-3 text-[12px] lg:text-[13px] text-[#6b7683]">
+          <p className="mt-3 text-[12px] lg:text-[13px] text-ink-3">
             Sur les prochains jours : de <b>{fmtQty(data.profile.min)}</b> à <b>{fmtQty(data.profile.max)}</b> hizb par jour
-            {(cap ? !overload(data.profile.perDay, cap).ok : data.profile.spread > 1) && <span className="text-[#a31d1d]"> — {cap ? 'maximum souvent dépassé' : 'écart élevé'}, voir Paramètres</span>}
+            {(cap ? !overload(data.profile.perDay, cap).ok : data.profile.spread > 1) && <span className="text-danger"> — {cap ? 'maximum souvent dépassé' : 'écart élevé'}, voir Paramètres</span>}
           </p>
         </section>
       )}
 
       {empty ? (
-        <div className="bg-white rounded-2xl border border-black/5 p-10 text-center shadow-sm">
-          <div className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center mb-4" style={{ background: '#e6f1ec', color: GREEN }}><Plus size={26} /></div>
+        <div className="bg-surface rounded-2xl border border-line-soft p-10 text-center shadow-card">
+          <div className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center mb-4" style={{ background: 'rgb(var(--qt-brand-tint))', color: BRAND_INK }}><Plus size={26} /></div>
           <h3 className="text-[18px] font-bold mb-1">Aucune sourate suivie</h3>
-          <p className="text-[14px] text-[#6b7683] mb-5">Ajoutez une sourate, choisissez son niveau et son découpage.</p>
-          <button onClick={() => openAdd()} className="px-6 py-3 rounded-xl text-white font-semibold text-[15px]" style={{ background: GREEN }}>Ajouter une sourate</button>
+          <p className="text-[14px] text-ink-3 mb-5">Ajoutez une sourate, choisissez son niveau et son découpage.</p>
+          <button onClick={() => openAdd()} className="px-6 py-3 rounded-xl text-on-brand font-semibold text-[15px]" style={{ background: BRAND }}>Ajouter une sourate</button>
         </div>
       ) : (
         <>
@@ -329,7 +330,7 @@ export default function HomePage() {
             <h2 className="text-[22px] font-bold mb-3">Programme du jour</h2>
             {tabs}
             {noticeEl}
-            {shown.length === 0 && lateShown.length === 0 && <p className="text-[14px] text-[#6b7683]">{emptyText}</p>}
+            {shown.length === 0 && lateShown.length === 0 && <p className="text-[14px] text-ink-3">{emptyText}</p>}
             {lateHeader}
             <div className="space-y-3">
               {lateShown.map((e, idx) => mobileCard(e, idx, true))}
@@ -344,20 +345,20 @@ export default function HomePage() {
 
           {/* Desktop: Programme du jour + Prochaines révisions */}
           <div className="hidden lg:grid grid-cols-[1.75fr_1fr] gap-5 mb-6">
-            <section className="bg-white rounded-2xl border border-black/5 p-6 shadow-sm">
+            <section className="bg-surface rounded-2xl border border-line-soft p-6 shadow-card">
               <div className="flex items-baseline justify-between mb-3">
                 <h2 className="text-[20px] font-bold">Programme du jour</h2>
-                <span className="text-[13px] text-[#6b7683]">≈ {workloadLabel(data.totalPages)}</span>
+                <span className="text-[13px] text-ink-3">≈ {workloadLabel(data.totalPages)}</span>
               </div>
               {tabs}
               {noticeEl}
-              {shown.length === 0 && lateShown.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">{emptyText}</p>}
+              {shown.length === 0 && lateShown.length === 0 && <p className="text-[14px] text-ink-3 py-4">{emptyText}</p>}
               {lateHeader}
-              <div className="divide-y divide-[#eee9df]">
+              <div className="divide-y divide-line-soft">
                 {lateShown.map((e, idx) => deskRow(e, idx))}
               </div>
               {todayHeader}
-              <div className="divide-y divide-[#eee9df]">
+              <div className="divide-y divide-line-soft">
                 {shown.map((e, idx) => deskRow(e, lateShown.length + idx))}
               </div>
             </section>
@@ -365,11 +366,11 @@ export default function HomePage() {
           </div>
 
           {/* Desktop: levels board */}
-          <section className="hidden lg:block bg-white rounded-2xl border border-black/5 p-6 shadow-sm">
+          <section className="hidden lg:block bg-surface rounded-2xl border border-line-soft p-6 shadow-card">
             <div className="flex items-baseline gap-4 mb-4">
               <h2 className="text-[20px] font-bold">Mes sourates par niveau</h2>
-              <span className="text-[13px] text-[#6b7683]">Glissez une sourate pour changer de catégorie</span>
-              <Link href="/sourates" className="ml-auto flex items-center gap-1.5 text-[14px] font-semibold hover:underline" style={{ color: GREEN }}>
+              <span className="text-[13px] text-ink-3">Glissez une sourate pour changer de catégorie</span>
+              <Link href="/sourates" className="ml-auto flex items-center gap-1.5 text-[14px] font-semibold hover:underline" style={{ color: BRAND_INK }}>
                 Voir le planning complet <ArrowRight size={16} />
               </Link>
             </div>

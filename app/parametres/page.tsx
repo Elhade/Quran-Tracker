@@ -1,15 +1,56 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
+import { Monitor, Moon, Sun } from 'lucide-react';
+import AppShell, { PageTitle, BRAND, BRAND_INK } from '@/components/AppShell';
 import AccountCard from '@/components/AccountCard';
 import NumberField from '@/components/NumberField';
 import MarksCard from '@/components/MarksCard';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRevisionStore } from '@/store/useRevisionStore';
-import { MAX_CYCLE, AUTO_MAX_CYCLE, LEVELS, LEVEL_LABEL, LEVEL_STYLE, fmtQty, getSurah, itemPages, levelLoads, smoothedProfile, overload, scopeLabel, toHizb, todayISO, totalPerDay } from '@/lib/revision/schedule';
+import { useThemeStore } from '@/store/useThemeStore';
+import type { Theme } from '@/lib/theme';
+import { MAX_CYCLE, AUTO_MAX_CYCLE, LEVELS, LEVEL_LABEL, fmtQty, getSurah, itemPages, levelLoads, smoothedProfile, overload, scopeLabel, toHizb, todayISO, totalPerDay } from '@/lib/revision/schedule';
+import { LEVEL_STYLE } from '@/lib/revision/level-style';
 
-const card = 'bg-white rounded-2xl border border-black/5 p-5 shadow-sm';
+const card = 'bg-surface rounded-2xl border border-line-soft p-5 shadow-card';
+
+const THEME_CHOICES: { key: Theme; label: string; icon: typeof Sun }[] = [
+  { key: 'light', label: 'Clair', icon: Sun },
+  { key: 'dark', label: 'Sombre', icon: Moon },
+  { key: 'system', label: 'Système', icon: Monitor },
+];
+
+/** Thème de l'application : s'applique tout de suite et se retient sur cet appareil. */
+function DisplayCard({ className }: { className: string }) {
+  const { theme, setTheme } = useThemeStore();
+  return (
+    <section className={className} aria-labelledby="affichage-titre">
+      <h2 id="affichage-titre" className="text-[17px] font-bold">Affichage</h2>
+      <p className="text-[13px] text-ink-3 mt-1 mb-3">Thème de l’application</p>
+      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-sunken">
+        {THEME_CHOICES.map(({ key, label, icon: Icon }) => {
+          const on = theme === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setTheme(key)}
+              className={`min-h-[44px] rounded-[10px] flex items-center justify-center gap-2 text-[15px] font-semibold outline-none focus-visible:ring-2 ring-gold ${on ? 'bg-surface text-ink shadow-card dark:bg-line' : 'text-ink-3'}`}
+            >
+              <Icon size={16} aria-hidden /> {label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[13px] text-ink-3 mt-2.5 leading-snug">
+        « Système » suit le réglage du téléphone. En sombre, la page du Coran peut rester en papier : choix sur la page Coran.
+      </p>
+    </section>
+  );
+}
 
 export default function ParametresPage() {
   const { items, levelDays, plan, setLevelDays, setPlan, removeItem } = useRevisionStore();
@@ -33,10 +74,10 @@ export default function ParametresPage() {
     <button
       onClick={() => setPlan({ mode })}
       className="flex-1 text-left rounded-xl border p-3"
-      style={plan.mode === mode ? { background: GREEN, borderColor: GREEN, color: '#fff' } : { background: '#fff', borderColor: '#e1ddd3' }}
+      style={plan.mode === mode ? { background: BRAND, borderColor: BRAND, color: 'rgb(var(--qt-on-brand))' } : { background: 'rgb(var(--qt-surface))', borderColor: 'rgb(var(--qt-line))' }}
     >
       <div className="text-[15px] font-semibold">{label}</div>
-      <div className="text-[12px] opacity-80">{hint}</div>
+      <div className={`text-[12px] ${plan.mode === mode ? '' : 'text-ink-3'}`}>{hint}</div>
     </button>
   );
 
@@ -45,10 +86,12 @@ export default function ParametresPage() {
       <PageTitle>Paramètres</PageTitle>
       {mounted && (
         <div className="grid gap-5 lg:grid-cols-2 items-stretch">
+          <DisplayCard className={`${card} lg:col-span-2`} />
+
           {/* Ligne 1 : les deux réglages qui se complètent */}
           <section className={card}>
             <h2 className="text-[17px] font-bold mb-1">Cycle des tableaux</h2>
-            <p className="text-[13px] text-[#6b7683] mb-4">
+            <p className="text-[13px] text-ink-3 mb-4">
               Chaque tableau est autonome : il doit être relu en entier pendant son cycle. Charge par jour = taille du tableau ÷ jours du cycle.
             </p>
             <div className="flex gap-2 mb-5">
@@ -62,7 +105,7 @@ export default function ParametresPage() {
                 <NumberField
                   decimal min={0.5} max={60} value={plan.maxHizbPerDay}
                   onCommit={(n) => setPlan({ maxHizbPerDay: n })}
-                  className="w-24 px-3 py-2 rounded-xl border border-[#e1ddd3] text-[16px] text-center"
+                  className="w-24 px-3 py-2 rounded-xl border border-line text-[16px] text-center"
                 />
               </label>
             )}
@@ -72,64 +115,64 @@ export default function ParametresPage() {
                 <div key={l.level} className="flex items-center gap-3">
                   <span className="w-3 h-3 rounded-full shrink-0" style={{ background: LEVEL_STYLE[l.level].dot }} />
                   <div className="flex-1 min-w-0">
-                    <div className="text-[15px] font-medium">{LEVEL_LABEL[l.level]} <span className="text-[12px] font-normal text-[#8a939e]">(max {auto ? AUTO_MAX_CYCLE[l.level] : MAX_CYCLE[l.level]} j)</span></div>
-                    <div className="text-[12px] text-[#6b7683]">{l.count} sourate{l.count > 1 ? 's' : ''} · {fmtQty(l.hizb)} hizb → <b>{fmtQty(l.perDay)} hizb/jour</b></div>
+                    <div className="text-[15px] font-medium">{LEVEL_LABEL[l.level]} <span className="text-[12px] font-normal text-ink-3">(max {auto ? AUTO_MAX_CYCLE[l.level] : MAX_CYCLE[l.level]} j)</span></div>
+                    <div className="text-[12px] text-ink-3">{l.count} sourate{l.count > 1 ? 's' : ''} · {fmtQty(l.hizb)} hizb → <b>{fmtQty(l.perDay)} hizb/jour</b></div>
                   </div>
                   <NumberField
                     min={1} max={MAX_CYCLE[l.level]} value={levelDays[l.level]} disabled={auto}
                     onCommit={(n) => setLevelDays({ [l.level]: n })}
-                    className="w-20 px-3 py-2 rounded-xl border border-[#e1ddd3] text-[16px] text-center disabled:bg-[#f3f1ec] disabled:text-[#6b7683]"
+                    className="w-20 px-3 py-2 rounded-xl border border-line text-[16px] text-center disabled:bg-canvas disabled:text-ink-3"
                   />
-                  <span className="text-[13px] text-[#6b7683] w-8">jours</span>
+                  <span className="text-[13px] text-ink-3 w-8">jours</span>
                 </div>
               ))}
             </div>
 
-            <div className="mt-5 pt-4 border-t border-[#eee9df] flex items-baseline justify-between">
+            <div className="mt-5 pt-4 border-t border-line-soft flex items-baseline justify-between">
               <span className="text-[14px] font-semibold">Minimum par jour</span>
-              <span className="text-[20px] font-bold" style={{ color: GREEN }}>≈ {fmtQty(Math.ceil(total * 10) / 10)} hizb</span>
+              <span className="text-[20px] font-bold" style={{ color: BRAND_INK }}>≈ {fmtQty(Math.ceil(total * 10) / 10)} hizb</span>
             </div>
             {over && !over.ok && (
-              <p className="mt-2 text-[13px] text-[#a31d1d]">
+              <p className="mt-2 text-[13px] text-danger">
                 Maximum de {fmtQty(cap!)} hizb dépassé trop souvent ou de trop : jusqu’à {over.days} jour{over.days > 1 ? 's' : ''} par semaine, +{fmtQty(over.worst)} hizb au plus. Augmentez le maximum ou retirez des sourates.
               </p>
             )}
             {over?.ok && over.days > 0 && (
-              <p className="mt-2 text-[13px] text-[#8a5a00]">
+              <p className="mt-2 text-[13px] text-gold-ink">
                 Petit dépassement, sans gravité : {over.days} jour{over.days > 1 ? 's' : ''} par semaine au plus, +{fmtQty(over.worst)} hizb.
               </p>
             )}
-            {over?.ok && <p className="mt-2 text-[12px] text-[#6b7683]">Les cycles s’adaptent automatiquement quand vous ajoutez, retirez ou déplacez des sourates.</p>}
+            {over?.ok && <p className="mt-2 text-[12px] text-ink-3">Les cycles s’adaptent automatiquement quand vous ajoutez, retirez ou déplacez des sourates.</p>}
 
           </section>
 
           <section className={`${card} flex flex-col`}>
             <h2 className="text-[17px] font-bold mb-1">Régularité des journées</h2>
-            <p className="text-[13px] text-[#6b7683] mb-4">
+            <p className="text-[13px] text-ink-3 mb-4">
               Les prochains jours avec les cycles choisis. Les jours légers, des sourates « Intermédiaire » sont avancées pour réduire l’écart.
             </p>
             {items.length === 0 ? (
-              <p className="flex-1 flex items-center justify-center text-center text-[14px] text-[#8a939e] rounded-xl bg-[#f6f4ef] p-6">
+              <p className="flex-1 flex items-center justify-center text-center text-[14px] text-ink-3 rounded-xl bg-canvas p-6">
                 Ajoutez des sourates pour voir la charge de vos journées.
               </p>
             ) : (
               <>
                 <div className="flex items-end gap-1 h-44 mb-4">
                   {profile.perDay.map((v, i) => (
-                    <div key={i} className="flex-1 rounded-t" title={`Jour ${i + 1} : ${fmtQty(v)} hizb`} style={{ height: `${(v / Math.max(profile.max, 0.1)) * 100}%`, minHeight: 2, background: cap && v > cap + 1e-6 ? '#d83a34' : GREEN }} />
+                    <div key={i} className="flex-1 rounded-t" title={`Jour ${i + 1} : ${fmtQty(v)} hizb`} style={{ height: `${(v / Math.max(profile.max, 0.1)) * 100}%`, minHeight: 2, background: cap && v > cap + 1e-6 ? 'rgb(var(--qt-danger))' : BRAND }} />
                   ))}
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   {[['Min', profile.min], ['Moyenne', profile.avg], ['Max', profile.max]].map(([label, v]) => (
-                    <div key={label as string} className="rounded-xl bg-[#f6f4ef] py-2.5">
-                      <div className="text-[18px] font-bold" style={{ color: GREEN }}>{fmtQty(v as number)}</div>
-                      <div className="text-[11px] text-[#6b7683]">{label} · hizb/jour</div>
+                    <div key={label as string} className="rounded-xl bg-canvas py-2.5">
+                      <div className="text-[18px] font-bold" style={{ color: BRAND_INK }}>{fmtQty(v as number)}</div>
+                      <div className="text-[12px] text-ink-3">{label} · hizb/jour</div>
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-[12px] text-[#6b7683]">Sur {profile.perDay.length} jours.</p>
+                <p className="mt-3 text-[12px] text-ink-3">Sur {profile.perDay.length} jours.</p>
                 {(over ? !over.ok : profile.spread > 1) && heavy.length > 0 && (
-                  <p className="mt-2 text-[13px] text-[#a31d1d]">
+                  <p className="mt-2 text-[13px] text-danger">
                     Écart de {fmtQty(profile.spread)} hizb entre vos jours : des blocs sont trop gros pour être lissés. Découpez-les (moitié, tiers, quart, pages…) :{' '}
                     {heavy.map((i) => `${getSurah(i.surahNumber)?.name} (${scopeLabel(i)}, ${fmtQty(toHizb(itemPages(i)))} hizb)`).join(' · ')}.
                   </p>
@@ -143,11 +186,11 @@ export default function ParametresPage() {
 
           <section className={card}>
             <h2 className="text-[17px] font-bold mb-1">Données</h2>
-            <p className="text-[13px] text-[#6b7683] mb-4">{user ? 'Sauvegardées sur cet appareil et sur ton compte.' : 'Stockées uniquement sur cet appareil.'} {items.length} sourate{items.length > 1 ? 's' : ''} suivie{items.length > 1 ? 's' : ''}.</p>
+            <p className="text-[13px] text-ink-3 mb-4">{user ? 'Sauvegardées sur cet appareil et sur ton compte.' : 'Stockées uniquement sur cet appareil.'} {items.length} sourate{items.length > 1 ? 's' : ''} suivie{items.length > 1 ? 's' : ''}.</p>
             <button
               disabled={items.length === 0}
               onClick={() => setWipe(true)}
-              className="px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-[#f4c9c6] text-[#a31d1d] disabled:opacity-40"
+              className="px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-danger-line text-danger disabled:opacity-40"
             >
               Tout supprimer
             </button>
