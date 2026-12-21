@@ -9,8 +9,6 @@ import MobileMenu from '@/components/MobileMenu';
 /** Raw colours for inline styles (dynamic values); everywhere else prefer the Tailwind tokens (bg-brand, text-brand-ink…). */
 export const BRAND = 'rgb(var(--qt-brand))';
 export const BRAND_INK = 'rgb(var(--qt-brand-ink))';
-/** Alias transitoire, retiré avec la migration du bouton stylet. */
-export const GREEN = BRAND;
 export const GOLD = 'rgb(var(--qt-gold))';
 
 export interface NavEntry {
