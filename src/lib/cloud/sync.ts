@@ -2,6 +2,7 @@
 import { supabase } from '@/lib/supabase';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import { useReadLogStore } from '@/store/useReadLogStore';
+import { useMarksStore } from '@/store/useMarksStore';
 import { useAuthStore } from '@/store/useAuthStore';
 
 /** Other localStorage keys saved along with the revision store. */
@@ -15,6 +16,7 @@ interface Snapshot {
   levelDays: unknown;
   plan: unknown;
   readLog?: unknown;
+  marks?: unknown;
   extras: Record<string, string>;
 }
 interface Meta { userId: string; at: string }
@@ -26,7 +28,7 @@ function snapshot(): Snapshot {
   const { items, levelDays, plan } = useRevisionStore.getState();
   const extras: Record<string, string> = {};
   EXTRA_KEYS.forEach((k) => { const v = localStorage.getItem(k); if (v !== null) extras[k] = v; });
-  return { v: 1, items, levelDays, plan, readLog: useReadLogStore.getState().log, extras };
+  return { v: 1, items, levelDays, plan, readLog: useReadLogStore.getState().log, marks: useMarksStore.getState().marks, extras };
 }
 
 function applySnapshot(s: Snapshot) {
@@ -37,6 +39,7 @@ function applySnapshot(s: Snapshot) {
   useRevisionStore.setState({ items: s.items as never, levelDays: s.levelDays as never, plan: s.plan as never });
   // older cloud snapshots have no reading log: keep the local one
   if (s.readLog) useReadLogStore.setState({ log: s.readLog as never });
+  if (s.marks) useMarksStore.setState({ marks: s.marks as never });
 }
 
 let userId: string | null = null;
@@ -112,7 +115,8 @@ export async function startSync(uid: string): Promise<void> {
   const onChange = () => { if (!applying) schedulePush(); };
   const unsubItems = useRevisionStore.subscribe(onChange);
   const unsubLog = useReadLogStore.subscribe(onChange);
-  unsubscribe = () => { unsubItems(); unsubLog(); };
+  const unsubMarks = useMarksStore.subscribe(onChange);
+  unsubscribe = () => { unsubItems(); unsubLog(); unsubMarks(); };
   document.addEventListener('visibilitychange', onHide);
 }
 

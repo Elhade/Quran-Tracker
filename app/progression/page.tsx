@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, BookOpen, ChevronDown, ChevronUp, Flame, Target } from 'lucide-react';
 import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
+import MarkedPages from '@/components/MarkedPages';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import { useReadLogStore } from '@/store/useReadLogStore';
 import { coverage, dailySeries, entryStats, masteryOf, ratingSummary, recoveredPages, type Mastery, type SurahStat } from '@/lib/revision/stats';
@@ -255,6 +256,8 @@ export default function ProgressionPage() {
           </div>
           <div className="flex justify-between text-[11px] text-[#8a939e] mt-1.5 pl-8"><span>{formatShort(d.series[0].date)}</span><span>Aujourd’hui</span></div>
         </section>
+
+        <MarkedPages className={card} />
 
         {/* Maîtrise de mes sourates : 3 tableaux */}
         <section>

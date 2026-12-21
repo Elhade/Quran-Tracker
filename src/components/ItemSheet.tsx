@@ -1,12 +1,16 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { X, Trash2 } from 'lucide-react';
-import { SURAHS, unitSurahs } from '@/data/quran/quran-structure';
+import { SURAHS, unitSurahs, pageOfVerse, firstVerseOnPage, lastVerseOnPage } from '@/data/quran/quran-structure';
+import NumberField from './NumberField';
+import ReviewSettings from './ReviewSettings';
+import ConfirmModal from './ConfirmModal';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import {
   LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeTargetFor, pageRange, unionScope, LEVEL_STYLE, SPLITS, PART_COUNT, RANGE_SPLITS, rangeBounds,
-  bundleMembers, bundleTitle, getSurah, compactUnits,
-  type Level, type Split, type RevisionItem,
+  bundleMembers, bundleTitle, getSurah, compactUnits, cutVerses, verseRange, pagesCount,
+  itemPages, toHizb, DEFAULT_SPLIT_HIZB,
+  type VerseSpan, type Level, type Split, type RevisionItem,
 } from '@/lib/revision/schedule';
 import { GREEN, GOLD } from './AppShell';
 
@@ -36,6 +40,11 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
   const [from, setFrom] = useState(1);
   const [to, setTo] = useState(1);
   const [part, setPart] = useState(1);
+  // verses chosen by the user for a moitié / tiers / quart (null = the proposed cut)
+  // edit of a long block: what was memorised, or how it is revised
+  const [tab, setTab] = useState<'memo' | 'revise'>('memo');
+  const [deleting, setDeleting] = useState(false);
+  const [custom, setCustom] = useState<VerseSpan | null>(null);
   const [juz, setJuz] = useState(1);
   const [juzMode, setJuzMode] = useState<JuzMode>('all');
   const [hizbSel, setHizbSel] = useState<1 | 2>(1);
@@ -45,6 +54,8 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
 
   useEffect(() => {
     if (!open) return;
+    setTab('memo');
+    setDeleting(false);
     // a block cut into parts is edited as the single block the user chose
     const base = item ? (item.origin ? { ...item, ...item.origin } : item) : null;
     setLevel(base?.level ?? defaultLevel);
@@ -57,6 +68,7 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
       setHizbSel(isHizb && unit % 2 === 0 ? 2 : 1);
       return;
     }
+    setCustom(base && PART_COUNT[base.split] && base.from != null && base.to != null ? [base.from, base.to] : null);
     setKind('sourate');
     setJuzMode('all'); setJuz(1); setHizbSel(1);
     setSurah(base?.surahNumber ?? 1);
@@ -82,6 +94,10 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
 
   if (!open) return null;
 
+  // the block as saved (not as being edited): long ones can choose how they are revised
+  const saved = item ? (item.origin ? { ...item, ...item.origin } : item) : null;
+  const long = !!saved && !saved.bundleId && (!!saved.revise || toHizb(itemPages(saved)) > DEFAULT_SPLIT_HIZB);
+
   // ---- sourate mode ----
   const [min, max] = rangeBounds(split, surah);
   const isRange = RANGE_SPLITS.includes(split);
@@ -93,17 +109,55 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
   const changeSplit = (s: Split) => {
     setSplit(s);
     const [lo, hi] = rangeBounds(s, surah);
-    setFrom(lo); setTo(hi); setPart(1);
+    setFrom(lo); setTo(hi); setPart(1); setCustom(null);
   };
   const changeSurah = (n: number) => {
-    setSurah(n);
+    setSurah(n); setCustom(null);
     const [lo, hi] = rangeBounds(split, n);
     setFrom(lo); setTo(hi);
   };
 
   const f0 = clamp(from);
   const t0 = Math.max(f0, clamp(to));
-  const draft = { surahNumber: surah, level, split, from: isRange ? f0 : undefined, to: isRange ? t0 : undefined, part: parts ? part : undefined };
+
+  // ---- moitié / tiers / quart: every part, with the verses of the one being edited ----
+  const verseCount = getSurah(surah)?.verseCount ?? 1;
+  const itemKey = item?.id.replace(/-p\d+$/, '');
+  // parts of the same cut already saved: the new one starts / ends where they stop
+  const siblings = new Map(
+    items
+      .map((i) => (i.origin ? { ...i, ...i.origin } : i))
+      .filter((i) => i.surahNumber === surah && i.split === split && i.id.replace(/-p\d+$/, '') !== itemKey)
+      .map((i) => [i.part ?? 1, verseRange(i)] as const)
+  );
+  let spans: VerseSpan[] = [];
+  let span: VerseSpan = [1, verseCount];
+  if (parts) {
+    const proposed = cutVerses(surah, parts);
+    const before = siblings.get(part - 1), after = siblings.get(part + 1);
+    const lo = before ? Math.min(verseCount, before[1] + 1) : proposed[part - 1][0];
+    const hi = after ? after[0] - 1 : proposed[part - 1][1];
+    span = custom ?? [lo, Math.max(lo, hi)];
+    spans = proposed.map((p, k) => {
+      const n = k + 1;
+      if (n === part) return span;
+      const saved = siblings.get(n);
+      if (saved) return saved;
+      if (n === part - 1) return [p[0], Math.max(p[0], span[0] - 1)];
+      if (n === part + 1) return [Math.min(p[1], span[1] + 1), p[1]];
+      return p;
+    });
+  }
+  const spanPages = ([f, t]: VerseSpan) => pageOfVerse(surah, t) - pageOfVerse(surah, f) + 1;
+  const surahPages = pagesCount({ surahNumber: surah, split: 'sourate' });
+  // a number of pages keeps the start of the part (its end for the last one)
+  const setPages = (n: number) => {
+    if (part === parts) setCustom([Math.min(span[1], firstVerseOnPage(surah, pageOfVerse(surah, span[1]) - n + 1)), span[1]]);
+    else setCustom([span[0], Math.max(span[0], lastVerseOnPage(surah, pageOfVerse(surah, span[0]) + n - 1))]);
+  };
+
+  const bounds = isRange ? { from: f0, to: t0 } : parts && (custom || siblings.size) ? { from: span[0], to: span[1] } : { from: undefined, to: undefined };
+  const draft = { surahNumber: surah, level, split, ...bounds, part: parts ? part : undefined };
   const preview = verseLabel(draft);
 
   // ---- conflicts ----
@@ -129,7 +183,7 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
       mergeInto(item.id.replace(/-p\d+$/, ''), mergeTarget.id);
     } else {
       const base = mergeTarget.origin ? { ...mergeTarget, ...mergeTarget.origin } : mergeTarget;
-      updateItem(mergeTarget.id, { ...unionScope(surah, pageRange(draft), pageRange(base)), part: undefined });
+      updateItem(mergeTarget.id, { ...unionScope(surah, verseRange(draft), verseRange(base)), part: undefined });
     }
     onClose();
   };
@@ -145,18 +199,12 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
       onClose();
       return;
     }
-    const f = clamp(from);
-    const t = Math.max(f, clamp(to));
-    const data = {
-      surahNumber: surah, level, split,
-      from: isRange ? f : undefined,
-      to: isRange ? t : undefined,
-      part: parts ? part : undefined,
-    };
+    const data = draft;
     if (item) updateItem(item.id, data); else addItem(data);
     onClose();
   };
 
+  const field = 'mt-1 w-full min-w-0 px-3 py-2.5 rounded-xl border border-[#e1ddd3] text-[16px] text-[#1b2430]';
   const chip = (on: boolean) =>
     `px-3 py-2.5 rounded-xl border text-[14px] font-medium transition-colors ${on ? 'text-white' : 'bg-white text-[#2b3643] border-[#e1ddd3]'}`;
   const on = (v: boolean) => (v ? { background: GREEN, borderColor: GREEN } : undefined);
@@ -177,6 +225,21 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
           <button onClick={onClose} aria-label="Fermer"><X size={22} /></button>
         </div>
 
+        {long && (
+          <div className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-2xl bg-[#f1eee6]" role="tablist">
+            {([['memo', 'Mémorisation'], ['revise', 'Révision']] as const).map(([key, label]) => (
+              <button
+                key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+                className={`py-2.5 rounded-xl text-[15px] font-semibold transition-colors ${tab === key ? 'bg-white shadow-sm text-[#1b2430]' : 'text-[#6b7683]'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {long && tab === 'revise' ? <ReviewSettings key={item!.id} item={saved!} onSaved={onClose} /> : (
+          <>
         {/* 1. Sourate ou Juz */}
         {!item && (
           <div className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-2xl bg-[#f1eee6]">
@@ -218,21 +281,50 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
             {isRange && (
               <div className="flex items-center gap-3 mb-4">
                 <label className="flex-1 text-[13px] text-[#6b7683]">De
-                  <input type="number" min={min} max={max} value={from} onChange={(e) => setFrom(Number(e.target.value))} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[#e1ddd3] text-[15px] text-[#1b2430]" />
+                  <NumberField min={min} max={max} value={f0} onCommit={(n) => { setFrom(n); if (n > t0) setTo(n); }} className={field} />
                 </label>
                 <label className="flex-1 text-[13px] text-[#6b7683]">À
-                  <input type="number" min={min} max={max} value={to} onChange={(e) => setTo(Number(e.target.value))} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[#e1ddd3] text-[15px] text-[#1b2430]" />
+                  <NumberField min={f0} max={max} value={t0} onCommit={setTo} className={field} />
                 </label>
               </div>
             )}
 
-            {parts && (
-              <div className="flex gap-2 mb-4">
-                {Array.from({ length: parts }, (_, i) => i + 1).map((p) => (
-                  <button key={p} onClick={() => setPart(p)} className={`flex-1 ${chip(part === p)}`} style={on(part === p)}>
-                    Partie {p}
+            {!!parts && (
+              <div className="mb-4">
+                <div className="space-y-2 mb-3">
+                  {spans.map((sp, k) => {
+                    const sel = part === k + 1;
+                    return (
+                      <button
+                        key={k}
+                        onClick={() => { setPart(k + 1); setCustom(null); }}
+                        aria-pressed={sel}
+                        className={`w-full flex items-center justify-between gap-3 text-left ${chip(sel)}`}
+                        style={on(sel)}
+                      >
+                        <span>Partie {k + 1} · v. {sp[0]} – {sp[1]}</span>
+                        <span className="text-[13px] opacity-80 shrink-0">{spanPages(sp)} p / {surahPages}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="text-[14px] font-semibold mb-1.5">Ajuster la partie {part}</div>
+                <div className="flex items-end gap-3">
+                  <label className="flex-1 text-[13px] text-[#6b7683]">Du verset
+                    <NumberField min={1} max={verseCount} value={span[0]} onCommit={(n) => setCustom([n, Math.max(n, span[1])])} className={field} />
+                  </label>
+                  <label className="flex-1 text-[13px] text-[#6b7683]">Au verset
+                    <NumberField min={span[0]} max={verseCount} value={span[1]} onCommit={(n) => setCustom([span[0], n])} className={field} />
+                  </label>
+                  <label className="flex-1 text-[13px] text-[#6b7683]">Pages
+                    <NumberField min={1} max={surahPages} value={spanPages(span)} onCommit={setPages} className={field} />
+                  </label>
+                </div>
+                {custom && (
+                  <button onClick={() => setCustom(null)} className="mt-2 text-[13px] font-semibold" style={{ color: GREEN }}>
+                    Revenir au découpage proposé
                   </button>
-                ))}
+                )}
               </div>
             )}
           </>
@@ -359,11 +451,18 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
         </button>
         {item && (
           <button
-            onClick={() => { removeItem(item.id); onClose(); }}
+            onClick={() => setDeleting(true)}
             className="w-full mt-3 py-2.5 flex items-center justify-center gap-2 text-[14px] font-medium text-[#a31d1d]"
           >
             <Trash2 size={16} /> Supprimer
           </button>
+        )}
+        {item && deleting && (
+          <ConfirmModal title="Supprimer ce bloc ?" onClose={() => setDeleting(false)} actions={[{ label: 'Supprimer', onConfirm: () => { removeItem(item.id); onClose(); } }]}>
+            {item.bundleId ? bundleTitle(item) : surahLabel(item.surahNumber)} et son historique de révision seront retirés de tes tableaux.
+          </ConfirmModal>
+        )}
+          </>
         )}
       </div>
     </div>

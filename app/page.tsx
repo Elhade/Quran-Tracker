@@ -9,13 +9,15 @@ import ItemSheet from '@/components/ItemSheet';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import { pagesOf } from '@/lib/revision/stats';
 import {
-  addDays, fmtQty, formatLong, levelLoads, loadProfile, totalPerDay, LEVEL_LABEL, LEVEL_STYLE, LEVELS, frequencyLabel, getSurah, isRevisedToday, todaysItems, tomorrowsItems,
-  scopeLabel, programEntries, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
+  addDays, fmtQty, formatLong, levelLoads, smoothedProfile, simulate, overload, totalPerDay, LEVEL_LABEL, LEVEL_STYLE, LEVELS, frequencyLabel, getSurah, isRevisedToday, tomorrowsItems,
+  scopeLabel, programEntries, toHizb, PAGES_PER_JUZ, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
 } from '@/lib/revision/schedule';
 
 export default function HomePage() {
-  const { items, levelDays, markRevised, undoToday } = useRevisionStore();
+  const { items, levelDays, plan, markRevised, undoToday } = useRevisionStore();
+  const cap = plan.mode === 'auto' ? plan.maxHizbPerDay : undefined;
   const [mounted, setMounted] = useState(false);
+  const [tab, setTab] = useState<'todo' | 'done'>('todo');
   const [started, setStarted] = useState<Set<string>>(new Set());
   const [sheet, setSheet] = useState<{ open: boolean; item: RevisionItem | null; level: Level }>({ open: false, item: null, level: 'nouveau' });
 
@@ -23,11 +25,11 @@ export default function HomePage() {
 
   const today = todayISO();
   const data = useMemo(() => {
-    const programItems = todaysItems(items, today);
+    const { items: programItems, advanced } = simulate(items, levelDays, today, cap, 1)[0];
     const program = programEntries(programItems);
     const allDone = (e: ProgramEntry) => e.members.every((m) => isRevisedToday(m, today));
     const done = program.filter(allDone).length;
-    const tomorrowItems = tomorrowsItems(items, today);
+    const tomorrowItems = tomorrowsItems(items, today).filter((i) => !advanced.has(i.id));
     const tomorrow = programEntries(tomorrowItems);
     const remaining = programItems.filter((i) => !isRevisedToday(i, today));
     // real mushaf pages: read today (any validated item) out of those to read today
@@ -36,9 +38,9 @@ export default function HomePage() {
     return {
       readPages: readSet.size, planPages: planSet.size,
       program, done, tomorrow, tomorrowPages: sumPages(tomorrowItems), toReview: program.length - done,
-      loads: levelLoads(items, levelDays), perDayTotal: totalPerDay(items, levelDays), profile: loadProfile(items, levelDays, today), remainingPages: sumPages(remaining), totalPages: sumPages(programItems), trackedPages: sumPages(items),
+      loads: levelLoads(items, levelDays), perDayTotal: totalPerDay(items, levelDays), profile: smoothedProfile(items, levelDays, today, cap), advanced, remainingPages: sumPages(remaining), totalPages: sumPages(programItems), trackedPages: sumPages(items),
     };
-  }, [items, levelDays, today]);
+  }, [items, levelDays, today, cap]);
 
   if (!mounted) return <AppShell>{null}</AppShell>;
 
@@ -54,6 +56,26 @@ export default function HomePage() {
       setStarted((s) => { const n = new Set(s); n.delete(e.key); return n; });
     } else setStarted((s) => new Set(s).add(e.key));
   };
+
+  const shown = data.program.filter((e) => isDone(e) === (tab === 'done'));
+  const emptyText = !data.program.length || tab === 'todo' ? (data.program.length ? 'Tout est révisé 🎉' : 'Rien à réviser aujourd’hui 🎉') : 'Rien de révisé pour le moment.';
+  const tabs = (
+    <div className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-2xl bg-[#ece9e1]" role="tablist">
+      {([['todo', 'À réviser', data.toReview], ['done', 'Révisées', data.done]] as const).map(([key, label, n]) => (
+        <button
+          key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+          className={`py-2 rounded-xl text-[14px] font-semibold ${tab === key ? 'bg-white shadow-sm text-[#1b2430]' : 'text-[#6b7683]'}`}
+        >
+          {label} ({n})
+        </button>
+      ))}
+    </div>
+  );
+
+  // « Votre programme »: shown on its own card on mobile, inside « Sessions du jour » on desktop
+  const remainingText = data.toReview > 0
+    ? `Reste ≈ ${fmtQty(toHizb(data.remainingPages))} / ${fmtQty(toHizb(data.totalPages))} hizb soit ${fmtQty(data.remainingPages / PAGES_PER_JUZ)} / ${fmtQty(data.totalPages / PAGES_PER_JUZ)} juz`
+    : data.program.length ? 'Tout est fait 🎉' : 'Rien de prévu';
 
   const actionBtn = (e: ProgramEntry, wrap: string, className: string) => {
     const done = isDone(e);
@@ -81,6 +103,7 @@ export default function HomePage() {
     <span className="flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[13px] text-[#6b7683]">
       <span className="flex items-center gap-1.5"><RefreshCw size={13} />{frequencyLabel(levelDays[e.lead.level])}</span>
       <span className="flex items-center gap-1.5"><FileText size={13} />{entryScope(e)}</span>
+      {data.advanced.has(e.lead.id) && <span className="font-semibold text-[#8a5a00]">Avancée · journée légère</span>}
     </span>
   );
 
@@ -165,16 +188,16 @@ export default function HomePage() {
           <span className="text-[14px] text-[#4a5562]">{pct}%</span>
         </div>
         <p className="mt-2 text-[13px] text-[#6b7683]">
-          {data.toReview > 0 ? `Reste ≈ ${workloadLabel(data.remainingPages)} · sur ${workloadLabel(data.totalPages)}` : 'Tout est fait 🎉'}
+          {remainingText}
         </p>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-5 mb-6">
         {stat({
-          icon: <CalendarCheck size={20} />, tint: '#e6f1ec', accent: GREEN, label: 'Sessions du jour',
-          value: String(data.done), total: String(data.program.length), pct: data.program.length ? (data.done / data.program.length) * 100 : 0,
-          hint: data.toReview > 0 ? `Reste ${data.toReview} session${data.toReview > 1 ? 's' : ''}` : data.program.length ? 'Tout est fait 🎉' : 'Rien de prévu', href: '/', cls: 'hidden lg:flex',
+          icon: <CalendarCheck size={20} />, tint: '#e6f1ec', accent: GREEN, label: 'Votre programme',
+          value: String(data.done), total: `${data.program.length} terminée${data.program.length > 1 ? 's' : ''}`, pct: data.program.length ? (data.done / data.program.length) * 100 : 0,
+          hint: remainingText, href: '/', cls: 'hidden lg:flex',
         })}
         {stat({
           icon: <FileText size={20} />, tint: '#fbf3dd', accent: '#c9962b', label: 'Pages lues aujourd’hui',
@@ -197,18 +220,20 @@ export default function HomePage() {
           </div>
           <div className="grid grid-cols-3 gap-2 lg:gap-4">
             {data.loads.map((l) => (
-              <Link href="/parametres" key={l.level} className="rounded-xl p-2.5 lg:p-3" style={{ background: LEVEL_STYLE[l.level].colBg, border: `1px solid ${LEVEL_STYLE[l.level].colBorder}` }}>
-                <div className="flex items-center gap-1.5 text-[12px] lg:text-[13px] font-semibold" style={{ color: LEVEL_STYLE[l.level].badgeText }}>
-                  <span className="w-2 h-2 rounded-full" style={{ background: LEVEL_STYLE[l.level].dot }} />{LEVEL_LABEL[l.level]}
+              <Link href="/parametres" key={l.level} className="min-w-0 rounded-xl p-2.5 lg:p-4" style={{ background: LEVEL_STYLE[l.level].colBg, border: `1px solid ${LEVEL_STYLE[l.level].colBorder}` }}>
+                <div className="flex items-center gap-1.5 text-[12px] lg:text-[14px] font-semibold" style={{ color: LEVEL_STYLE[l.level].badgeText }}>
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVEL_STYLE[l.level].dot }} />
+                  <span className="truncate">{LEVEL_LABEL[l.level]}</span>
                 </div>
-                <div className="text-[18px] lg:text-[20px] font-bold leading-tight mt-0.5">{fmtQty(l.perDay)} <span className="text-[12px] font-medium text-[#6b7683]">hizb/j</span></div>
-                <div className="text-[11px] lg:text-[12px] text-[#6b7683]">{fmtQty(l.hizb)} hizb · cycle {l.cycle} j</div>
+                <div className="mt-2 whitespace-nowrap text-[22px] lg:text-[26px] font-bold leading-none">{fmtQty(l.perDay)} <span className="text-[13px] font-medium text-[#6b7683]">hizb</span></div>
+                <div className="mt-2 whitespace-nowrap text-[12px] text-[#6b7683] lg:hidden">soit {fmtQty(l.hizb)} / {l.cycle} j</div>
+                <div className="hidden lg:block mt-2 text-[13px] text-[#6b7683]">{fmtQty(l.hizb)} hizb · {frequencyLabel(l.cycle).toLowerCase()}</div>
               </Link>
             ))}
           </div>
           <p className="mt-3 text-[12px] lg:text-[13px] text-[#6b7683]">
-            Sur {data.profile.perDay.length} jour{data.profile.perDay.length > 1 ? 's' : ''} : de <b>{fmtQty(data.profile.min)}</b> à <b>{fmtQty(data.profile.max)}</b> hizb par jour
-            {data.profile.spread > 1 && <span className="text-[#a31d1d]"> — écart élevé, voir Paramètres</span>}
+            Sur les prochains jours : de <b>{fmtQty(data.profile.min)}</b> à <b>{fmtQty(data.profile.max)}</b> hizb par jour
+            {(cap ? !overload(data.profile.perDay, cap).ok : data.profile.spread > 1) && <span className="text-[#a31d1d]"> — {cap ? 'maximum souvent dépassé' : 'écart élevé'}, voir Paramètres</span>}
           </p>
         </section>
       )}
@@ -224,10 +249,11 @@ export default function HomePage() {
         <>
           {/* Mobile: À réviser */}
           <section className="lg:hidden mb-6">
-            <h2 className="text-[22px] font-bold mb-3">À réviser</h2>
-            {data.program.length === 0 && <p className="text-[14px] text-[#6b7683]">Rien à réviser aujourd’hui 🎉</p>}
+            <h2 className="text-[22px] font-bold mb-3">Programme du jour</h2>
+            {tabs}
+            {shown.length === 0 && <p className="text-[14px] text-[#6b7683]">{emptyText}</p>}
             <div className="space-y-3">
-              {data.program.map((e, idx) => (
+              {shown.map((e, idx) => (
                 <div key={e.key} className="bg-white rounded-2xl border border-black/5 p-4 shadow-sm">
                   <div className="flex gap-3">
                     <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
@@ -254,9 +280,10 @@ export default function HomePage() {
                 <h2 className="text-[20px] font-bold">Programme du jour</h2>
                 <span className="text-[13px] text-[#6b7683]">≈ {workloadLabel(data.totalPages)}</span>
               </div>
-              {data.program.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">Rien à réviser aujourd’hui 🎉</p>}
+              {tabs}
+              {shown.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">{emptyText}</p>}
               <div className="divide-y divide-[#eee9df]">
-                {data.program.map((e, idx) => (
+                {shown.map((e, idx) => (
                   <div key={e.key} className="flex items-center gap-4 py-4">
                     <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
                     <div className="flex-1 min-w-0">

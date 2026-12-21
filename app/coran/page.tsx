@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Eye, EyeOff } from 'lucide-react';
 import AppShell, { GREEN } from '@/components/AppShell';
 import QuranPage from '@/components/QuranPage';
+import InkLayer, { type Tool } from '@/components/InkLayer';
+import InkToolbar from '@/components/InkToolbar';
 import { clampPage, TOTAL_PAGES, type QpcPage } from '@/lib/quran/qpc';
 import { SURAHS, RUBS } from '@/data/quran/quran-structure';
 import { useRevisionStore } from '@/store/useRevisionStore';
@@ -44,6 +46,9 @@ export default function CoranPage() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [jump, setJump] = useState('');
+  // stylet: the chosen colour / eraser (null = reading), and whether past marks are shown
+  const [tool, setTool] = useState<Tool | null>(null);
+  const [marksHidden, setMarksHidden] = useState(false);
   const router = useRouter();
   const [hidden, setHidden] = useState(false);
   useEffect(() => { setHidden(localStorage.getItem(HIDE_KEY) === '1'); }, []);
@@ -220,7 +225,8 @@ export default function CoranPage() {
           <button type="submit" aria-label="Aller à la page" className="h-10 px-3 rounded-lg text-white text-[14px] font-bold" style={{ background: GREEN }}>OK</button>
         </form>
 
-        <div className="flex justify-end gap-2 mb-2">
+        <div className={`flex flex-wrap justify-end gap-2 mb-2 ${tool ? 'sticky top-0 z-30 py-2 bg-[#f6f4ef]' : ''}`}>
+          {page != null && <InkToolbar page={page} tool={tool} setTool={setTool} hidden={marksHidden} setHidden={setMarksHidden} />}
           <button aria-label="Réduire le texte" disabled={zoom === 0} onClick={() => changeZoom(-1)} className="w-9 h-9 rounded-lg bg-white border border-[#ece8df] flex items-center justify-center disabled:opacity-40"><ZoomOut size={18} style={{ color: GREEN }} /></button>
           <button aria-label="Agrandir le texte" disabled={zoom === WIDTHS.length - 1} onClick={() => changeZoom(1)} className="w-9 h-9 rounded-lg bg-white border border-[#ece8df] flex items-center justify-center disabled:opacity-40"><ZoomIn size={18} style={{ color: GREEN }} /></button>
         </div>
@@ -231,7 +237,11 @@ export default function CoranPage() {
           </div>
         )}
         <div className="bg-white rounded-2xl border px-1.5 sm:px-4 py-4 select-none" style={{ borderColor: hard ? '#f2a7a2' : '#ece8df', borderWidth: hard ? 2 : 1 }}>
-          {page != null && <QuranPage page={page} onLoaded={setMeta} hideText={(reading || focusMode) && hidden} />}
+          {page != null && (
+            <InkLayer page={page} tool={tool} hidden={marksHidden}>
+              <QuranPage page={page} onLoaded={setMeta} hideText={(reading || focusMode) && hidden} />
+            </InkLayer>
+          )}
         </div>
 
         <div className="flex items-center justify-between mt-4">
