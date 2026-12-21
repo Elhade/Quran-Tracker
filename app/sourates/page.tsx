@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
-import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
+import AppShell, { PageTitle, BRAND } from '@/components/AppShell';
 import LevelsBoard from '@/components/LevelsBoard';
 import ItemSheet from '@/components/ItemSheet';
 import { useRevisionStore } from '@/store/useRevisionStore';
@@ -20,7 +20,7 @@ export default function SouratesPage() {
     <AppShell onAdd={() => openAdd()}>
       <div className="flex items-start justify-between gap-3">
         <PageTitle sub={mounted ? `${suivies} sourate${suivies > 1 ? 's' : ''} suivie${suivies > 1 ? 's' : ''}` : undefined}>Mes sourates</PageTitle>
-        <button onClick={() => openAdd()} className="lg:hidden flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-[14px] font-semibold" style={{ background: GREEN }}>
+        <button onClick={() => openAdd()} className="lg:hidden flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-on-brand text-[14px] font-semibold" style={{ background: BRAND }}>
           <Plus size={16} /> Ajouter
         </button>
       </div>
