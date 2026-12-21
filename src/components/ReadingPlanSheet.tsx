@@ -192,7 +192,7 @@ function Form({ plan, prefill, replaceId, onDone }: Omit<Props, 'open' | 'onClos
       <div className="shrink-0 border-t border-line-soft px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <button
           type="button" onClick={submit} disabled={!!problem}
-          className="w-full min-h-[48px] rounded-xl bg-brand text-on-brand text-[16px] font-bold disabled:opacity-45"
+          className="w-full min-h-[48px] rounded-xl bg-brand text-on-brand text-[16px] font-bold disabled:opacity-40"
         >
           {editing ? 'Enregistrer' : 'Commencer le programme'}
         </button>

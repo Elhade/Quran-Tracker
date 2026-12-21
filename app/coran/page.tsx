@@ -488,7 +488,7 @@ export default function CoranPage() {
                 className="w-full min-h-[48px] rounded-xl border border-line bg-surface text-ink px-3 text-[15px] font-semibold"
               />
             </label>
-            <button type="submit" disabled={!jump.trim()} className="min-h-[48px] px-5 rounded-xl text-on-brand text-[15px] font-bold disabled:opacity-45" style={{ background: BRAND }}>Aller</button>
+            <button type="submit" disabled={!jump.trim()} className="min-h-[48px] px-5 rounded-xl text-on-brand text-[15px] font-bold disabled:opacity-40" style={{ background: BRAND }}>Aller</button>
           </form>
         </div>
       </BottomSheet>
