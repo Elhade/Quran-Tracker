@@ -613,39 +613,97 @@ export function overload(perDay: number[], cap: number): Overload {
   return { days, worst, ok: days <= OVER_DAYS_PER_WEEK && worst <= cap * OVER_TOLERANCE + 1e-6 };
 }
 
-export interface PlanDay { date: string; items: RevisionItem[]; advanced: Set<string> }
+export interface PlanDay { date: string; items: RevisionItem[]; advanced: Set<string>; caughtUp: Set<string> }
 
 /**
- * The days ahead, as they will really go if each one is completed. On a day lighter than the average,
- * « intermédiaire » blocks due soon are read early (their cycle restarts from that day), without going
- * over `cap` — the chosen maximum, or else the busiest day of the plan.
+ * A late block waits for a light day, but never longer than two of its own cycles counted from today:
+ * from one cycle on (`lateForcedDay`) it takes the first day it fits under the maximum, even a busy one
+ * (or an empty one, when it is bigger than the maximum); at two cycles (`lateHardDay`) it is placed whatever the day.
+ * Daily blocks (cycle of 1) are never made to wait.
+ */
+export const lateForcedDay = (cycle: number) => Math.max(0, cycle - 1);
+export const lateHardDay = (cycle: number) => 2 * Math.max(0, cycle - 1);
+
+/**
+ * The days ahead, as they will really go if each one is completed.
+ * - Blocks due on a day are read that day. A block planned before today is late: it does not pile up on today.
+ * - On a day lighter than the average, the late blocks still waiting are put back, the most late first (the segments
+ *   of a juz / hizb together, the parts of a block in order), without going over `cap` — the chosen maximum,
+ *   or else the busiest day of the plan (never less than its daily average nor the biggest late block). They are listed in `caughtUp`.
+ * - Only when no late block is left waiting, the light day is filled with « intermédiaire » blocks due soon, read
+ *   early (`advanced`). Whatever is read on a day, its cycle restarts from that day.
+ * - Anti-famine: see `lateForcedDay` / `lateHardDay`.
  */
 export function simulate(items: RevisionItem[], days: LevelDays, today: string, cap?: number, horizon = 28): PlanDay[] {
-  const base = loadProfile(items.map((i) => ({ ...i, due: plannedDue(i, today) })), days, today);
-  const ceiling = toPages(cap ?? base.max);
-  const target = Math.min(toPages(base.avg), ceiling);
+  const asPlanned = items.map((i) => ({ ...i, due: plannedDue(i, today) }));
+  const base = loadProfile(asPlanned, days, today);
+  // late blocks have no real place in the pattern: they must not inflate the maximum (a pile on day 0)
+  const onTime = loadProfile(asPlanned.filter((i) => i.due >= today), days, today);
   const cycle = (i: RevisionItem) => Math.max(1, days[i.level]);
   // as planned this morning: validating today's blocks doesn't change today's list
-  const due = new Map(items.map((i) => [i.id, Math.max(0, diffDays(today, plannedDue(i, today)))]));
+  const due = new Map(items.map((i) => [i.id, diffDays(today, plannedDue(i, today))]));
+  const waiting = new Set(items.filter((i) => due.get(i.id)! < 0).map((i) => i.id));
+
+  // the late blocks, the most late first; the segments of a juz / hizb move together
+  const lateOrder = new Map(sortProgram(items).map((i, k) => [i.id, k]));
+  const lateEntries = programEntries(items.filter((i) => waiting.has(i.id)))
+    .sort((a, b) =>
+      Math.min(...a.members.map((m) => due.get(m.id)!)) - Math.min(...b.members.map((m) => due.get(m.id)!))
+      || (a.lead.partIndex ?? 0) - (b.lead.partIndex ?? 0)
+      || lateOrder.get(a.lead.id)! - lateOrder.get(b.lead.id)!);
+  // without a chosen maximum, a day must at least be able to hold the biggest late block
+  const ceiling = cap != null
+    ? toPages(cap)
+    : Math.max(toPages(Math.max(onTime.max, base.avg)), ...lateEntries.map((e) => sumPages(e.members)));
+  const target = Math.min(toPages(base.avg), ceiling);
+  const isWaiting = (e: ProgramEntry) => waiting.has(e.lead.id);
+  // the parts of a cut-up block are caught up in order
+  const behindEarlierPart = (e: ProgramEntry) =>
+    !!e.lead.groupId && lateEntries.some((o) => isWaiting(o) && o.lead.groupId === e.lead.groupId && (o.lead.partIndex ?? 0) < (e.lead.partIndex ?? 0));
 
   return Array.from({ length: horizon }, (_, d) => {
-    const list = items.filter((i) => due.get(i.id)! <= d);
+    const list = items.filter((i) => !waiting.has(i.id) && due.get(i.id)! <= d);
     let load = sumPages(list);
     const advanced = new Set<string>();
-    // the surah segments of a juz / hizb move together
-    const early = programEntries(items.filter((i) => {
-      const lead = due.get(i.id)! - d;
-      return i.level === 'intermediaire' && lead > 0 && lead <= Math.max(1, cycle(i) - 2);
-    })).sort((a, b) => due.get(a.lead.id)! - due.get(b.lead.id)! || (a.lead.partIndex ?? 0) - (b.lead.partIndex ?? 0));
-    for (const e of early) {
+    const caughtUp = new Set<string>();
+
+    for (const e of lateEntries) {
+      if (!isWaiting(e) || behindEarlierPart(e)) continue;
       const pages = sumPages(e.members);
-      if (load >= target - 1e-6) break;
-      if (load + pages > ceiling + 1e-6) continue;
+      const c = cycle(e.lead);
+      const fits = load + pages <= ceiling + 1e-6;
+      const forced = d >= lateForcedDay(c);
+      const place = d >= lateHardDay(c)
+        || (fits && (load < target - 1e-6 || forced))
+        || (forced && load < 1e-6);
+      if (!place) continue;
       load += pages;
-      e.members.forEach((m) => { advanced.add(m.id); list.push(m); });
+      e.members.forEach((m) => { waiting.delete(m.id); caughtUp.add(m.id); list.push(m); });
+    }
+
+    // a light day is only filled early once nothing late is left waiting
+    if (waiting.size === 0) {
+      // the surah segments of a juz / hizb move together
+      const early = programEntries(items.filter((i) => {
+        const lead = due.get(i.id)! - d;
+        return i.level === 'intermediaire' && lead > 0 && lead <= Math.max(1, cycle(i) - 2);
+      })).sort((a, b) => due.get(a.lead.id)! - due.get(b.lead.id)! || (a.lead.partIndex ?? 0) - (b.lead.partIndex ?? 0));
+      for (const e of early) {
+        const pages = sumPages(e.members);
+        if (load >= target - 1e-6) break;
+        if (load + pages > ceiling + 1e-6) continue;
+        load += pages;
+        e.members.forEach((m) => { advanced.add(m.id); list.push(m); });
+      }
     }
     list.forEach((i) => due.set(i.id, d + cycle(i)));
-    return { date: addDays(today, d), items: sortProgram(list), advanced };
+    if (d === 0) {
+      // a late block already read today, though the plan had it later: its cycle restarted today
+      items.forEach((i) => {
+        if (waiting.has(i.id) && i.history.includes(today)) { waiting.delete(i.id); due.set(i.id, diffDays(today, i.due)); }
+      });
+    }
+    return { date: addDays(today, d), items: sortProgram(list), advanced, caughtUp };
   });
 }
 
@@ -916,13 +974,29 @@ export function lateItems(items: RevisionItem[], today: string): LateItem[] {
   return late.sort((a, b) => b.lateDays - a.lateDays || order.get(a.item.id)! - order.get(b.item.id)!);
 }
 
-/** Days ahead looked at when spreading late items, and how far the load of their next cycles is checked. */
-const RESCHEDULE_WINDOW = 14;
-const RESCHEDULE_SPAN = 60;
+export interface LateProjection { lateDays: number; plannedOn: string }
+
+/**
+ * Where `simulate` puts each late block (the day it is caught up on), with how late it is today.
+ * Same inputs as `simulate` (pass the same `cap`): this is its placement, not a second algorithm.
+ */
+export function lateProjection(items: RevisionItem[], days: LevelDays, today: string, cap?: number): Map<string, LateProjection> {
+  const late = lateItems(items, today);
+  const out = new Map<string, LateProjection>();
+  if (late.length === 0) return out;
+  const wait = Math.max(...late.map((l) => lateHardDay(Math.max(1, days[l.item.level]))));
+  const lateDays = new Map(late.map((l) => [l.item.id, l.lateDays]));
+  simulate(items, days, today, cap, wait + 2).forEach((day) => {
+    day.caughtUp.forEach((id) => {
+      if (lateDays.has(id)) out.set(id, { lateDays: lateDays.get(id)!, plannedOn: day.date });
+    });
+  });
+  return out;
+}
 
 export interface ReschedulePlan {
   levelDays: LevelDays;
-  /** Daily maximum, in hizb (semi-auto mode). Absent: the busiest day of the plan as it stands, its daily minimum or the biggest late block, whichever is higher. */
+  /** Daily maximum, in hizb (semi-auto mode). Absent: the busiest day of the plan as it stands (never less than its average). */
   maxHizbPerDay?: number;
 }
 
@@ -939,71 +1013,23 @@ export interface RescheduleResult {
 }
 
 /**
- * Spread the late items over the coming days, the most late first, each on the earliest day that keeps the
- * daily load (its next cycles included) under the maximum; when no day fits, on the day that evens the loads best.
- * Items that are not late are not touched. Daily items (cycle of 1 day) are due again every day: nothing to spread.
- * Only called on the user's request: `simulate` keeps stacking late items on today.
+ * Freeze the placement `simulate` projects for the late items (`lateProjection`): each one gets the date of the day
+ * it is caught up on as its due date. Items that are not late are not touched. Daily items (cycle of 1 day) are
+ * due again every day: nothing to spread.
+ * Only called on the user's request: without it the plan stays a projection and moves with the days.
  */
 export function rescheduleLate(items: RevisionItem[], plan: ReschedulePlan, today: string): RescheduleResult {
   const { levelDays: days } = plan;
-  const movable = lateItems(items, today).filter((l) => days[l.item.level] > 1);
+  const projection = lateProjection(items, days, today, plan.maxHizbPerDay);
+  const movable = lateItems(items, today).filter((l) => days[l.item.level] > 1 && projection.has(l.item.id));
   if (movable.length === 0) return { items, moved: 0, surahs: 0, until: null, previous: {} };
 
-  const lateDays = new Map(movable.map((l) => [l.item.id, l.lateDays]));
-  const ids = new Set(lateDays.keys());
-  // the plan as it was this morning, without what is being moved
-  const rest = items.filter((i) => !ids.has(i.id)).map((i) => ({ ...i, due: plannedDue(i, today) }));
-  const loads = loadArray(rest, days, today, RESCHEDULE_SPAN);
-
-  // units placed together: the surah segments of a juz / hizb on the same day, the late parts of a block on consecutive days
-  /** `po` and `pages` hold one entry per item. */
-  interface Unit { items: RevisionItem[]; c: number; po: number[]; pages: number[]; late: number }
-  const units: Unit[] = [];
-  const byKey = new Map<string, RevisionItem[]>();
-  movable.forEach(({ item }) => {
-    const key = item.bundleId ? `b:${item.bundleId}` : item.groupId ? `g:${item.groupId}` : null;
-    if (!key) { units.push({ items: [item], c: days[item.level], po: [0], pages: [itemPages(item)], late: lateDays.get(item.id)! }); return; }
-    const list = byKey.get(key);
-    if (list) list.push(item); else { byKey.set(key, [item]); }
-  });
-  byKey.forEach((list, key) => {
-    const c = days[list[0].level];
-    const late = Math.max(...list.map((i) => lateDays.get(i.id)!));
-    if (key.startsWith('b:')) units.push({ items: list, c, po: list.map(() => 0), pages: list.map(itemPages), late });
-    else {
-      list.sort((x, y) => (x.partIndex ?? 0) - (y.partIndex ?? 0));
-      units.push({ items: list, c, po: partOffsets(list.length, c), pages: list.map(itemPages), late });
-    }
-  });
-  units.sort((a, b) => b.late - a.late);
-
-  // without a chosen maximum: the busiest day of the plan, its daily minimum, or the biggest block if that is more
-  const unitDay = (u: Unit) => Math.max(...u.po.map((o) => u.pages.reduce((n, p, j) => (u.po[j] === o ? n + p : n), 0)));
-  const ceiling = plan.maxHizbPerDay != null
-    ? toPages(plan.maxHizbPerDay)
-    : Math.max(Math.max(...loads), toPages(totalPerDay(items, days)), ...units.map(unitDay));
-
-  const occurrences = (u: Unit, o: number, k: number) => {
-    const out: number[] = [];
-    for (let t = o + u.po[k]; t < RESCHEDULE_SPAN; t += u.c) out.push(t);
-    return out;
-  };
-  const fits = (u: Unit, o: number) => u.pages.every((p, k) => occurrences(u, o, k).every((t) => loads[t] + p <= ceiling + 1e-6));
-
-  const due = new Map<string, string>();
-  units.forEach((u) => {
-    let o = -1;
-    for (let d = 0; d < RESCHEDULE_WINDOW && o < 0; d++) if (fits(u, d)) o = d;
-    if (o < 0) o = bestStart(loads, u.c, u.pages, u.po);
-    u.pages.forEach((p, k) => occurrences(u, o, k).forEach((t) => { loads[t] += p; }));
-    u.items.forEach((i, k) => due.set(i.id, addDays(today, o + u.po[k])));
-  });
-
+  const due = new Map(movable.map((l) => [l.item.id, projection.get(l.item.id)!.plannedOn]));
   const previous: Record<string, string> = {};
-  due.forEach((_, id) => { previous[id] = items.find((i) => i.id === id)!.due; });
+  movable.forEach((l) => { previous[l.item.id] = l.item.due; });
   const dates = Array.from(due.values()).sort();
-  const moved = units.length;
-  const surahs = new Set(units.flatMap((u) => u.items.map((i) => i.surahNumber))).size;
+  const moved = new Set(movable.map((l) => l.item.bundleId ?? l.item.groupId ?? l.item.id)).size;
+  const surahs = new Set(movable.map((l) => l.item.surahNumber)).size;
   return {
     items: items.map((i) => (due.has(i.id) ? { ...i, due: due.get(i.id)! } : i)),
     moved, surahs, until: dates[dates.length - 1], previous,

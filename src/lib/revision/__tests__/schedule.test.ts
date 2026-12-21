@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SURAHS, pageOfVerse } from '@/data/quran/quran-structure';
-import { cutByHizb, cutVerses, normalizeSplits, mergeGroup, simulate, overload, sumPages, toHizb, DEFAULT_LEVEL_DAYS, itemPages, verseLabel, placementConflict, lateItems, rescheduleLate, loadProfile, addDays, type RevisionItem } from '../schedule';
+import { cutByHizb, cutVerses, normalizeSplits, mergeGroup, simulate, overload, sumPages, toHizb, DEFAULT_LEVEL_DAYS, itemPages, verseLabel, placementConflict, lateItems, lateProjection, rescheduleLate, loadProfile, addDays, type RevisionItem } from '../schedule';
 
 const item = (over: Partial<RevisionItem>): RevisionItem =>
   ({ id: 'a', surahNumber: 3, level: 'ancien', split: 'moitie', part: 1, history: [], due: '', createdAt: '', ...over });
@@ -126,7 +126,8 @@ describe('sourates en retard', () => {
     // l5 est la plus en retard, l0 la moins : l'ordre des dates suit
     const order = ['l5', 'l4', 'l3', 'l2', 'l1', 'l0'].map(dueOf);
     expect(order).toEqual([...order].sort());
-    expect(dueOf('l5')).toBe(today);
+    // la journée d'aujourd'hui porte déjà le bloc prévu (pas légère) : le plus en retard passe le lendemain
+    expect(dueOf('l5')).toBe(addDays(today, 1));
     // jamais plus de 2 hizb un même jour, cycles suivants compris
     const profile = loadProfile(res.items, days, today);
     expect(profile.max).toBeLessThanOrEqual(2 + 1e-6);
@@ -169,3 +170,121 @@ describe('sourates en retard', () => {
     expect(res.moved).toBe(2);
   });
 });
+
+describe('rattrapage des retards dans la simulation', () => {
+  const today = '2026-01-01';
+  const days = { nouveau: 1, intermediaire: 3, ancien: 2 };
+  const block = (id: string, level: RevisionItem['level'], from: number, to: number, dueOffset: number, over: Partial<RevisionItem> = {}) =>
+    item({ id, surahNumber: 2, level, split: 'page', from, to, part: undefined, due: addDays(today, dueOffset), createdAt: '2026-01-01', ...over });
+  // un jour sur deux est chargé (ancien), l'autre léger
+  const base = [block('old', 'ancien', 2, 21, 1), block('mid', 'intermediaire', 30, 39, 1)];
+  const lateA = block('lateA', 'ancien', 50, 59, -7);
+  const lateB = block('lateB', 'ancien', 60, 69, -2);
+  const lateC = block('lateC', 'ancien', 70, 79, -1);
+  const hizb2 = 2; // plafond : 2 hizb, soit deux blocs de 10 pages au plus
+  const loadOf = (list: RevisionItem[]) => toHizb(sumPages(list));
+
+  it('jour léger avec retards ET intermédiaires : seuls les retards, le plus en retard d\'abord', () => {
+    const [d0] = simulate([...base, lateA, lateB, lateC], days, today, hizb2, 1);
+    expect(Array.from(d0.caughtUp)).toEqual(['lateA', 'lateB']);
+    expect(d0.items.map((i) => i.id)).toEqual(['lateA', 'lateB']);
+    expect(d0.advanced.size).toBe(0);
+  });
+
+  it('jour léger sans retard : les intermédiaires sont lus en avance comme avant', () => {
+    const [d0] = simulate([...base, lateA, lateB], days, today, 4, 1);
+    // les deux retards tiennent, plus personne n\'attend : la place restante va à l\'intermédiaire
+    expect(Array.from(d0.caughtUp)).toEqual(['lateA', 'lateB']);
+    expect(Array.from(d0.advanced)).toEqual(['mid']);
+    const [none] = simulate(base, days, today, 4, 1);
+    expect(none.caughtUp.size).toBe(0);
+    expect(Array.from(none.advanced)).toEqual(['mid']);
+  });
+
+  it('les retards ne s\'empilent plus sur le jour 0', () => {
+    const late6 = Array.from({ length: 6 }, (_, k) => block(`l${k}`, 'ancien', 100 + k * 10, 109 + k * 10, -(k + 1), {}));
+    const plan = simulate(late6, { ...days, ancien: 7 }, today, undefined, 14);
+    expect(plan[0].items).toHaveLength(1);
+    expect(plan[0].items[0].id).toBe('l5');
+    // tous passent, un par jour, du plus en retard au moins en retard
+    expect(plan.flatMap((d) => Array.from(d.caughtUp)).slice(0, 6)).toEqual(['l5', 'l4', 'l3', 'l2', 'l1', 'l0']);
+    expect(Math.max(...plan.map((d) => loadOf(d.items)))).toBeLessThan(1.5);
+  });
+
+  it('plus de retards que de place : étalés sur les jours suivants sans dépasser le plafond', () => {
+    const many = Array.from({ length: 8 }, (_, k) => block(`m${k}`, 'ancien', 100 + k * 10, 109 + k * 10, -(k + 1)));
+    const plan = simulate(many, { ...days, ancien: 8 }, today, hizb2, 24);
+    const ceiling = toHizb(sumPages(many.slice(0, 2))) + 1e-6;
+    plan.forEach((d) => expect(loadOf(d.items)).toBeLessThanOrEqual(ceiling));
+    const placedDays = plan.filter((d) => d.caughtUp.size > 0).length;
+    expect(placedDays).toBeGreaterThan(2);
+    expect(new Set(plan.flatMap((d) => Array.from(d.caughtUp))).size).toBe(8);
+  });
+
+  it('anti-famine : au plus deux cycles d\'attente, même quand aucun jour n\'est léger', () => {
+    // 20 pages chaque jour impair, 20 chaque jour pair : jamais de place pour un 3e bloc sous 2 hizb
+    const busy = [block('x', 'ancien', 2, 21, 0), block('y', 'ancien', 22, 41, 1), block('z', 'nouveau', 400, 400, 0)];
+    const stuck = block('stuck', 'ancien', 200, 209, -3);
+    const plan = simulate([...busy, stuck], { nouveau: 1, intermediaire: 3, ancien: 2 }, today, 2.2, 6);
+    const dayOf = plan.findIndex((d) => d.caughtUp.has('stuck'));
+    expect(dayOf).toBeGreaterThanOrEqual(0);
+    expect(dayOf).toBeLessThanOrEqual(2 * (2 - 1));
+  });
+
+  it('anti-famine : un bloc plus gros que le plafond prend le premier jour où il est seul, après un cycle', () => {
+    const huge = block('huge', 'ancien', 1, 40, -4);
+    const plan = simulate([huge], { ...days, ancien: 7 }, today, 1, 14);
+    expect(plan.findIndex((d) => d.caughtUp.has('huge'))).toBe(6);
+  });
+
+  it('un cycle quotidien en retard est lu aujourd\'hui', () => {
+    const daily = block('daily', 'nouveau', 400, 400, -3);
+    expect(simulate([daily], days, today, 1, 1)[0].caughtUp.has('daily')).toBe(true);
+  });
+
+  it('segments d\'un juz ensemble, parties d\'un bloc dans l\'ordre', () => {
+    const bundle = ['a', 'b'].map((k, n) => block(`bu-${k}`, 'ancien', 100 + n * 10, 109 + n * 10, -2, { bundleId: 'bun' }));
+    const parts = [1, 2, 3].map((k) => block(`gr-p${k}`, 'ancien', 300 + k * 10, 309 + k * 10, -1, { groupId: 'grp', partIndex: k, partCount: 3 }));
+    const plan = simulate([...bundle, ...parts], { ...days, ancien: 7 }, today, hizb2, 14);
+    const dayOf = (id: string) => plan.findIndex((d) => d.caughtUp.has(id));
+    expect(dayOf('bu-a')).toBe(dayOf('bu-b'));
+    expect(dayOf('gr-p1')).toBeLessThanOrEqual(dayOf('gr-p2'));
+    expect(dayOf('gr-p2')).toBeLessThanOrEqual(dayOf('gr-p3'));
+  });
+
+  it('un retard validé aujourd\'hui ne bouge pas la liste du jour', () => {
+    const items = [...base, lateA, lateB, lateC];
+    const before = simulate(items, days, today, hizb2, 3);
+    const done = items.map((i) => (i.id === 'lateA'
+      ? { ...i, history: [today], due: addDays(today, 2), lastMark: { date: today, prevDue: i.due } }
+      : i));
+    const after = simulate(done, days, today, hizb2, 3);
+    expect(after.map((d) => d.items.map((i) => i.id))).toEqual(before.map((d) => d.items.map((i) => i.id)));
+  });
+
+  it('lateProjection : tous les retards ont une date, la plus en retard d\'abord', () => {
+    const late = Array.from({ length: 12 }, (_, k) => block(`s${k}`, k % 2 ? 'ancien' : 'intermediaire', 100 + k * 10, 109 + k * 10, -(k + 1)));
+    const lv = { nouveau: 1, intermediaire: 4, ancien: 9 };
+    const proj = lateProjection([...base, ...late], lv, today, 1.5);
+    expect(proj.size).toBe(12);
+    expect(proj.get('s11')!.lateDays).toBe(12);
+    expect(proj.get('s11')!.plannedOn <= proj.get('s0')!.plannedOn).toBe(true);
+    proj.forEach((p) => expect(p.plannedOn >= today).toBe(true));
+  });
+
+  it('rescheduleLate fige exactement le placement de simulate', () => {
+    const lv = { nouveau: 1, intermediaire: 4, ancien: 9 };
+    const items = [...base, ...Array.from({ length: 9 }, (_, k) => block(`s${k}`, k % 2 ? 'ancien' : 'intermediaire', 100 + k * 10, 109 + k * 10, -(k + 1)))];
+    const plan = simulate(items, lv, today, 2, 40);
+    const res = rescheduleLate(items, { levelDays: lv, maxHizbPerDay: 2 }, today);
+    expect(res.moved).toBe(9);
+    const proj = lateProjection(items, lv, today, 2);
+    res.items.filter((i) => i.id.startsWith('s')).forEach((i) => {
+      const day = plan.find((d) => d.caughtUp.has(i.id))!.date;
+      expect(i.due).toBe(day);
+      expect(i.due).toBe(proj.get(i.id)!.plannedOn);
+    });
+    expect(res.until).toBe(Array.from(new Set(res.items.filter((i) => i.id.startsWith('s')).map((i) => i.due))).sort().pop());
+  });
+});
+
