@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { todayISO } from '@/lib/revision/schedule';
 import {
-  advanceIfDue, createReadingPlan, markPages, restartCycle, unmarkPages, validateReadingInput,
+  advanceIfDue, createReadingPlan, markPages, restartCycle, unmarkPages, updateReadingPlan, validateReadingInput,
   type ReadingInput, type ReadingPlan,
 } from '@/lib/reading/plan';
 
@@ -14,6 +14,8 @@ interface ReadingState {
   plans: ReadingPlan[];
   /** Create a plan; on invalid input nothing is saved and `error` holds a message ready to display. */
   createPlan: (input: ReadingInput) => CreateResult;
+  /** Change the scope or length of a plan, keeping the pages already read that are still in it. */
+  updatePlan: (id: string, input: ReadingInput) => CreateResult;
   deletePlan: (id: string) => void;
   /** Validate pages read today (pages outside the plan or already read are ignored). */
   markPagesRead: (planId: string, pages: number[]) => void;
@@ -38,6 +40,13 @@ export const useReadingStore = create<ReadingState>()(
         const id = `read-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const plan = createReadingPlan(input, todayISO(), id);
         set((s) => ({ plans: [...s.plans, plan] }));
+        return { ok: true, id };
+      },
+
+      updatePlan: (id, input) => {
+        const error = validateReadingInput(input);
+        if (error) return { ok: false, error };
+        set((s) => ({ plans: patch(s.plans, id, (p) => updateReadingPlan(p, input, todayISO())) }));
         return { ok: true, id };
       },
 

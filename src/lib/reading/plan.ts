@@ -202,3 +202,21 @@ export function restartCycle(plan: ReadingPlan, today: string): ReadingPlan {
     history: finished ? [...plan.history, closeCycle(plan, lastReadDay(plan, today))] : plan.history,
   };
 }
+
+/**
+ * Change the scope or the length of a plan: pages already read that are still in the new scope stay read, and the rest is
+ * spread from today over the new length (the cycle number and the history are kept).
+ */
+export function updateReadingPlan(plan: ReadingPlan, input: ReadingInput, today: string): ReadingPlan {
+  const error = validateReadingInput(input);
+  if (error) throw new ReadingPlanError(error);
+  const ids = Array.from(new Set(input.ids)).sort((a, b) => a - b);
+  const scope: ReadingScope = { kind: input.kind, ids };
+  const inScope = new Set(readingPages(scope));
+  const readByDay: Record<string, number[]> = {};
+  Object.entries(plan.readByDay ?? {}).forEach(([d, list]) => {
+    const kept = list.filter((p) => inScope.has(p));
+    if (kept.length) readByDay[d] = kept;
+  });
+  return { ...plan, scope, cycleDays: input.cycleDays, startDate: today, pagesRead: plan.pagesRead.filter((p) => inScope.has(p)), readByDay };
+}

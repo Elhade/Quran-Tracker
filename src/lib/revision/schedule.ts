@@ -49,11 +49,6 @@ export const LEVEL_LABEL: Record<Level, string> = {
   intermediaire: 'Intermédiaire',
   ancien: 'Ancien',
 };
-export const LEVEL_STYLE: Record<Level, { badgeBg: string; badgeText: string; dot: string; colBg: string; colBorder: string }> = {
-  nouveau:       { badgeBg: '#dcf2e2', badgeText: '#1f6b3a', dot: '#2f9e57', colBg: '#eef8f0', colBorder: '#cfe8d5' },
-  intermediaire: { badgeBg: '#fdeecb', badgeText: '#8a5a00', dot: '#e5a823', colBg: '#fff7e6', colBorder: '#f3dfae' },
-  ancien:        { badgeBg: '#fde1df', badgeText: '#a31d1d', dot: '#d83a34', colBg: '#fff0ef', colBorder: '#f4c9c6' },
-};
 
 export const SPLITS: { key: Split; label: string }[] = [
   { key: 'sourate', label: 'Sourate' },
@@ -283,6 +278,14 @@ export function diffDays(from: string, to: string): number {
 export function formatLong(iso: string): string {
   const s = parse(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+/** « lun. 21 déc. » */
+export function formatCompact(iso: string): string {
+  return parse(iso).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+/** « 21/12 » */
+export function formatDayMonth(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 }
 export function formatShort(iso: string): string {
   return parse(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
