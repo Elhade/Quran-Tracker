@@ -1,10 +1,11 @@
 Options -MultiViews
 RewriteEngine On
 
-# Serve existing files/directories as-is
-RewriteCond %{REQUEST_FILENAME} -f [OR]
-RewriteCond %{REQUEST_FILENAME} -d
-RewriteRule ^ - [L]
+# http -> https en un seul saut (hors validation AutoSSL)
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
-# For static export: redirect unknown paths to index.html (client-side routing fallback)
-RewriteRule ^ index.html [L]
+# Export statique : toutes les routes existent en fichiers. Une URL inconnue renvoie
+# un vrai 404 (page 404.html générée par Next) au lieu de index.html en 200.
+ErrorDocument 404 /404.html
