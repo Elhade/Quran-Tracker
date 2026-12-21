@@ -304,7 +304,7 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
                         style={on(sel)}
                       >
                         <span>Partie {k + 1} · v. {sp[0]} – {sp[1]}</span>
-                        <span className="text-[13px] opacity-80 shrink-0">{spanPages(sp)} p / {surahPages}</span>
+                        <span className="text-[13px] shrink-0">{spanPages(sp)} p / {surahPages}</span>
                       </button>
                     );
                   })}
@@ -426,8 +426,9 @@ export default function ItemSheet({ open, item, defaultLevel = 'nouveau', onClos
               <button
                 key={l}
                 onClick={() => setLevel(l)}
-                className={chip(sel)}
-                style={sel ? { background: LEVEL_STYLE[l].badgeText, borderColor: LEVEL_STYLE[l].badgeText } : undefined}
+                className={`${chip(false)} ${sel ? 'font-semibold' : ''}`}
+                aria-pressed={sel}
+                style={sel ? { background: LEVEL_STYLE[l].badgeBg, color: LEVEL_STYLE[l].badgeText, borderColor: LEVEL_STYLE[l].dot } : undefined}
               >
                 {LEVEL_LABEL[l]}
               </button>

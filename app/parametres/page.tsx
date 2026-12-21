@@ -77,7 +77,7 @@ export default function ParametresPage() {
       style={plan.mode === mode ? { background: BRAND, borderColor: BRAND, color: 'rgb(var(--qt-on-brand))' } : { background: 'rgb(var(--qt-surface))', borderColor: 'rgb(var(--qt-line))' }}
     >
       <div className="text-[15px] font-semibold">{label}</div>
-      <div className="text-[12px] opacity-80">{hint}</div>
+      <div className={`text-[12px] ${plan.mode === mode ? '' : 'text-ink-3'}`}>{hint}</div>
     </button>
   );
 

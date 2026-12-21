@@ -248,7 +248,7 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
               className="flex-1 px-2 py-2 rounded-xl border text-[13px] font-semibold"
               style={{ background: on ? s.badgeBg : 'rgb(var(--qt-surface))', color: on ? s.badgeText : 'rgb(var(--qt-ink-2))', borderColor: on ? s.dot : 'rgb(var(--qt-line))' }}
             >
-              {LEVEL_LABEL[l]} <span className="opacity-70">{items.filter((i) => i.level === l).length}</span>
+              {LEVEL_LABEL[l]} <span className="opacity-90">{items.filter((i) => i.level === l).length}</span>
             </button>
           );
         })}
