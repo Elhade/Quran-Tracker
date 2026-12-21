@@ -903,3 +903,106 @@ export function normalizeSplits(items: RevisionItem[], days: LevelDays, today: s
   });
   return out;
 }
+
+// ---- late items ----
+export interface LateItem { item: RevisionItem; lateDays: number }
+
+/** Items planned before today and not revised today, the most late first (then the usual order of the program). */
+export function lateItems(items: RevisionItem[], today: string): LateItem[] {
+  const late = items
+    .filter((i) => !isRevisedToday(i, today) && plannedDue(i, today) < today)
+    .map((item) => ({ item, lateDays: diffDays(plannedDue(item, today), today) }));
+  const order = new Map(sortProgram(late.map((l) => l.item)).map((i, k) => [i.id, k]));
+  return late.sort((a, b) => b.lateDays - a.lateDays || order.get(a.item.id)! - order.get(b.item.id)!);
+}
+
+/** Days ahead looked at when spreading late items, and how far the load of their next cycles is checked. */
+const RESCHEDULE_WINDOW = 14;
+const RESCHEDULE_SPAN = 60;
+
+export interface ReschedulePlan {
+  levelDays: LevelDays;
+  /** Daily maximum, in hizb (semi-auto mode). Absent: the busiest day of the plan as it stands, or its daily minimum if higher. */
+  maxHizbPerDay?: number;
+}
+
+export interface RescheduleResult {
+  items: RevisionItem[];
+  /** Blocks moved (a juz / hizb counts once). */
+  moved: number;
+  /** Distinct surahs among the blocks moved. */
+  surahs: number;
+  /** Last date a moved block was put on, null when nothing moved. */
+  until: string | null;
+  /** Due date of each moved item before the move, to take it back. */
+  previous: Record<string, string>;
+}
+
+/**
+ * Spread the late items over the coming days, the most late first, each on the earliest day that keeps the
+ * daily load (its next cycles included) under the maximum; when no day fits, on the day that evens the loads best.
+ * Items that are not late are not touched. Daily items (cycle of 1 day) are due again every day: nothing to spread.
+ * Only called on the user's request: `simulate` keeps stacking late items on today.
+ */
+export function rescheduleLate(items: RevisionItem[], plan: ReschedulePlan, today: string): RescheduleResult {
+  const { levelDays: days } = plan;
+  const movable = lateItems(items, today).filter((l) => days[l.item.level] > 1);
+  if (movable.length === 0) return { items, moved: 0, surahs: 0, until: null, previous: {} };
+
+  const lateDays = new Map(movable.map((l) => [l.item.id, l.lateDays]));
+  const ids = new Set(lateDays.keys());
+  // the plan as it was this morning, without what is being moved
+  const rest = items.filter((i) => !ids.has(i.id)).map((i) => ({ ...i, due: plannedDue(i, today) }));
+  const loads = loadArray(rest, days, today, RESCHEDULE_SPAN);
+  const ceiling = plan.maxHizbPerDay != null
+    ? toPages(plan.maxHizbPerDay)
+    : Math.max(Math.max(...loads), toPages(totalPerDay(items, days)));
+
+  // units placed together: the surah segments of a juz / hizb on the same day, the late parts of a block on consecutive days
+  /** `po` and `pages` hold one entry per item. */
+  interface Unit { items: RevisionItem[]; c: number; po: number[]; pages: number[]; late: number }
+  const units: Unit[] = [];
+  const byKey = new Map<string, RevisionItem[]>();
+  movable.forEach(({ item }) => {
+    const key = item.bundleId ? `b:${item.bundleId}` : item.groupId ? `g:${item.groupId}` : null;
+    if (!key) { units.push({ items: [item], c: days[item.level], po: [0], pages: [itemPages(item)], late: lateDays.get(item.id)! }); return; }
+    const list = byKey.get(key);
+    if (list) list.push(item); else { byKey.set(key, [item]); }
+  });
+  byKey.forEach((list, key) => {
+    const c = days[list[0].level];
+    const late = Math.max(...list.map((i) => lateDays.get(i.id)!));
+    if (key.startsWith('b:')) units.push({ items: list, c, po: list.map(() => 0), pages: list.map(itemPages), late });
+    else {
+      list.sort((x, y) => (x.partIndex ?? 0) - (y.partIndex ?? 0));
+      units.push({ items: list, c, po: partOffsets(list.length, c), pages: list.map(itemPages), late });
+    }
+  });
+  units.sort((a, b) => b.late - a.late);
+
+  const occurrences = (u: Unit, o: number, k: number) => {
+    const out: number[] = [];
+    for (let t = o + u.po[k]; t < RESCHEDULE_SPAN; t += u.c) out.push(t);
+    return out;
+  };
+  const fits = (u: Unit, o: number) => u.pages.every((p, k) => occurrences(u, o, k).every((t) => loads[t] + p <= ceiling + 1e-6));
+
+  const due = new Map<string, string>();
+  units.forEach((u) => {
+    let o = -1;
+    for (let d = 0; d < RESCHEDULE_WINDOW && o < 0; d++) if (fits(u, d)) o = d;
+    if (o < 0) o = bestStart(loads, u.c, u.pages, u.po);
+    u.pages.forEach((p, k) => occurrences(u, o, k).forEach((t) => { loads[t] += p; }));
+    u.items.forEach((i, k) => due.set(i.id, addDays(today, o + u.po[k])));
+  });
+
+  const previous: Record<string, string> = {};
+  due.forEach((_, id) => { previous[id] = items.find((i) => i.id === id)!.due; });
+  const dates = Array.from(due.values()).sort();
+  const moved = units.length;
+  const surahs = new Set(units.flatMap((u) => u.items.map((i) => i.surahNumber))).size;
+  return {
+    items: items.map((i) => (due.has(i.id) ? { ...i, due: due.get(i.id)! } : i)),
+    moved, surahs, until: dates[dates.length - 1], previous,
+  };
+}

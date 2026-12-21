@@ -2,8 +2,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
-  DEFAULT_LEVEL_DAYS, DEFAULT_SPLIT_HIZB, LEVELS, MAX_CYCLE, addDays, autoCycles, itemPages, loadProfile, overload, simulate, verseRange, unionScope, mergeGroup, normalizeSplits, bundleMembers, pickSlot, placeGroup, rebalanceAll, todayISO,
-  type Level, type LevelDays, type Revise, type RevisionItem,
+  DEFAULT_LEVEL_DAYS, DEFAULT_SPLIT_HIZB, LEVELS, MAX_CYCLE, addDays, autoCycles, itemPages, loadProfile, overload, simulate, verseRange, unionScope, mergeGroup, normalizeSplits, bundleMembers, pickSlot, placeGroup, rebalanceAll, rescheduleLate, todayISO,
+  type Level, type LevelDays, type Revise, type RevisionItem, type RescheduleResult,
 } from '@/lib/revision/schedule';
 
 export type PlanMode = 'manuel' | 'auto';
@@ -28,6 +28,10 @@ interface RevisionState {
   setPlan: (plan: Partial<Plan>) => void;
   /** Regroup a block with the block of the same surah already in `level` (one merged block, in that board). */
   mergeInto: (sourceId: string, targetId: string) => void;
+  /** On the user's request: spread the late items over the coming days within the daily maximum. */
+  rescheduleLate: () => RescheduleResult;
+  /** Put back the due dates saved by `rescheduleLate` (`previous` of its result); items changed since are left alone. */
+  restoreDues: (previous: Record<string, string>) => void;
 }
 
 type Slice = Pick<RevisionState, 'items' | 'levelDays' | 'plan'>;
@@ -61,7 +65,7 @@ const groupOf = (items: RevisionItem[], id: string) => {
 
 export const useRevisionStore = create<RevisionState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       items: [],
       levelDays: DEFAULT_LEVEL_DAYS,
       plan: DEFAULT_PLAN,
@@ -215,6 +219,16 @@ export const useRevisionStore = create<RevisionState>()(
 
       setPlan: (plan) =>
         set((s) => applyPlan({ ...s, plan: { ...s.plan, ...plan } })),
+
+      rescheduleLate: () => {
+        const { items, levelDays, plan } = get();
+        const result = rescheduleLate(items, { levelDays, maxHizbPerDay: plan.mode === 'auto' ? plan.maxHizbPerDay : undefined }, todayISO());
+        if (result.moved > 0) set({ items: result.items });
+        return result;
+      },
+
+      restoreDues: (previous) =>
+        set((s) => ({ items: s.items.map((i) => (previous[i.id] !== undefined && !i.history.includes(todayISO()) ? { ...i, due: previous[i.id] } : i)) })),
 
     }),
     {
