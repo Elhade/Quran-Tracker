@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Pencil, GripVertical, Plus, ArrowRight } from 'lucide-react';
+import LateBadge from '@/components/LateBadge';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import {
   LEVELS, LEVEL_LABEL, verseLabel, placementConflict, mergeCandidate, fmtQty, levelLoads, LEVEL_STYLE, frequencyLabel, formatFull, getSurah, lastRevision, scopeLabel, pagesLabel, bundleTitle, bundleMembers, itemPages, compactUnits,
@@ -23,6 +24,8 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
   const loads = levelLoads(items, levelDays);
 
   const today = todayISO();
+  const LATE_DOT = '#d9822b';
+  const lateBy = (due: string) => Math.max(0, diffDays(due, today));
 
   // parts of a cut-up block are shown as one card with a gauge
   const entries = (list: RevisionItem[]) => {
@@ -45,9 +48,9 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
     const sorted = [...parts].sort((x, y) => x.surahNumber - y.surahNumber);
     const last = parts.map(lastRevision).filter((d): d is string => !!d).sort().slice(-1)[0] ?? null;
     const doneToday = (p: RevisionItem) => p.history.includes(today);
-    const color = (p: RevisionItem) => (doneToday(p) ? '#0f4a3a' : p.due <= today ? '#e0a526' : '#e1ddd3');
+    const color = (p: RevisionItem) => (doneToday(p) ? '#0f4a3a' : p.due < today ? LATE_DOT : p.due === today ? '#e0a526' : '#e1ddd3');
     const due = [...sorted].filter((p) => !doneToday(p)).map((p) => p.due).sort()[0];
-    const nextTxt = due ? (due <= today ? 'Aujourd’hui' : relativeDays(diffDays(today, due))) : 'Terminé pour aujourd’hui';
+    const nextTxt = due ? (due < today ? <LateBadge days={lateBy(due)} /> : due === today ? 'Aujourd’hui' : relativeDays(diffDays(today, due))) : 'Terminé pour aujourd’hui';
     const compact = compactUnits(item);
     const names = sorted.length <= 3 ? sorted.map((p) => getSurah(p.surahNumber)?.name).join(' · ') : `${sorted.length} sourates`;
     // big bundle: one gauge per hizb (or rub'), no surah names
@@ -55,7 +58,8 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
       const ms = sorted.filter((p) => u.surahs.includes(p.surahNumber));
       const done = ms.length > 0 && ms.every(doneToday);
       const dueNow = !done && ms.some((p) => !doneToday(p) && p.due <= today);
-      return { label: u.label, count: u.surahs.length, color: done ? '#0f4a3a' : dueNow ? '#e0a526' : '#e1ddd3', done };
+      const isLate = !done && ms.some((p) => !doneToday(p) && p.due < today);
+      return { label: u.label, count: u.surahs.length, color: done ? '#0f4a3a' : isLate ? LATE_DOT : dueNow ? '#e0a526' : '#e1ddd3', done };
     });
     return (
       <div
@@ -126,13 +130,16 @@ export default function LevelsBoard({ items, onEdit, onAdd, limit }: Props) {
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-[15px] truncate">{surah?.name ?? `Sourate ${item.surahNumber}`}</div>
           {label && <div className="text-[13px] text-[#6b7683]">{label}</div>}
+          {!grouped && !item.history.includes(today) && item.due < today && <div className="mt-1"><LateBadge days={lateBy(item.due)} /></div>}
           {grouped && (() => {
             const sorted = [...parts].sort((x, y) => (x.partIndex ?? 0) - (y.partIndex ?? 0));
             const doneToday = (p: RevisionItem) => p.history.includes(today);
-            const color = (p: RevisionItem) => (doneToday(p) ? '#0f4a3a' : p.due <= today ? '#e0a526' : '#e1ddd3');
-            const when = (p: RevisionItem) => (doneToday(p) ? 'lue' : p.due <= today ? 'aujourd’hui' : relativeDays(diffDays(today, p.due)));
+            const color = (p: RevisionItem) => (doneToday(p) ? '#0f4a3a' : p.due < today ? LATE_DOT : p.due === today ? '#e0a526' : '#e1ddd3');
+            const when = (p: RevisionItem) => (doneToday(p) ? 'lue' : p.due < today ? `en retard de ${lateBy(p.due)} j` : p.due === today ? 'aujourd’hui' : relativeDays(diffDays(today, p.due)));
             const next = sorted.find((p) => !doneToday(p) && p.due <= today) ?? [...sorted].filter((p) => !doneToday(p)).sort((x, y) => x.due.localeCompare(y.due))[0];
-            const nextTxt = next ? `${when(next)} · partie ${next.partIndex}/${parts.length}` : 'Terminé pour aujourd’hui';
+            const nextTxt = next
+              ? <>{next.due < today ? <LateBadge days={lateBy(next.due)} /> : when(next)} · partie {next.partIndex}/{parts.length}</>
+              : 'Terminé pour aujourd’hui';
             return (
               <details className="mt-2 group">
                 <summary className="list-none cursor-pointer">

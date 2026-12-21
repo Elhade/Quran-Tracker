@@ -1,27 +1,34 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarCheck, ChevronRight, Check, RefreshCw, FileText, Plus, ArrowRight, Layers } from 'lucide-react';
+import { BookOpen, CalendarCheck, ChevronRight, Check, RefreshCw, FileText, Plus, ArrowRight, Layers, CalendarClock, X } from 'lucide-react';
 import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
 import LevelBadge from '@/components/LevelBadge';
+import LateBadge from '@/components/LateBadge';
 import LevelsBoard from '@/components/LevelsBoard';
 import ItemSheet from '@/components/ItemSheet';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import { pagesOf } from '@/lib/revision/stats';
 import {
   addDays, fmtQty, formatLong, levelLoads, smoothedProfile, simulate, overload, totalPerDay, LEVEL_LABEL, LEVEL_STYLE, LEVELS, frequencyLabel, getSurah, isRevisedToday, tomorrowsItems,
-  scopeLabel, programEntries, toHizb, PAGES_PER_JUZ, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
+  lateItems, scopeLabel, programEntries, toHizb, PAGES_PER_JUZ, entryTitle, entryScope, sumPages, workloadLabel, todayISO, type Level, type RevisionItem, type ProgramEntry,
 } from '@/lib/revision/schedule';
 
 export default function HomePage() {
-  const { items, levelDays, plan, markRevised, undoToday } = useRevisionStore();
+  const { items, levelDays, plan, markRevised, undoToday, rescheduleLate, restoreDues } = useRevisionStore();
   const cap = plan.mode === 'auto' ? plan.maxHizbPerDay : undefined;
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState<'todo' | 'done'>('todo');
   const [started, setStarted] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState<{ text: string; previous: Record<string, string> | null } | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; item: RevisionItem | null; level: Level }>({ open: false, item: null, level: 'nouveau' });
 
   useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 15000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   const today = todayISO();
   const data = useMemo(() => {
@@ -32,12 +39,15 @@ export default function HomePage() {
     const tomorrowItems = tomorrowsItems(items, today).filter((i) => !advanced.has(i.id));
     const tomorrow = programEntries(tomorrowItems);
     const remaining = programItems.filter((i) => !isRevisedToday(i, today));
+    const lateDays = new Map(lateItems(items, today).map((l) => [l.item.id, l.lateDays]));
+    const lateOf = (e: ProgramEntry) => Math.max(0, ...e.members.map((m) => lateDays.get(m.id) ?? 0));
+    const late = program.filter((e) => lateOf(e) > 0).sort((a, b) => lateOf(b) - lateOf(a));
     // real mushaf pages: read today (any validated item) out of those to read today
     const readSet = new Set(items.filter((i) => isRevisedToday(i, today)).flatMap(pagesOf));
     const planSet = new Set([...programItems.flatMap(pagesOf), ...Array.from(readSet)]);
     return {
       readPages: readSet.size, planPages: planSet.size,
-      program, done, tomorrow, tomorrowPages: sumPages(tomorrowItems), toReview: program.length - done,
+      program, late, lateOf, done, tomorrow, tomorrowPages: sumPages(tomorrowItems), toReview: program.length - done,
       loads: levelLoads(items, levelDays), perDayTotal: totalPerDay(items, levelDays), profile: smoothedProfile(items, levelDays, today, cap), advanced, remainingPages: sumPages(remaining), totalPages: sumPages(programItems), trackedPages: sumPages(items),
     };
   }, [items, levelDays, today, cap]);
@@ -57,7 +67,20 @@ export default function HomePage() {
     } else setStarted((s) => new Set(s).add(e.key));
   };
 
-  const shown = data.program.filter((e) => isDone(e) === (tab === 'done'));
+  const todo = tab === 'todo';
+  const lateKeys = new Set(data.late.map((e) => e.key));
+  // late blocks come first in « À réviser »; once revised they are no longer late and join « Révisées »
+  const lateShown = todo ? data.late.filter((e) => !isDone(e)) : [];
+  const shown = data.program.filter((e) => isDone(e) === !todo && !(todo && lateKeys.has(e.key)));
+  const canSpread = lateShown.some((e) => levelDays[e.lead.level] > 1);
+  const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  const spread = () => {
+    const r = rescheduleLate();
+    setNotice(r.moved > 0
+      ? { text: `${r.surahs} sourate${r.surahs > 1 ? 's' : ''} répartie${r.surahs > 1 ? 's' : ''} jusqu’au ${ddmm(r.until!)}.`, previous: r.previous }
+      : { text: 'Rien à répartir : ces révisions sont quotidiennes, elles reviennent chaque jour.', previous: null });
+  };
+  const undoSpread = () => { if (notice?.previous) restoreDues(notice.previous); setNotice(null); };
   const emptyText = !data.program.length || tab === 'todo' ? (data.program.length ? 'Tout est révisé 🎉' : 'Rien à réviser aujourd’hui 🎉') : 'Rien de révisé pour le moment.';
   const tabs = (
     <div className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-2xl bg-[#ece9e1]" role="tablist">
@@ -168,6 +191,60 @@ export default function HomePage() {
     </section>
   );
 
+  const noticeEl = notice && (
+    <div role="status" className="flex items-center gap-2 mb-3 rounded-xl border border-[#cfe0d8] bg-[#e6f1ec] px-3 py-2.5 text-[14px]" style={{ color: GREEN }}>
+      <Check size={16} className="shrink-0" />
+      <span className="flex-1 min-w-0">{notice.text}</span>
+      {notice.previous && <button onClick={undoSpread} className="shrink-0 px-2 py-1 rounded-lg font-semibold underline">Annuler</button>}
+      <button onClick={() => setNotice(null)} aria-label="Fermer" className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg"><X size={16} /></button>
+    </div>
+  );
+
+  const lateHeader = lateShown.length > 0 && (
+    <div className="mb-2">
+      <div className="flex items-baseline gap-2">
+        <h3 className="text-[16px] font-bold" style={{ color: '#8a5a00' }}>En retard</h3>
+        <span className="text-[13px] text-[#6b7683]">{lateShown.length} à rattraper</span>
+      </div>
+      {canSpread && (
+        <button onClick={spread} className="mt-2 w-full lg:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-[#f3dfae] bg-[#fff7e6]" style={{ color: '#8a5a00' }}>
+          <CalendarClock size={16} /> Répartir les retards sur les prochains jours
+        </button>
+      )}
+    </div>
+  );
+  const todayHeader = (lateShown.length > 0 && shown.length > 0) && <h3 className="text-[16px] font-bold mt-4 mb-2">Aujourd’hui</h3>;
+  const titleRow = (e: ProgramEntry) => (
+    <>
+      <span className="text-[18px] font-bold">{entryTitle(e)}</span>
+      <LevelBadge level={e.lead.level} />
+      {todo && data.lateOf(e) > 0 && <LateBadge days={data.lateOf(e)} />}
+    </>
+  );
+
+  const mobileCard = (e: ProgramEntry, idx: number, late: boolean) => (
+    <div key={e.key} className={`bg-white rounded-2xl border p-4 shadow-sm ${late ? 'border-[#f3dfae]' : 'border-black/5'}`}>
+      <div className="flex gap-3">
+        <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: late ? '#fdeecb' : '#e6f1ec' }}>{idx + 1}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap mb-1">{titleRow(e)}</div>
+          {sub(e)}
+        </div>
+      </div>
+      {actionBtn(e, 'mt-3', 'flex-1 py-3')}
+    </div>
+  );
+  const deskRow = (e: ProgramEntry, idx: number) => (
+    <div key={e.key} className="flex items-center gap-4 py-4">
+      <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: todo && data.lateOf(e) > 0 ? '#fdeecb' : '#e6f1ec' }}>{idx + 1}</span>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap mb-0.5">{titleRow(e)}</div>
+        {sub(e)}
+      </div>
+      {actionBtn(e, '', 'w-[110px] py-3')}
+    </div>
+  );
+
   const empty = items.length === 0;
 
   return (
@@ -251,23 +328,15 @@ export default function HomePage() {
           <section className="lg:hidden mb-6">
             <h2 className="text-[22px] font-bold mb-3">Programme du jour</h2>
             {tabs}
-            {shown.length === 0 && <p className="text-[14px] text-[#6b7683]">{emptyText}</p>}
+            {noticeEl}
+            {shown.length === 0 && lateShown.length === 0 && <p className="text-[14px] text-[#6b7683]">{emptyText}</p>}
+            {lateHeader}
             <div className="space-y-3">
-              {shown.map((e, idx) => (
-                <div key={e.key} className="bg-white rounded-2xl border border-black/5 p-4 shadow-sm">
-                  <div className="flex gap-3">
-                    <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="text-[18px] font-bold">{entryTitle(e)}</span>
-                        <LevelBadge level={e.lead.level} />
-                      </div>
-                      {sub(e)}
-                    </div>
-                  </div>
-                  {actionBtn(e, 'mt-3', 'flex-1 py-3')}
-                </div>
-              ))}
+              {lateShown.map((e, idx) => mobileCard(e, idx, true))}
+            </div>
+            {todayHeader}
+            <div className="space-y-3">
+              {shown.map((e, idx) => mobileCard(e, lateShown.length + idx, false))}
             </div>
           </section>
 
@@ -281,21 +350,15 @@ export default function HomePage() {
                 <span className="text-[13px] text-[#6b7683]">≈ {workloadLabel(data.totalPages)}</span>
               </div>
               {tabs}
-              {shown.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">{emptyText}</p>}
+              {noticeEl}
+              {shown.length === 0 && lateShown.length === 0 && <p className="text-[14px] text-[#6b7683] py-4">{emptyText}</p>}
+              {lateHeader}
               <div className="divide-y divide-[#eee9df]">
-                {shown.map((e, idx) => (
-                  <div key={e.key} className="flex items-center gap-4 py-4">
-                    <span className="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style={{ background: '#e6f1ec' }}>{idx + 1}</span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-[18px] font-bold">{entryTitle(e)}</span>
-                        <LevelBadge level={e.lead.level} />
-                      </div>
-                      {sub(e)}
-                    </div>
-                    {actionBtn(e, '', 'w-[110px] py-3')}
-                  </div>
-                ))}
+                {lateShown.map((e, idx) => deskRow(e, idx))}
+              </div>
+              {todayHeader}
+              <div className="divide-y divide-[#eee9df]">
+                {shown.map((e, idx) => deskRow(e, lateShown.length + idx))}
               </div>
             </section>
             {tomorrowCard('')}

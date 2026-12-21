@@ -922,7 +922,7 @@ const RESCHEDULE_SPAN = 60;
 
 export interface ReschedulePlan {
   levelDays: LevelDays;
-  /** Daily maximum, in hizb (semi-auto mode). Absent: the busiest day of the plan as it stands, or its daily minimum if higher. */
+  /** Daily maximum, in hizb (semi-auto mode). Absent: the busiest day of the plan as it stands, its daily minimum or the biggest late block, whichever is higher. */
   maxHizbPerDay?: number;
 }
 
@@ -954,9 +954,6 @@ export function rescheduleLate(items: RevisionItem[], plan: ReschedulePlan, toda
   // the plan as it was this morning, without what is being moved
   const rest = items.filter((i) => !ids.has(i.id)).map((i) => ({ ...i, due: plannedDue(i, today) }));
   const loads = loadArray(rest, days, today, RESCHEDULE_SPAN);
-  const ceiling = plan.maxHizbPerDay != null
-    ? toPages(plan.maxHizbPerDay)
-    : Math.max(Math.max(...loads), toPages(totalPerDay(items, days)));
 
   // units placed together: the surah segments of a juz / hizb on the same day, the late parts of a block on consecutive days
   /** `po` and `pages` hold one entry per item. */
@@ -979,6 +976,12 @@ export function rescheduleLate(items: RevisionItem[], plan: ReschedulePlan, toda
     }
   });
   units.sort((a, b) => b.late - a.late);
+
+  // without a chosen maximum: the busiest day of the plan, its daily minimum, or the biggest block if that is more
+  const unitDay = (u: Unit) => Math.max(...u.po.map((o) => u.pages.reduce((n, p, j) => (u.po[j] === o ? n + p : n), 0)));
+  const ceiling = plan.maxHizbPerDay != null
+    ? toPages(plan.maxHizbPerDay)
+    : Math.max(Math.max(...loads), toPages(totalPerDay(items, days)), ...units.map(unitDay));
 
   const occurrences = (u: Unit, o: number, k: number) => {
     const out: number[] = [];

@@ -147,6 +147,8 @@ describe('sourates en retard', () => {
     expect(res.moved).toBe(6);
     expect(res.items.every((i) => i.due >= today)).toBe(true);
     expect(lateItems(res.items, today)).toEqual([]);
+    // le bloc le plus en retard passe en premier, même sans maximum fixé
+    expect(res.items.find((i) => i.id === 'l5')!.due).toBe(today);
   });
 
   it('rescheduleLate : sans retard, ou avec un tableau quotidien seulement, rien ne bouge', () => {
