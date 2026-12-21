@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import AppShell, { PageTitle, GREEN } from '@/components/AppShell';
 import AccountCard from '@/components/AccountCard';
+import NumberField from '@/components/NumberField';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRevisionStore } from '@/store/useRevisionStore';
-import { MAX_CYCLE, AUTO_MAX_CYCLE, LEVELS, LEVEL_LABEL, LEVEL_STYLE, fmtQty, getSurah, itemPages, levelLoads, loadProfile, scopeLabel, toHizb, todayISO, totalPerDay } from '@/lib/revision/schedule';
+import { MAX_CYCLE, AUTO_MAX_CYCLE, LEVELS, LEVEL_LABEL, LEVEL_STYLE, fmtQty, getSurah, itemPages, levelLoads, smoothedProfile, overload, scopeLabel, toHizb, todayISO, totalPerDay } from '@/lib/revision/schedule';
 
 const card = 'bg-white rounded-2xl border border-black/5 p-5 shadow-sm';
 
@@ -12,19 +13,18 @@ export default function ParametresPage() {
   const { items, levelDays, plan, setLevelDays, setPlan, removeItem } = useRevisionStore();
   const user = useAuthStore((st) => st.user);
   const [mounted, setMounted] = useState(false);
-  const [cap, setCap] = useState('5');
   useEffect(() => setMounted(true), []);
-  useEffect(() => setCap(String(plan.maxHizbPerDay)), [plan.maxHizbPerDay]);
 
   const loads = useMemo(() => levelLoads(items, levelDays), [items, levelDays]);
   const total = totalPerDay(items, levelDays);
-  const profile = useMemo(() => loadProfile(items, levelDays, todayISO()), [items, levelDays]);
+  const cap = plan.mode === 'auto' ? plan.maxHizbPerDay : undefined;
+  const profile = useMemo(() => smoothedProfile(items, levelDays, todayISO(), cap), [items, levelDays, cap]);
+  const over = cap ? overload(profile.perDay, cap) : null;
   const heavy = useMemo(
     () => items.filter((i) => levelDays[i.level] > 1 && toHizb(itemPages(i)) > Math.max(1, profile.avg)).sort((a, b) => itemPages(b) - itemPages(a)).slice(0, 3),
     [items, levelDays, profile.avg]
   );
   const auto = plan.mode === 'auto';
-  const fits = !auto || profile.max <= plan.maxHizbPerDay + 0.05;
 
   const modeBtn = (mode: 'manuel' | 'auto', label: string, hint: string) => (
     <button
@@ -56,14 +56,10 @@ export default function ParametresPage() {
             {auto && (
               <label className="flex items-center gap-3 mb-5">
                 <span className="flex-1 text-[15px] font-medium">Maximum de hizb par jour</span>
-                <input
-                  type="number" min={0.5} max={60} step={0.5} value={cap}
-                  onChange={(e) => {
-                    setCap(e.target.value);
-                    const n = Number(e.target.value);
-                    if (n >= 0.5) setPlan({ maxHizbPerDay: n });
-                  }}
-                  className="w-24 px-3 py-2 rounded-xl border border-[#e1ddd3] text-[15px] text-center"
+                <NumberField
+                  decimal min={0.5} max={60} value={plan.maxHizbPerDay}
+                  onCommit={(n) => setPlan({ maxHizbPerDay: n })}
+                  className="w-24 px-3 py-2 rounded-xl border border-[#e1ddd3] text-[16px] text-center"
                 />
               </label>
             )}
@@ -76,10 +72,10 @@ export default function ParametresPage() {
                     <div className="text-[15px] font-medium">{LEVEL_LABEL[l.level]} <span className="text-[12px] font-normal text-[#8a939e]">(max {auto ? AUTO_MAX_CYCLE[l.level] : MAX_CYCLE[l.level]} j)</span></div>
                     <div className="text-[12px] text-[#6b7683]">{l.count} sourate{l.count > 1 ? 's' : ''} · {fmtQty(l.hizb)} hizb → <b>{fmtQty(l.perDay)} hizb/jour</b></div>
                   </div>
-                  <input
-                    type="number" min={1} max={MAX_CYCLE[l.level]} value={levelDays[l.level]} disabled={auto}
-                    onChange={(e) => setLevelDays({ [l.level]: Math.min(MAX_CYCLE[l.level], Math.max(1, Math.round(Number(e.target.value)) || 1)) })}
-                    className="w-20 px-3 py-2 rounded-xl border border-[#e1ddd3] text-[15px] text-center disabled:bg-[#f3f1ec] disabled:text-[#6b7683]"
+                  <NumberField
+                    min={1} max={MAX_CYCLE[l.level]} value={levelDays[l.level]} disabled={auto}
+                    onCommit={(n) => setLevelDays({ [l.level]: n })}
+                    className="w-20 px-3 py-2 rounded-xl border border-[#e1ddd3] text-[16px] text-center disabled:bg-[#f3f1ec] disabled:text-[#6b7683]"
                   />
                   <span className="text-[13px] text-[#6b7683] w-8">jours</span>
                 </div>
@@ -90,19 +86,24 @@ export default function ParametresPage() {
               <span className="text-[14px] font-semibold">Minimum par jour</span>
               <span className="text-[20px] font-bold" style={{ color: GREEN }}>≈ {fmtQty(Math.ceil(total * 10) / 10)} hizb</span>
             </div>
-            {auto && !fits && (
+            {over && !over.ok && (
               <p className="mt-2 text-[13px] text-[#a31d1d]">
-                Même avec les cycles maximum (Nouveau 2 j, Intermédiaire 7 j, Ancien 10 j), au moins une journée dépasse {fmtQty(plan.maxHizbPerDay)} hizb/jour. Augmentez le maximum ou retirez des sourates.
+                Maximum de {fmtQty(cap!)} hizb dépassé trop souvent ou de trop : jusqu’à {over.days} jour{over.days > 1 ? 's' : ''} par semaine, +{fmtQty(over.worst)} hizb au plus. Augmentez le maximum ou retirez des sourates.
               </p>
             )}
-            {auto && fits && <p className="mt-2 text-[12px] text-[#6b7683]">Les cycles s’adaptent automatiquement quand vous ajoutez, retirez ou déplacez des sourates.</p>}
+            {over?.ok && over.days > 0 && (
+              <p className="mt-2 text-[13px] text-[#8a5a00]">
+                Petit dépassement, sans gravité : {over.days} jour{over.days > 1 ? 's' : ''} par semaine au plus, +{fmtQty(over.worst)} hizb.
+              </p>
+            )}
+            {over?.ok && <p className="mt-2 text-[12px] text-[#6b7683]">Les cycles s’adaptent automatiquement quand vous ajoutez, retirez ou déplacez des sourates.</p>}
 
           </section>
 
           <section className={`${card} flex flex-col`}>
             <h2 className="text-[17px] font-bold mb-1">Régularité des journées</h2>
             <p className="text-[13px] text-[#6b7683] mb-4">
-              Résultat des cycles choisis à gauche : les sourates de tous les tableaux sont réparties ensemble pour que chaque jour demande à peu près la même charge.
+              Les prochains jours avec les cycles choisis. Les jours légers, des sourates « Intermédiaire » sont avancées pour réduire l’écart.
             </p>
             {items.length === 0 ? (
               <p className="flex-1 flex items-center justify-center text-center text-[14px] text-[#8a939e] rounded-xl bg-[#f6f4ef] p-6">
@@ -112,7 +113,7 @@ export default function ParametresPage() {
               <>
                 <div className="flex items-end gap-1 h-44 mb-4">
                   {profile.perDay.map((v, i) => (
-                    <div key={i} className="flex-1 rounded-t" title={`Jour ${i + 1} : ${fmtQty(v)} hizb`} style={{ height: `${(v / Math.max(profile.max, 0.1)) * 100}%`, minHeight: 2, background: GREEN }} />
+                    <div key={i} className="flex-1 rounded-t" title={`Jour ${i + 1} : ${fmtQty(v)} hizb`} style={{ height: `${(v / Math.max(profile.max, 0.1)) * 100}%`, minHeight: 2, background: cap && v > cap + 1e-6 ? '#d83a34' : GREEN }} />
                   ))}
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
@@ -123,8 +124,8 @@ export default function ParametresPage() {
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-[12px] text-[#6b7683]">Sur {profile.perDay.length} jour{profile.perDay.length > 1 ? 's' : ''}.</p>
-                {profile.spread > 1 && heavy.length > 0 && (
+                <p className="mt-3 text-[12px] text-[#6b7683]">Sur {profile.perDay.length} jours.</p>
+                {(over ? !over.ok : profile.spread > 1) && heavy.length > 0 && (
                   <p className="mt-2 text-[13px] text-[#a31d1d]">
                     Écart de {fmtQty(profile.spread)} hizb entre vos jours : des blocs sont trop gros pour être lissés. Découpez-les (moitié, tiers, quart, pages…) :{' '}
                     {heavy.map((i) => `${getSurah(i.surahNumber)?.name} (${scopeLabel(i)}, ${fmtQty(toHizb(itemPages(i)))} hizb)`).join(' · ')}.

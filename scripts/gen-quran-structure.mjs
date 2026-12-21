@@ -61,4 +61,16 @@ ${rows.map((r) => `  [${r.join(', ')}],`).join('\n')}
 `;
 writeFileSync(new URL('../src/data/quran/rub-starts.ts', import.meta.url), out);
 
-console.log('ok', rows.length, 'rubs');
+const pages = Array.from({ length: 604 }, (_, i) => {
+  const f = firstOfPage.get(i + 1);
+  if (!f) throw new Error('no verse on page ' + (i + 1));
+  return f;
+});
+writeFileSync(new URL('../src/data/quran/page-starts.ts', import.meta.url), `// GÉNÉRÉ par scripts/gen-quran-structure.mjs (API quran.com v4) — ne pas éditer à la main.
+// Premier verset [sourate, verset] de chacune des 604 pages du mushaf.
+export const PAGE_STARTS: ReadonlyArray<readonly [surah: number, ayah: number]> = [
+${pages.map(([s, a]) => `  [${s}, ${a}],`).join('\n')}
+];
+`);
+
+console.log('ok', rows.length, 'rubs', pages.length, 'pages');

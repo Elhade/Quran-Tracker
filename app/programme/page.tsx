@@ -3,32 +3,28 @@ import { useEffect, useMemo, useState } from 'react';
 import AppShell, { PageTitle } from '@/components/AppShell';
 import LevelBadge from '@/components/LevelBadge';
 import { useRevisionStore } from '@/store/useRevisionStore';
-import { addDays, formatLong, programEntries, entryTitle, entryScope, projectedDates, relativeDays, sortProgram, sumPages, todaysItems, workloadLabel, todayISO, diffDays } from '@/lib/revision/schedule';
+import { addDays, formatLong, programEntries, entryTitle, entryScope, relativeDays, simulate, sumPages, workloadLabel, todayISO, diffDays } from '@/lib/revision/schedule';
 
 const HORIZON = 14;
 
 export default function ProgrammePage() {
-  const { items, levelDays } = useRevisionStore();
+  const { items, levelDays, plan } = useRevisionStore();
+  const cap = plan.mode === 'auto' ? plan.maxHizbPerDay : undefined;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const today = todayISO();
 
-  const days = useMemo(() => {
-    return Array.from({ length: HORIZON }, (_, i) => {
-      const date = addDays(today, i);
-      const list = date === today
-        ? todaysItems(items, today)
-        : sortProgram(items.filter((it) => projectedDates(it, levelDays, today, HORIZON).includes(date)));
-      return { date, list, entries: programEntries(list) };
-    });
-  }, [items, levelDays, today]);
+  const days = useMemo(
+    () => simulate(items, levelDays, today, cap, HORIZON).map((d) => ({ date: d.date, list: d.items, advanced: d.advanced, entries: programEntries(d.items) })),
+    [items, levelDays, today, cap]
+  );
 
   return (
     <AppShell>
       <PageTitle sub="14 prochains jours">Programme</PageTitle>
       {mounted && items.length === 0 && <p className="text-[14px] text-[#6b7683]">Ajoutez des sourates pour voir votre programme.</p>}
       <div className="space-y-4 max-w-[760px]">
-        {mounted && items.length > 0 && days.map(({ date, list, entries }) => (
+        {mounted && items.length > 0 && days.map(({ date, list, entries, advanced }) => (
           <section key={date} className="bg-white rounded-2xl border border-black/5 p-4 shadow-sm">
             <div className="flex items-baseline justify-between mb-2">
               <h2 className="text-[16px] font-bold">{formatLong(date)}</h2>
@@ -42,6 +38,7 @@ export default function ProgrammePage() {
                   <li key={e.key} className="flex items-center gap-3 py-2.5">
                     <span className="font-semibold text-[15px]">{entryTitle(e)}</span>
                     <LevelBadge level={e.lead.level} />
+                    {advanced.has(e.lead.id) && <span className="text-[12px] font-semibold text-[#8a5a00]">Avancée</span>}
                     <span className="ml-auto text-[13px] text-[#6b7683] text-right">{entryScope(e)}</span>
                   </li>
                 ))}

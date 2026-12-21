@@ -1,11 +1,20 @@
-import { SURAHS, RUBS, unitPageRange, unitSurahs } from '@/data/quran/quran-structure';
+import {
+  SURAHS, RUBS, unitPageRange, unitSurahs, pageOfVerse, versePosition, firstVerseOnPage, lastVerseOnPage,
+} from '@/data/quran/quran-structure';
 
 export type Level = 'nouveau' | 'intermediaire' | 'ancien';
 export type Split =
   | 'sourate' | 'juz' | 'hizb' | 'rub'
   | 'page' | 'verset' | 'moitie' | 'tiers' | 'quart';
 
+export type VerseSpan = [number, number];
+/** How a long block is revised (not how it was memorised). Absent = hizb by hizb above DEFAULT_SPLIT_HIZB. */
+export type ReviewMode = 'hizb' | 'tout' | 'moitie' | 'tiers' | 'quart';
+/** `spans`: parts fine-tuned by the user, replacing the proposed cut of `mode`. */
+export interface Revise { mode: ReviewMode; spans?: VerseSpan[] }
+
 export interface RevisionItem {
+  revise?: Revise;
   id: string;
   surahNumber: number;
   level: Level;
@@ -141,7 +150,7 @@ export function scopeLabel(item: RevisionItem): string {
   const base = scopeBase(item);
   if (!item.groupId && item.split === 'sourate') return `${base} · ${pagesLabel(item)}`;
   const v = verseLabel(item);
-  return v ? `${base} · ${v}` : base;
+  return item.split === 'verset' && !item.groupId ? `${base} · ${pagesLabel(item)}` : `${base} · ${v}`;
 }
 
 function scopeBase(item: RevisionItem): string {
@@ -162,40 +171,80 @@ function scopeBase(item: RevisionItem): string {
   }
 }
 
+/** Rub' starting inside a surah after its first verse (rank: 2 = juz start, 1 = hizb start, 0 = rub'). */
+const innerBounds = (surahNumber: number) =>
+  RUBS.filter((r) => r.startSurah === surahNumber && r.startAyah > 1)
+    .map((r) => ({ ayah: r.startAyah, rank: (r.number - 1) % 8 === 0 ? 2 : (r.number - 1) % 4 === 0 ? 1 : 0 }));
+
 /**
- * Verse of a surah at which a given mushaf page starts, interpolated between known anchors
- * (surah start, the start of every rub' inside it, surah end). Exact at rub' boundaries, close elsewhere.
+ * Cut a surah (or the verses `first`…`last` of it) into `n` halves / thirds / quarters. Each cut is the juz / hizb / rub' start closest to the
+ * ideal point (a hizb or juz wins if at most one page further); without any nearby, the closest verse.
  */
-function verseAtPageStart(surahNumber: number, page: number): number {
-  const sr = getSurah(surahNumber);
-  if (!sr) return 1;
-  if (page <= sr.pageStart) return 1;
-  if (page > sr.pageEnd) return sr.verseCount + 1;
-  const anchors: [number, number][] = [[sr.pageStart, 1]];
-  RUBS.forEach((r) => { if (r.startSurah === surahNumber && r.pageStart > sr.pageStart && r.pageStart <= sr.pageEnd) anchors.push([r.pageStart, r.startAyah]); });
-  anchors.push([sr.pageEnd + 1, sr.verseCount + 1]);
-  anchors.sort((x, y) => x[0] - y[0]);
-  for (let i = 0; i < anchors.length - 1; i++) {
-    const [p0, v0] = anchors[i];
-    const [p1, v1] = anchors[i + 1];
-    if (page >= p0 && page < p1) return Math.round(v0 + ((page - p0) / (p1 - p0)) * (v1 - v0));
+export function cutVerses(surahNumber: number, n: number, first = 1, last = getSurah(surahNumber)?.verseCount ?? 1): VerseSpan[] {
+  const start = versePosition(surahNumber, first);
+  const length = versePosition(surahNumber, last + 1) - start;
+  const bounds = innerBounds(surahNumber);
+  const starts = [first];
+  for (let k = 1; k < n; k++) {
+    const target = start + (k / n) * length;
+    const prev = starts[k - 1];
+    const dist = (ayah: number) => Math.abs(versePosition(surahNumber, ayah) - target);
+    const near = bounds.filter((b) => b.ayah > prev && b.ayah <= last && dist(b.ayah) <= length / (2 * n));
+    let cut: number;
+    if (near.length) {
+      const best = Math.min(...near.map((b) => dist(b.ayah)));
+      cut = near.filter((b) => dist(b.ayah) <= best + 1).sort((x, y) => y.rank - x.rank || dist(x.ayah) - dist(y.ayah))[0].ayah;
+    } else {
+      cut = Math.min(last, prev + 1);
+      while (cut < last && dist(cut + 1) <= dist(cut)) cut++;
+    }
+    starts.push(cut);
   }
-  return sr.verseCount + 1;
+  return starts.map((f, k) => [f, Math.max(f, k + 1 < starts.length ? starts[k + 1] - 1 : last)]);
+}
+
+/** Cut a verse span hizb by hizb; a leftover of one rub' or less is read with its neighbour. */
+export function cutByHizb(surahNumber: number, first: number, last: number): VerseSpan[] {
+  const inner = innerBounds(surahNumber).filter((b) => b.ayah > first && b.ayah <= last);
+  const starts = [first, ...inner.filter((b) => b.rank > 0).map((b) => b.ayah)];
+  const spans: VerseSpan[] = starts.map((f, k) => [f, k + 1 < starts.length ? starts[k + 1] - 1 : last]);
+  const rubs = ([f, t]: VerseSpan) => 1 + inner.filter((b) => b.ayah > f && b.ayah <= t).length;
+  for (let k = 0; k < spans.length && spans.length > 1; ) {
+    if (rubs(spans[k]) > 1) { k++; continue; }
+    const at = k === 0 ? 0 : k - 1;
+    spans.splice(at, 2, [spans[at][0], spans[at + 1][1]]);
+    k = at;
+  }
+  return spans;
 }
 
 /** First and last verse covered by a block. */
-export function verseRange(scope: { surahNumber: number; split: Split; from?: number; to?: number; part?: number }): [number, number] {
+export function verseRange(scope: { surahNumber: number; split: Split; from?: number; to?: number; part?: number }): VerseSpan {
   const sr = getSurah(scope.surahNumber);
   const count = sr?.verseCount ?? 1;
-  if (scope.split === 'sourate') return [1, count];
-  if (scope.split === 'verset') {
-    const f = Math.min(count, Math.max(1, scope.from ?? 1));
-    return [f, Math.min(count, Math.max(f, scope.to ?? f))];
+  const clamp = (from: number, to: number): VerseSpan => {
+    const f = Math.min(count, Math.max(1, from));
+    return [f, Math.min(count, Math.max(f, to))];
+  };
+  switch (scope.split) {
+    case 'sourate': return [1, count];
+    case 'verset': return clamp(scope.from ?? 1, scope.to ?? scope.from ?? 1);
+    case 'page': {
+      const [p0, p1] = pageRange(scope);
+      return clamp(firstVerseOnPage(scope.surahNumber, p0), lastVerseOnPage(scope.surahNumber, p1));
+    }
+    case 'juz':
+    case 'hizb':
+    case 'rub': {
+      const hit = unitSurahs(scope.split, scope.from ?? 1, scope.to ?? scope.from ?? 1).find((u) => u.surahNumber === scope.surahNumber);
+      return hit ? [hit.fromAyah, hit.toAyah] : [1, 1];
+    }
+    default: {
+      // moitié / tiers / quart: the bounds chosen by the user, else the nearest Quranic cut
+      if (scope.from != null && scope.to != null) return clamp(scope.from, scope.to);
+      return cutVerses(scope.surahNumber, PART_COUNT[scope.split]!)[(scope.part ?? 1) - 1];
+    }
   }
-  const [p0, p1] = pageRange(scope);
-  const first = Math.min(count, verseAtPageStart(scope.surahNumber, p0));
-  const last = Math.min(count, Math.max(first, verseAtPageStart(scope.surahNumber, p1 + 1) - 1));
-  return [first, last];
 }
 
 /** Number of mushaf pages a block covers. */
@@ -209,11 +258,10 @@ export function pagesLabel(scope: { surahNumber: number; split: Split; from?: nu
   return `${pagesCount(scope)} p`;
 }
 
-/** e.g. "v. 152 – 170 · 4 p" ("≈" when the verses are worked out from pages). */
+/** e.g. "v. 152 – 170 · 4 p" */
 export function verseLabel(scope: { surahNumber: number; split: Split; from?: number; to?: number; part?: number }): string {
   const [a, b] = verseRange(scope);
-  const approx = scope.split === 'verset' || scope.split === 'sourate' ? '' : '≈ ';
-  const verses = a === b ? `${approx}v. ${a}` : `${approx}v. ${a} – ${b}`;
+  const verses = a === b ? `v. ${a}` : `v. ${a} – ${b}`;
   return `${verses} · ${pagesLabel(scope)}`;
 }
 
@@ -269,25 +317,10 @@ export function sortProgram(items: RevisionItem[]): RevisionItem[] {
   });
 }
 
-/** Items planned for today (overdue included), done or not. */
-export function todaysItems(items: RevisionItem[], today: string): RevisionItem[] {
-  return sortProgram(items.filter((i) => plannedDue(i, today) <= today));
-}
-
 /** Items planned for tomorrow: they can be validated today to get ahead. */
 export function tomorrowsItems(items: RevisionItem[], today: string): RevisionItem[] {
   const tomorrow = addDays(today, 1);
   return sortProgram(items.filter((i) => plannedDue(i, today) === tomorrow));
-}
-
-/** Planned revision dates (today..today+horizon-1), repeating every cycle. */
-export function projectedDates(item: RevisionItem, days: LevelDays, today: string, horizon: number): string[] {
-  const step = Math.max(1, days[item.level]);
-  let d = item.due < today ? today : item.due;
-  const out: string[] = [];
-  const end = addDays(today, horizon - 1);
-  while (d <= end) { out.push(d); d = addDays(d, step); }
-  return out;
 }
 
 /** Share of the last `window` days (since first activity) with at least one revision. */
@@ -344,18 +377,25 @@ export function itemPages(item: RevisionItem): number {
   switch (item.split) {
     case 'sourate': return surahPages;
     case 'page':    return span;
-    case 'verset':  return s ? (surahPages * span) / s.verseCount : span / 20;
     case 'juz':     return span * PAGES_PER_JUZ;
     case 'hizb':    return span * PAGES_PER_HIZB;
     case 'rub':     return span * (PAGES_PER_HIZB / 4);
-    case 'moitie':  return surahPages / 2;
-    case 'tiers':   return surahPages / 3;
-    case 'quart':   return surahPages / 4;
+    case 'verset':
+    case 'moitie':
+    case 'tiers':
+    case 'quart': {
+      // share of the surah really covered by those verses, so the parts of a surah add up to the surah
+      const [f, t] = verseRange(item);
+      const n = item.surahNumber;
+      const length = versePosition(n, (s?.verseCount ?? 1) + 1) - versePosition(n, 1);
+      return (surahPages * (versePosition(n, t + 1) - versePosition(n, f))) / length;
+    }
   }
 }
 
 export const sumPages = (items: RevisionItem[]) => items.reduce((n, i) => n + itemPages(i), 0);
 export const toHizb = (pages: number) => pages / PAGES_PER_HIZB;
+const toPages = (hizb: number) => hizb * PAGES_PER_HIZB;
 
 /** French-formatted quantity with at most one decimal, e.g. 1,5 / 12 / <0,1 */
 export function fmtQty(n: number): string {
@@ -544,10 +584,74 @@ export interface LoadProfile { perDay: number[]; min: number; max: number; avg: 
 /** Hizb to read each day of the repeating pattern, so you can see how even the schedule is. */
 export function loadProfile(items: RevisionItem[], days: LevelDays, today: string): LoadProfile {
   const horizon = hyperperiod(days);
-  const perDay = loadArray(items, days, today, horizon).map(toHizb);
+  return profileOf(loadArray(items, days, today, horizon).map(toHizb));
+}
+
+function profileOf(perDay: number[]): LoadProfile {
   const min = Math.min(...perDay);
   const max = Math.max(...perDay);
   return { perDay, min, max, avg: perDay.reduce((n, x) => n + x, 0) / perDay.length, spread: max - min };
+}
+
+// ---- filling light days ----
+/** A day may exceed the maximum by 25 % (6 hizb → 7,5), at most twice in any week. */
+export const OVER_TOLERANCE = 0.25;
+export const OVER_DAYS_PER_WEEK = 2;
+
+export interface Overload { days: number; worst: number; ok: boolean }
+
+/** How the busiest week of a repeating pattern goes over `cap`: days above it and biggest excess (hizb). */
+export function overload(perDay: number[], cap: number): Overload {
+  const n = perDay.length;
+  let days = 0;
+  for (let start = 0; start < n; start++) {
+    let over = 0;
+    for (let k = 0; k < 7; k++) if (perDay[(start + k) % n] > cap + 1e-6) over++;
+    days = Math.max(days, over);
+  }
+  const worst = Math.max(0, ...perDay.map((v) => v - cap));
+  return { days, worst, ok: days <= OVER_DAYS_PER_WEEK && worst <= cap * OVER_TOLERANCE + 1e-6 };
+}
+
+export interface PlanDay { date: string; items: RevisionItem[]; advanced: Set<string> }
+
+/**
+ * The days ahead, as they will really go if each one is completed. On a day lighter than the average,
+ * « intermédiaire » blocks due soon are read early (their cycle restarts from that day), without going
+ * over `cap` — the chosen maximum, or else the busiest day of the plan.
+ */
+export function simulate(items: RevisionItem[], days: LevelDays, today: string, cap?: number, horizon = 28): PlanDay[] {
+  const base = loadProfile(items.map((i) => ({ ...i, due: plannedDue(i, today) })), days, today);
+  const ceiling = toPages(cap ?? base.max);
+  const target = Math.min(toPages(base.avg), ceiling);
+  const cycle = (i: RevisionItem) => Math.max(1, days[i.level]);
+  // as planned this morning: validating today's blocks doesn't change today's list
+  const due = new Map(items.map((i) => [i.id, Math.max(0, diffDays(today, plannedDue(i, today)))]));
+
+  return Array.from({ length: horizon }, (_, d) => {
+    const list = items.filter((i) => due.get(i.id)! <= d);
+    let load = sumPages(list);
+    const advanced = new Set<string>();
+    // the surah segments of a juz / hizb move together
+    const early = programEntries(items.filter((i) => {
+      const lead = due.get(i.id)! - d;
+      return i.level === 'intermediaire' && lead > 0 && lead <= Math.max(1, cycle(i) - 2);
+    })).sort((a, b) => due.get(a.lead.id)! - due.get(b.lead.id)! || (a.lead.partIndex ?? 0) - (b.lead.partIndex ?? 0));
+    for (const e of early) {
+      const pages = sumPages(e.members);
+      if (load >= target - 1e-6) break;
+      if (load + pages > ceiling + 1e-6) continue;
+      load += pages;
+      e.members.forEach((m) => { advanced.add(m.id); list.push(m); });
+    }
+    list.forEach((i) => due.set(i.id, d + cycle(i)));
+    return { date: addDays(today, d), items: sortProgram(list), advanced };
+  });
+}
+
+/** Like loadProfile, with the light days filled: what is really read each day. */
+export function smoothedProfile(items: RevisionItem[], days: LevelDays, today: string, cap?: number): LoadProfile {
+  return profileOf(simulate(items, days, today, cap).map((d) => toHizb(sumPages(d.items))));
 }
 
 /** Base cycles (nouveau : intermédiaire : ancien) the semi-auto mode starts from. */
@@ -567,8 +671,8 @@ const STRETCH_WEIGHT: LevelDays = { nouveau: 4, intermediaire: 2, ancien: 1 };
 export function autoCycles(
   items: RevisionItem[],
   maxHizbPerDay: number,
-  /** Real busiest day (hizb) once everything is spread with these cycles; the cap must hold on every day, not just on average. */
-  peakOf?: (days: LevelDays) => number
+  /** Whether the days really obtained with these cycles hold the cap (rare small overruns allowed), not just the average. */
+  holds?: (days: LevelDays) => boolean
 ): AutoPlan {
   const hizb = LEVELS.map((l) => toHizb(sumPages(items.filter((i) => i.level === l))));
   const cost = (c: number, l: Level) => STRETCH_WEIGHT[l] * Math.log(c / BASE_CYCLES[l]);
@@ -586,9 +690,9 @@ export function autoCycles(
   }
   cands.sort((x, y) => x.cost - y.cost);
   if (cands.length) {
-    if (!peakOf) return { days: cands[0].days, perDay: cands[0].perDay, fits: true };
+    if (!holds) return { days: cands[0].days, perDay: cands[0].perDay, fits: true };
     for (const c of cands.slice(0, 40)) {
-      if (peakOf(c.days) <= maxHizbPerDay + 1e-6) return { days: c.days, perDay: c.perDay, fits: true };
+      if (holds(c.days)) return { days: c.days, perDay: c.perDay, fits: true };
     }
   }
   const days = { ...AUTO_MAX_CYCLE };
@@ -625,10 +729,10 @@ export function placementConflict(
   const full = others.find((o) => o.split === 'sourate');
   if (full) return `${name} est déjà entière dans « ${LEVEL_LABEL[full.level]} ». Retirez-la avant de la découper.`;
   if (cand.split === 'sourate') return `${name} est déjà découpée dans un autre tableau : une sourate entière ne peut être que dans un seul tableau.`;
-  const [c0, c1] = pageRange(cand);
+  const [c0, c1] = verseRange(cand);
   const clash = others.find((o) => {
     if (bundlePair(o)) return rubSpansOverlap(cand, o); // exact: the page shared by two consecutive juz is not an overlap
-    const [a, b] = pageRange(o);
+    const [a, b] = verseRange(o);
     return a <= c1 && c0 <= b;
   });
   if (clash) return `Cette partie de ${name} chevauche celle déjà dans « ${LEVEL_LABEL[clash.level]} ».`;
@@ -646,15 +750,15 @@ function rubSpansOverlap(a: { split: Split; from?: number; to?: number }, b: { s
   return a0 <= b1 && b0 <= a1;
 }
 
-/** The block of the same surah already sitting in `level`, if it can be regrouped with `sourceId` (touching or overlapping pages). */
+/** The block of the same surah already sitting in `level`, if it can be regrouped with `sourceId` (touching or overlapping verses). */
 export function mergeCandidate(items: RevisionItem[], sourceId: string, level: Level): RevisionItem | null {
   const src = items.find((i) => i.id === sourceId);
   if (!src) return null;
   const a = chosenScope(src);
   const target = items.find((i) => i.id !== src.id && !(src.groupId && i.groupId === src.groupId) && i.level === level && i.surahNumber === src.surahNumber);
   if (!target) return null;
-  const [a0, a1] = pageRange(a);
-  const [b0, b1] = pageRange(chosenScope(target));
+  const [a0, a1] = verseRange(a);
+  const [b0, b1] = verseRange(chosenScope(target));
   return a0 <= b1 + 1 && b0 <= a1 + 1 ? target : null;
 }
 
@@ -668,18 +772,18 @@ export function mergeTargetFor(
   const target = items.find((i) =>
     i.id !== ignoreId && !(ignored?.groupId && i.groupId === ignored.groupId) && i.level === cand.level && i.surahNumber === cand.surahNumber);
   if (!target) return null;
-  const [a0, a1] = pageRange(cand);
-  const [b0, b1] = pageRange(chosenScope(target));
+  const [a0, a1] = verseRange(cand);
+  const [b0, b1] = verseRange(chosenScope(target));
   return a0 <= b1 + 1 && b0 <= a1 + 1 ? target : null;
 }
 
-/** Union of two blocks of one surah as a single scope (whole surah when it covers it all). */
-export function unionScope(surahNumber: number, r1: [number, number], r2: [number, number]): { split: Split; from?: number; to?: number } {
+/** Union of two verse spans of one surah as a single scope (whole surah when it covers it all). */
+export function unionScope(surahNumber: number, r1: VerseSpan, r2: VerseSpan): { split: Split; from?: number; to?: number } {
   const lo = Math.min(r1[0], r2[0]);
   const hi = Math.max(r1[1], r2[1]);
   const sr = getSurah(surahNumber);
-  if (sr && lo <= sr.pageStart && hi >= sr.pageEnd) return { split: 'sourate' };
-  return { split: 'page', from: lo, to: hi };
+  if (sr && lo <= 1 && hi >= sr.verseCount) return { split: 'sourate' };
+  return { split: 'verset', from: lo, to: hi };
 }
 
 // ---- cutting big blocks into parts ----
@@ -690,21 +794,15 @@ export function pageRange(scope: { surahNumber: number; split: Split; from?: num
   const s = getSurah(scope.surahNumber);
   const ps = s?.pageStart ?? 1;
   const pe = s?.pageEnd ?? ps;
-  const sp = pe - ps + 1;
   const from = scope.from ?? 1;
   const to = scope.to ?? from;
   const clamp = (a: number, b: number): [number, number] => {
     const lo = Math.min(604, Math.max(1, Math.round(a)));
     return [lo, Math.min(604, Math.max(lo, Math.round(b)))];
   };
-  const frac = (k: number, n: number): [number, number] => clamp(ps + Math.floor(((k - 1) / n) * sp), ps + Math.ceil((k / n) * sp) - 1);
   switch (scope.split) {
     case 'sourate': return [ps, pe];
     case 'page':    return clamp(from, to);
-    case 'verset': {
-      const v = s?.verseCount ?? 1;
-      return clamp(ps + Math.floor(((from - 1) / v) * sp), ps + Math.ceil((to / v) * sp) - 1);
-    }
     case 'juz':
     case 'hizb':
     case 'rub': {
@@ -714,32 +812,41 @@ export function pageRange(scope: { surahNumber: number; split: Split; from?: num
       if (lo <= hi) return [lo, hi];
       return b < ps ? [ps, ps] : [pe, pe]; // unit entirely outside the surah: nearest page of the surah
     }
-    case 'moitie': return frac(scope.part ?? 1, 2);
-    case 'tiers':  return frac(scope.part ?? 1, 3);
-    case 'quart':  return frac(scope.part ?? 1, 4);
+    case 'verset':
+    case 'moitie':
+    case 'tiers':
+    case 'quart': {
+      const [f, t] = verseRange(scope);
+      return [pageOfVerse(scope.surahNumber, f), pageOfVerse(scope.surahNumber, t)];
+    }
   }
 }
 
 const hasScopeOrigin = (i: RevisionItem) => i.origin ?? { split: i.split, from: i.from, to: i.to, part: i.part };
 
-/** Cut one item into parts of about one hizb, as page ranges. */
+/** The parts an item is revised in: the user's own if they still cover the block, else the cut proposed by `mode`. */
+export function reviewSpans(item: RevisionItem, revise: Revise = item.revise ?? { mode: 'hizb' }): VerseSpan[] {
+  const [first, last] = verseRange(item);
+  if (revise.mode === 'tout') return [[first, last]];
+  const own = revise.spans;
+  const covers = own?.length && own[0][0] === first && own[own.length - 1][1] === last
+    && own.every(([f, t], k) => f <= t && (k === 0 || f === own[k - 1][1] + 1));
+  if (covers) return own!;
+  return revise.mode === 'hizb' ? cutByHizb(item.surahNumber, first, last) : cutVerses(item.surahNumber, PART_COUNT[revise.mode]!, first, last);
+}
+
+/** Cut one item into the parts it is revised in (the item itself when there is nothing to cut). */
 function cutIntoParts(item: RevisionItem): RevisionItem[] {
-  const [p0, p1] = pageRange(item);
-  const total = p1 - p0 + 1;
-  const n = Math.max(2, Math.round(total / PAGES_PER_HIZB));
-  const size = total / n;
+  const spans = reviewSpans(item);
+  if (spans.length < 2) return [item];
   const groupId = `grp-${item.id}`;
-  return Array.from({ length: n }, (_, k) => {
-    const from = p0 + Math.round(k * size);
-    const to = Math.max(from, p0 + Math.round((k + 1) * size) - 1);
-    return {
-      ...item,
-      id: `${item.id}-p${k + 1}`,
-      split: 'page' as Split, from, to, part: undefined,
-      groupId, partIndex: k + 1, partCount: n, origin: hasScopeOrigin(item),
-      history: [...item.history],
-    };
-  });
+  return spans.map(([from, to], k) => ({
+    ...item,
+    id: `${item.id}-p${k + 1}`,
+    split: 'verset' as Split, from, to, part: undefined,
+    groupId, partIndex: k + 1, partCount: spans.length, origin: hasScopeOrigin(item),
+    history: [...item.history],
+  }));
 }
 
 /** Put a cut-up block back together as the single item the user chose. */
@@ -769,19 +876,24 @@ export function mergeGroup(items: RevisionItem[], groupId: string): RevisionItem
 /**
  * Keep blocks bigger than `thresholdHizb` cut into parts (spread over their board's cycle),
  * and put them back together when cutting no longer applies (cut-up disabled, daily board, smaller scope).
+ * A way of revising chosen by the user (`revise`) always wins over that default.
  */
 export function normalizeSplits(items: RevisionItem[], days: LevelDays, today: string, enabled: boolean, thresholdHizb: number): RevisionItem[] {
-  const wanted = (level: Level, pages: number) => enabled && days[level] > 1 && toHizb(pages) > thresholdHizb;
+  const wanted = (i: RevisionItem) => {
+    if (!enabled || i.revise?.mode === 'tout') return false;
+    if (i.revise && (i.revise.mode !== 'hizb' || i.revise.spans)) return true;
+    return days[i.level] > 1 && toHizb(itemPages(i)) > thresholdHizb;
+  };
   let out = items;
 
   Array.from(new Set(out.filter((i) => i.groupId).map((i) => i.groupId!))).forEach((g) => {
     const first = out.find((i) => i.groupId === g)!;
-    const total = pageRange({ surahNumber: first.surahNumber, ...first.origin! });
-    if (!wanted(first.level, total[1] - total[0] + 1)) out = mergeGroup(out, g);
+    if (!wanted({ ...first, ...first.origin! })) out = mergeGroup(out, g);
   });
 
-  out.filter((i) => !i.groupId && !i.bundleId && wanted(i.level, itemPages(i))).forEach((item) => {
+  out.filter((i) => !i.groupId && !i.bundleId && wanted(i)).forEach((item) => {
     const parts = cutIntoParts(item);
+    if (parts.length < 2) return;
     const doneToday = item.lastMark?.date === today;
     const rest = out.filter((i) => i.id !== item.id);
     const placed = doneToday

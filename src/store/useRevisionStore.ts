@@ -2,8 +2,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
-  DEFAULT_LEVEL_DAYS, DEFAULT_SPLIT_HIZB, LEVELS, MAX_CYCLE, addDays, autoCycles, itemPages, loadProfile, pageRange, unionScope, mergeGroup, normalizeSplits, bundleMembers, pickSlot, placeGroup, rebalanceAll, todayISO,
-  type Level, type LevelDays, type RevisionItem,
+  DEFAULT_LEVEL_DAYS, DEFAULT_SPLIT_HIZB, LEVELS, MAX_CYCLE, addDays, autoCycles, itemPages, loadProfile, overload, simulate, verseRange, unionScope, mergeGroup, normalizeSplits, bundleMembers, pickSlot, placeGroup, rebalanceAll, todayISO,
+  type Level, type LevelDays, type Revise, type RevisionItem,
 } from '@/lib/revision/schedule';
 
 export type PlanMode = 'manuel' | 'auto';
@@ -19,6 +19,8 @@ interface RevisionState {
   addBundle: (segments: Omit<RevisionItem, 'id' | 'history' | 'createdAt' | 'due' | 'lastMark' | 'bundleId'>[]) => void;
   updateItem: (id: string, patch: Partial<Omit<RevisionItem, 'id'>>) => void;
   removeItem: (id: string) => void;
+  /** Change how a block is revised (all at once, by hizb, in halves…): its parts are cut again. */
+  setRevision: (id: string, revise: Revise | undefined) => void;
   setLevel: (id: string, level: Level) => void;
   markRevised: (id: string) => void;
   undoToday: (id: string) => void;
@@ -35,17 +37,17 @@ function applyPlan(state: Slice): Slice {
   let { items, levelDays } = state;
   const today = todayISO();
   if (state.plan.mode === 'auto') {
-    const peakOf = (d: LevelDays) => {
+    const holds = (d: LevelDays) => {
       let it = normalizeSplits(items, d, today, true, DEFAULT_SPLIT_HIZB);
       it = rebalanceAll(it, d, today);
-      return loadProfile(it, d, today).max;
+      return overload(loadProfile(it, d, today).perDay, state.plan.maxHizbPerDay).ok;
     };
-    const { days } = autoCycles(items, state.plan.maxHizbPerDay, peakOf);
+    const { days } = autoCycles(items, state.plan.maxHizbPerDay, holds);
     if (LEVELS.some((l) => days[l] !== levelDays[l])) items = rebalanceAll(items, days, today);
     levelDays = days;
   }
   items = normalizeSplits(items, levelDays, today, true, DEFAULT_SPLIT_HIZB);
-  if (state.plan.mode === 'auto' && loadProfile(items, levelDays, today).max > state.plan.maxHizbPerDay + 1e-6) {
+  if (state.plan.mode === 'auto' && !overload(loadProfile(items, levelDays, today).perDay, state.plan.maxHizbPerDay).ok) {
     items = rebalanceAll(items, levelDays, today);
   }
   return { ...state, items, levelDays };
@@ -105,6 +107,26 @@ export const useRevisionStore = create<RevisionState>()(
           return applyPlan({ ...s, items });
         }),
 
+      setRevision: (id, revise) =>
+        set((s) => {
+          const target = s.items.find((i) => i.id === id);
+          if (!target || target.bundleId) return s;
+          const today = todayISO();
+          const old = groupOf(s.items, id);
+          const allDone = old.every((i) => i.history.includes(today));
+          const mergedId = target.groupId ? target.id.replace(/-p\d+$/, '') : id;
+          const base = target.groupId ? mergeGroup(s.items, target.groupId) : s.items;
+          const items = base.map((i) => {
+            if (i.id !== mergedId) return i;
+            // only part of the block was revised today: the new parts are all still to do
+            if (!allDone && old.some((o) => o.history.includes(today))) {
+              return { ...i, revise, history: i.history.filter((d) => d !== today), due: today, lastMark: undefined };
+            }
+            return { ...i, revise, lastMark: allDone ? old[0].lastMark : undefined };
+          });
+          return applyPlan({ ...s, items });
+        }),
+
       removeItem: (id) =>
         set((s) => {
           const ids = new Set(groupOf(s.items, id).map((i) => i.id));
@@ -132,12 +154,15 @@ export const useRevisionStore = create<RevisionState>()(
       markRevised: (id) =>
         set((s) => {
           const today = todayISO();
+          // read early to fill a light day: the cycle restarts today (other early validations keep the planned rhythm)
+          const cap = s.plan.mode === 'auto' ? s.plan.maxHizbPerDay : undefined;
+          const advanced = simulate(s.items, s.levelDays, today, cap, 1)[0].advanced;
           return {
             items: s.items.map((i) => {
               if (i.id !== id || i.history.includes(today)) return i;
               const cycle = Math.max(1, s.levelDays[i.level]);
               // done ahead of time: keep the planned rhythm; otherwise restart the cycle from today
-              const due = i.due > today ? addDays(i.due, cycle) : addDays(today, cycle);
+              const due = i.due > today && !advanced.has(id) ? addDays(i.due, cycle) : addDays(today, cycle);
               return { ...i, history: [...i.history, today], due, lastMark: { date: today, prevDue: i.due } };
             }),
           };
@@ -177,7 +202,7 @@ export const useRevisionStore = create<RevisionState>()(
           const src = items.find((i) => i.id === f1.id);
           const tgt = items.find((i) => i.id === f2.id);
           if (!src || !tgt || src.id === tgt.id) return s;
-          const scope = unionScope(tgt.surahNumber, pageRange(src), pageRange(tgt));
+          const scope = unionScope(tgt.surahNumber, verseRange(src), verseRange(tgt));
           const merged: RevisionItem = {
             ...tgt, ...scope, part: undefined,
             from: scope.from, to: scope.to,
@@ -194,14 +219,18 @@ export const useRevisionStore = create<RevisionState>()(
     }),
     {
       name: 'qt:revision-store',
-      version: 5,
+      version: 6,
       migrate: (persisted: unknown) => {
         const st = persisted as Partial<RevisionState> | undefined;
         const today = todayISO();
         const stored = st?.levelDays ?? DEFAULT_LEVEL_DAYS;
         const levelDays = { ...stored };
         LEVELS.forEach((l) => { levelDays[l] = Math.min(MAX_CYCLE[l], Math.max(1, levelDays[l])); });
-        const items = (st?.items ?? []).map((i) => {
+        let saved = st?.items ?? [];
+        // v6: parts used to be page ranges; put them back together so they are cut again on hizb boundaries
+        Array.from(new Set(saved.filter((i) => i.groupId && i.split === 'page' && i.lastMark?.date !== today).map((i) => i.groupId!)))
+          .forEach((g) => { saved = mergeGroup(saved, g); });
+        const items = saved.map((i) => {
           if (i.due) return i;
           const last = [...(i.history ?? [])].sort().slice(-1)[0];
           return { ...i, due: last ? addDays(last, levelDays[i.level] ?? 1) : today };
