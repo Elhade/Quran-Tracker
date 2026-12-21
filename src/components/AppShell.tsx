@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, BookOpen, CalendarRange, BarChart3, Settings, Plus, CalendarDays, FileText, Menu, type LucideIcon } from 'lucide-react';
-import { formatLong, todayISO } from '@/lib/revision/schedule';
+import { formatCompact, todayISO } from '@/lib/revision/schedule';
 import MobileMenu from '@/components/MobileMenu';
 
 /** Raw colours for inline styles (dynamic values); everywhere else prefer the Tailwind tokens (bg-brand, text-brand-ink…). */
@@ -51,7 +51,7 @@ interface Props {
 export default function AppShell({ children, onAdd, addLabel = 'Ajouter une sourate' }: Props) {
   const pathname = usePathname() || '/';
   const active = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
-  const date = formatLong(todayISO());
+  const date = formatCompact(todayISO());
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const page = useRef<HTMLDivElement>(null);
@@ -99,7 +99,7 @@ export default function AppShell({ children, onAdd, addLabel = 'Ajouter une sour
           >
             <Brand className="text-[22px]" />
             <span className="ml-auto flex items-center gap-2 text-[13px] text-on-chrome/85">
-              <CalendarDays size={16} aria-hidden /> {date.replace(/^(\p{L}{3})\p{L}*/u, '$1.')}
+              <CalendarDays size={16} aria-hidden /> {date}
             </span>
             <button
               ref={menuButton}

@@ -283,6 +283,10 @@ export function formatLong(iso: string): string {
 export function formatCompact(iso: string): string {
   return parse(iso).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 }
+/** « lun. 21 » */
+export function formatWeekdayDay(iso: string): string {
+  return parse(iso).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
+}
 /** « 21/12 » */
 export function formatDayMonth(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatCompact, formatDayMonth } from '../schedule';
+import { formatCompact, formatDayMonth, formatWeekdayDay } from '../schedule';
 import { groupEmptyDays, latePlannedLabel } from '../program-view';
 
 const slot = (date: string, empty: boolean) => ({ date, empty, data: null });
@@ -23,5 +23,6 @@ describe('programme de révision : affichage', () => {
   it('formate les dates courtes', () => {
     expect(formatCompact('2026-12-21')).toBe('lun. 21 déc.');
     expect(formatDayMonth('2027-01-09')).toBe('09/01');
+    expect(formatWeekdayDay('2026-12-22')).toBe('mar. 22');
   });
 });
