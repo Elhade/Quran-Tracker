@@ -17,6 +17,8 @@ Pages concernées : toutes privées (application, `noindex`), donc la section R�
 | D4 | Niveau **Ancien : rouge → ardoise bleue**. Le rouge et l'orangé sont réservés au retard et à l'erreur. | Garder le rouge, mais alors la pastille de retard ne se distingue plus de « Ancien ». |
 | D5 | « Minimum à lire par jour » quitte l'accueil pour l'onglet Programme › Révision. | Le garder sur l'accueil, sous la liste du jour. |
 | D6 | Sur la page Coran, les 3 sélecteurs, le champ page et le bouton OK sont remplacés par **un seul bouton « Sourate, juz, page »** qui ouvre une feuille. La taille du texte et le choix Nuit / Papier passent dans un réglage « Aa ». | Garder le formulaire en ligne, qui est dense à 390 px. |
+| D7 (V3.1, 22 déc.) | **Remplace D1 et D2.** Barre du bas à **5 onglets fixes** (Aujourd'hui, Sourates, Coran, Programme, Progrès) et **avatar Profil** en haut à droite à la place du menu hamburger, qui disparaît. « Paramètres » devient **« Profil »** partout (décision utilisateur). Voir § 15. | Garder 4 onglets et le menu. |
+| D8 (V3.1) | Barre du stylet en **carte flottante** au-dessus de la page, qui ne couvre plus la barre du bas, avec un outil **Surligneur** dessiné sous le texte. Voir § 14. | Bande pleine largeur actuelle. |
 
 ---
 
@@ -159,6 +161,8 @@ La couleur d'un trait est **enregistrée par sa clé** (`rouge`…), ce qui est 
 ---
 
 ## 5. Navigation : menu hamburger
+
+> **V3.1 (22 déc.)** : section remplacée par le § 15 (5 onglets + avatar Profil, plus de menu). Conservée pour l'historique.
 
 - **Bouton** : à droite de l'en-tête mobile, après la date. Zone tactile de 44 × 44, icône `Menu` (lucide), `aria-label="Ouvrir le menu"`, `aria-expanded`, `aria-controls`.
 - **Panneau** : tiroir depuis la droite, du côté du bouton, sur 86 % de la largeur (336 px au plus), fond `surface`, voile `scrim`. Il se ferme par la croix, un appui sur le voile, Échap, le geste de balayage vers la droite ou le choix d'une entrée. Le focus est piégé dedans et revient au bouton à la fermeture ; la page dessous reçoit `inert`.
@@ -319,3 +323,184 @@ Contrôle de cohabitation :
 | `src/components/InkLayer.tsx`, `src/store/useMarksStore.ts` | Couleur par `var(--qt-mk-<clé>)`, libellé « Encre » pour la clé `noir`. |
 | `src/components/InkFab.tsx` | Limite haute hors en-tête, zone de sécurité, `aria-label` avec compteur, tokens (§ 8). |
 | Tous les fichiers listés au § 3 | Migration mécanique des couleurs, puis le grep de contrôle. |
+
+---
+
+# V3.1 · 22 déc. 2026 : stylet flottant, surligneur, navigation à 5 onglets
+
+Planches 13 à 23 de `maquettes.html`. Elles embarquent la police Inter réelle de l'application (fichier `next/font`), pour que les largeurs de libellés soient celles du téléphone. Les planches 1 à 12 ne changent pas, sauf la marque, corrigée en « Quran Tracker ».
+
+Intention : **l'outil se pose sur la page comme un plumier, sans rien cacher de la navigation**. Le surligneur marque une ligne comme un vrai feutre : large, doux, sous l'encre du mushaf.
+
+## 14. Stylet : carte flottante et surligneur
+
+### 14.1 Parcours (mobile)
+
+| Parcours | Avant | Après |
+|---|---|---|
+| Ouvrir le stylet | bouton rond : 1 appui, puis la bande couvre la barre du bas | 1 appui, la barre du bas reste visible |
+| Surligner une ligne | n'existe pas | 1 appui sur Surligneur, puis tracer |
+| Changer d'outil ou de couleur | 1 appui | 1 appui (une couleur touchée sous la gomme ramène au dernier outil de dessin) |
+| Effacer la page entière | Gomme → « Toute la page » → confirmer : 3 appuis, et seulement au-delà de 2 traits | Corbeille → « La page N » : 2 appuis, dès 1 trait |
+| Fermer | « OK » : 1 appui | rond vert ✓ ou Échap : 1 appui |
+
+### 14.2 Position de la carte
+
+- `position: fixed`, `z-index: 45` : au-dessus du bouton rond (40, masqué pendant l'annotation) et de la barre d'action (30), sous les feuilles (50) et `ConfirmModal` (60).
+- **Mobile et tablette (< 1024 px)** : `left`/`right` = `max(12px, env(safe-area-inset-left/right))`, `max-width: 420px`, centrée (`mx-auto`).
+  - Sans barre d'action : `bottom = hauteur de la barre du bas + 12 px`, soit `calc(56px + max(12px, env(safe-area-inset-bottom)) + 12px)`. La barre du bas n'est **jamais** couverte.
+  - En révision ou en lecture : `bottom = haut de la barre « Page suivante » + 8 px`. La hauteur de cette barre est **mesurée** (`ResizeObserver` dans `app/coran/page.tsx`, écrite en variable CSS `--qt-dock` sur le conteneur), jamais codée en dur : son texte change selon le mode et passe sur 2 lignes avec une sourate longue. Repère : sur 390 px, la barre fait environ 96 px, la carte commence donc à 184 px du bas (planche 14). Le `lift` de 132 px du bouton rond ne change pas.
+- **PC (≥ 1024 px)** : pas de barre du bas. `bottom: 24px` (plus la hauteur de la barre d'action si elle est visible, + 8 px), centrée sur la colonne de contenu (`left: 244px + 32px`, `right: 32px`, `max-width: 420px`).
+- **Place pour finir la page** : tant que la carte est ouverte, le contenu reçoit en bas une marge égale à `hauteur de la carte + 12 px` (130 + 12 = 142 px à 390). Sans elle, les deux dernières lignes de la page restent sous la carte et ne peuvent pas être annotées. Défaut constaté sur les planches 13 et 14.
+- La carte ne se déplace pas ; seul le bouton rond reste déplaçable. Elle sort de l'endroit où il se trouve (§ 14.6).
+
+### 14.3 Contenu de la carte (planches 13 à 16)
+
+Fond `surface`, bordure `line-soft` (sombre : `line` plus un anneau `0 0 0 1px rgba(255,255,255,.06)`), rayon 20 px, ombre `--shadow-lg` du thème, marges internes 4 / 8 / 8 px. Mesure à 390 px : 366 × 130 px. `role="toolbar"`, `aria-label="Stylet"`.
+
+**Ligne 1, encres** (`role="radiogroup"`, `aria-label="Couleur"`) : 6 boutons ronds de 44 × 44, répartis sur toute la largeur (`justify-between`). Pastille de 28 px peinte avec `markColor(clé)`, filet intérieur `inset 0 0 0 1px rgb(0 0 0 / .10)`. Encre choisie : `aria-checked="true"`, anneau `0 0 0 3px rgb(var(--qt-surface)), 0 0 0 5px <encre>`. Libellés : Rouge, Orange, Vert, Bleu, Violet, Encre. Les encres suivent la page (classe `.night` / `.paper`, déjà en place). **Page Papier en thème sombre** : l'encre « Encre » (`#111111`) disparaîtrait sur la carte sombre, donc les pastilles prennent un contour `0 0 0 1px rgb(var(--qt-ink-4))`, et l'anneau de sélection passe en `ink-2`.
+
+**Ligne 2, outils**, de gauche à droite, espacement 8 px :
+- `Pencil` (Stylo), `Highlighter` (Surligneur), `Eraser` (Gomme), dans un `radiogroup` « Outil ». Boutons de 44 × 44, rayon 12, icônes de 22 px. Au repos : fond transparent, icône `ink-2`. Outil actif : fond `brand-tint`, bordure `brand-line`, et l'icône prend **la couleur de l'encre choisie** pour Stylo et Surligneur (aperçu sans texte), ou `brand-ink` pour la Gomme.
+- Filet vertical 1 × 24 px `line`.
+- `Undo2` (« Annuler le dernier trait »), `Trash2` en `danger` (« Effacer des traits »).
+- Espace libre (`flex-1`) : l'action destructrice n'est jamais collée au bouton principal.
+- Rond **✓** 48 × 48 `brand` / `on-brand`, icône `Check` de 24 px, `aria-label="Terminer l'annotation"` ; en sombre, il prend l'anneau du bouton rond (`0 0 0 1px rgba(255,255,255,.14)`). Les traits sont enregistrés au fil de l'eau, donc ✓ ferme seulement, sans rien valider de plus.
+
+**Ligne 3, état** (13 px, interligne 18 px, `ink-3`, nombre en `ink` 600) :
+
+| Situation | Texte | Boutons |
+|---|---|---|
+| Stylo ou surligneur, N ≥ 1 | « Stylo rouge · **N traits** sur cette page » (« 1 trait ») | tout actif |
+| Gomme | « Gomme : touchez un trait pour l'effacer. » | tout actif |
+| Page sans trait, sourate sans trait | « Aucun trait sur cette page : rien à annuler ni à effacer. » | Annuler et Corbeille `disabled`, `disabled:opacity-40` (planche 16) |
+| Page sans trait, mais traits ailleurs dans la sourate | « Aucun trait sur cette page. » | Annuler `disabled` ; Corbeille active (elle ne proposera que la sourate) |
+
+Le texte visible n'est pas une zone `aria-live` (sinon chaque trait serait annoncé). Une zone `sr-only` `aria-live="polite"` séparée annonce seulement les changements d'outil ou d'encre et « Trait annulé ». Clavier : à l'ouverture, le focus va sur l'outil actif ; les flèches parcourent chaque groupe ; Échap ferme comme ✓, et le focus revient au bouton rond.
+
+Contrastes (mesurés sur les tokens de la § 2.2) : icônes `ink-2` 7,59 / 9,74 ; ✓ `brand` contre `surface` 10,19 (clair) et 3,32 plus anneau (sombre) ; anneau de sélection : encre contre `surface`, 3,92 au plus bas (orange, clair).
+
+### 14.4 Confirmation de suppression (planche 17)
+
+La corbeille ouvre **un seul** `ConfirmModal` : titre « Effacer des traits ? », texte « Choisissez ce qu'il faut effacer. Cette action est définitive. », puis une action `danger` par portée :
+- « La page 50 (4 traits) », seulement si la page porte des traits ;
+- « Toute la sourate (12 traits, 4 pages) » ; si deux sourates partagent la page, une action chacune, nommée : « Toute la sourate Al-Kahf (…) » ;
+- « Annuler », qui a le focus par défaut.
+
+La rangée « Toute la page » qui apparaissait sous la gomme est retirée : une seule porte d'entrée pour effacer en masse.
+
+### 14.5 Surligneur : trait et rendu (planche 18)
+
+| Propriété | Valeur |
+|---|---|
+| Épaisseur | **56 ‰ de la largeur de page** (`HIGHLIGHT_WIDTH = 56`), soit le corps du texte (`5.6cqw` dans `QuranPage`). Elle couvre environ la moitié du pas de ligne (106 ‰), donc une ligne sans déborder franchement sur ses voisines. Le stylo garde 4,5 ‰. |
+| Bouts et angles | `stroke-linecap: round`, `stroke-linejoin: round` |
+| Couleur | `markColor(clé)` : les 6 mêmes encres `--qt-mk-*`, avec leur variante Nuit ou Papier |
+| Opacité | **0,30** sur le `<path>` : même valeur en Clair, Papier et Nuit. Un trait qui se recoupe ne fonce pas ; deux traits superposés foncent, comme un vrai feutre. |
+| Plan | **Sous le texte.** `InkLayer` devient `relative isolate` et rend un premier `<svg class="absolute inset-0 -z-10 pointer-events-none">` pour les traits de surligneur (et le trait en cours de surligneur). Le `<svg>` actuel reste au-dessus, avec les traits de stylo et la saisie. Le fond `bg-page` est porté par l'ancêtre (`app/coran/page.tsx`), donc il reste dessous. |
+| Mode de fusion | **Aucun.** Le texte et les couleurs du tajwid sont peints par-dessus, intacts. |
+
+Pourquoi pas `multiply` par-dessus le texte : sur la page Nuit (`#121b18`), multiplier assombrit, la bande disparaît et le texte blanc se teinte. C'est vérifié dans la 4ᵉ vignette de la planche 18. `screen` éclaircirait la bande mais délaverait les couleurs du tajwid. Le rendu sous le texte évite les deux problèmes, avec une seule règle pour les trois pages.
+
+Contraste du texte de page sur la bande (opacité 0,30, calculé) : Clair 7,9 à 10,8:1 ; Papier 6,6 à 9,2:1 ; Nuit 7,1 à 10,4:1 (le plus bas est toujours « Encre »). Bande contre page : 1,39 à 2,48:1, une teinte douce comme un surligneur ; c'est une annotation personnelle, pas une information d'interface.
+
+Données et comptes :
+- `Stroke` reçoit `tool?: 'surligneur'` ; s'il est absent, c'est un stylo. Les traits déjà enregistrés et la sauvegarde cloud restent valides sans migration.
+- Le surligneur **compte comme un trait** : `marks[page].length` ne change pas, donc la pastille du bouton rond, `pageDifficulty` (seuils 1 et 3), `MarkedPages` et `MarksCard` le comptent sans modification.
+- Gomme : touché si `distance ≤ ERASE_RADIUS + épaisseur / 2`, soit 28 ‰ de plus pour un trait de surligneur.
+- « Masquer mes traits » masque les deux plans.
+- `Tool` devient `'stylo' | 'surligneur' | 'gomme'`, avec un état `color: MarkColor` séparé. Toucher une encre sous la gomme revient au dernier outil de dessin.
+
+### 14.6 Mouvement
+
+| Élément | Mouvement | Durée et courbe | Mouvement réduit |
+|---|---|---|---|
+| Ouverture de la carte | fondu + `scale(.96 → 1)`, `transform-origin` = centre du bouton rond, exprimé dans le repère de la carte (calculé à l'ouverture, car le bouton est déplaçable) | 180 ms `cubic-bezier(.23,1,.32,1)` | fondu 120 ms |
+| Fermeture (✓, Échap) | fondu + `scale(1 → .98)` vers le même point, puis le bouton rond réapparaît sans animation | 140 ms | fondu 100 ms |
+| Appui sur pastille, outil, ✓, avatar | `scale(.95)` | 120 ms | aucun |
+| Changement d'outil ou d'encre | **aucune animation** (dizaines de fois par séance) | | |
+
+Transitions CSS, pas de keyframes : un ✓ touché pendant l'ouverture inverse le mouvement là où il en est.
+
+## 15. Navigation : 5 onglets et avatar Profil (D7)
+
+### 15.1 Parcours
+
+| Parcours | Avant (D1, D2) | Après |
+|---|---|---|
+| Ouvrir Progression | menu → Progression : 2 appuis | onglet : **1 appui** |
+| Ouvrir Profil (ex-Paramètres) | menu → Paramètres : 2 appuis | avatar : **1 appui** |
+| Changer de thème | 3 appuis | avatar → segment : **2 appuis** |
+
+### 15.2 Barre du bas (planches 19 à 21)
+
+- `grid grid-cols-5`, `px-2 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]`, fond `surface`, filet haut `line`. Pas de défilement horizontal : 5 cases égales.
+- Ordre et icônes lucide : Aujourd'hui `Home`, Sourates `FileText`, Coran `BookOpen`, Programme `CalendarRange` (l'icône réelle du code), **Progrès `BarChart3`** (déjà l'icône de Progression dans la barre latérale).
+- Case : `min-h-[52px]`, colonne centrée, espacement 3 px. Icône de 22 px dans une **pastille de 52 × 30 px** (`rounded-full`). Libellé en 12 px, graisse 600, interligne 15 px, `whitespace-nowrap`.
+- Actif : pastille `brand-tint`, icône et libellé `brand-ink`, `aria-current="page"`. Inactif : `ink-3`. La graisse ne change pas, pour que la largeur ne bouge pas. Le fond sur toute la case (planches 1 à 12) est abandonné à 5 onglets : les libellés de 67 px toucheraient ses bords.
+- **Largeurs mesurées** (Chromium, Inter 12 px, graisse 600) : Aujourd'hui 67,2 · Sourates 51,8 · Coran 35,0 · Programme 67,3 · Progression **69,6** · Progrès 45,3. Case : **68,8 px à 360**, 74,8 px à 390. « Progression » dépasse sa case à 360 px et touche « Programme » (planche 21). D'où le libellé court **« Progrès »** (`short` dans `NAV`) ; le titre de la page reste « Progression ».
+- Sous 360 px (320 px, rare) : la case fait 60,8 px, et « Aujourd'hui » (67,2 px) la dépasse. Hors du périmètre demandé, signalé au § 16.2.
+
+### 15.3 En-tête mobile : avatar Profil
+
+- Le bouton `Menu` est remplacé par un bouton de **44 × 44** (même place, même zone tactile), qui contient un rond de 34 px. Le lien mène à `/parametres`.
+- **Connecté** (Supabase) : fond `gold`, initiale en `chrome`, 15 px, graisse 700. L'initiale est la 1ʳᵉ lettre de `user.email`, en majuscule et sans accent ; si ce n'est pas une lettre, on affiche la silhouette. Contraste : `chrome` sur `gold` 5,16 (clair) / 8,25 (sombre).
+- **Sans compte** : icône lucide `CircleUser` de 28 px en `on-chrome`.
+- **Actif** (sur `/parametres`) : anneau `0 0 0 2px rgb(var(--qt-chrome)), 0 0 0 4px rgb(var(--qt-gold))` et `aria-current="page"` ; aucun onglet du bas n'est actif.
+- `aria-label` : « Profil » ou « Profil, compte connecté ». L'adresse n'est jamais lue ni affichée dans l'en-tête.
+- Largeur mesurée à 360 px : marque jusqu'à 164 px, date jusqu'à 300 px, avatar jusqu'à 352 px, sans débordement (planche 20).
+- `MobileMenu.tsx` et sa logique (`inert`, focus piégé, `menuOpen`) disparaissent. `data-app-header` reste, donc `InkFab` n'a rien à changer.
+
+### 15.4 « Paramètres » devient « Profil » partout (décision utilisateur)
+
+- `NAV` : `{ href: '/parametres', label: 'Profil', hint: 'Compte, affichage, cycles, données', icon: CircleUser, mobile: false, separated: true }`. Progression passe à `mobile: true, short: 'Progrès'`.
+- Barre latérale PC (planche 23) : 6 entrées, filet avant **Profil** (icône `CircleUser`). Pas d'avatar dans la barre du haut : l'entrée suffit.
+- Page `/parametres` (planche 22) : `PageTitle` « Profil », sous-titre « Compte, affichage, cycles, données ». **Le compte passe en tête** (`AccountCard`), puisque la page porte son nom ; les autres cartes gardent leur ordre : Affichage, Cycle des tableaux, Régularité des journées, Données, Traits du stylet.
+- Métadonnée de titre de `app/parametres/layout.tsx` : « Profil » (page `noindex`, aucun effet de référencement).
+- L'adresse reste `/parametres` : pas de lien cassé et rien à rediriger dans l'export statique. Point ouvert Q4.
+
+## 16. V3.1 : arbitrages, frictions, questions, passation
+
+### 16.1 Arbitrages écartés
+
+| Recommandation | Source | Écartée par |
+|---|---|---|
+| Carte translucide (`backdrop-filter`) au-dessus de la page | apple-design | § 11 déjà tranché : surfaces opaques, lisibilité du texte coranique dessous. |
+| Ressort avec rebond à l'ouverture de la carte | apple-design | Arbitrage maison : effet le plus discret, sans rebond, 180 ms. |
+| Icônes Phosphor | ui-ux-pro-max | Charte : lucide-react seulement. |
+| Inter signalée comme police trop courante | impeccable (détecteur, seule alerte sur la maquette) | Charte : Inter est la police en place. |
+| Espacement de 8 px entre cibles | ui-ux-pro-max | Retenu (8 px entre outils). Les pastilles d'encre sont espacées d'environ 20 px. |
+| Entrée animée, photos, effets | design-taste-frontend | Écran d'application (mode « Operate ») : sans objet. |
+
+### 16.2 Frictions repérées, non résolues
+
+- **Surface de page réduite** quand la carte est ouverte en révision : environ 9 lignes visibles sur 15 à 390 × 844 (planche 14). C'est le prix de « ne rien cacher » (Q2).
+- **Téléphone à l'horizontale** : carte (130 px) + barre du bas (68 px) + barre d'action prennent plus de la moitié d'un écran de 390 px de haut. Non maquetté.
+- **La gomme ne s'annule pas** : « Annuler » ne retire que le dernier trait ajouté, pas un trait gommé par erreur (Q3).
+- **Sous 360 px**, « Aujourd'hui » déborde de sa case (§ 15.2).
+- **Même teinte sous le tajwid** : une lettre rouge du tajwid dans une bande rouge perd du contraste. Le rendu a été vérifié à l'œil (planche 18), sans mesure : la palette CPAL n'a pas été extraite.
+- **Zoom de la page** (`qt:coran-zoom`) : l'épaisseur de 56 ‰ suppose que la taille du texte suit la largeur du calque. Non vérifié avec un zoom différent de 100 %.
+
+### 16.3 Questions à faire trancher par l'utilisateur
+
+| # | Question fermée | Recommandation |
+|---|---|---|
+| Q1 | Libellé de l'onglet : **« Progrès »** ou « Progression » (qui déborde à 360 px) ? | « Progrès » |
+| Q2 | En révision ou en lecture, la carte se pose **au-dessus** de « Page suivante » (on change de page sans fermer) ou la **couvre** (plus de page visible, mais il faut fermer pour avancer) ? | Au-dessus |
+| Q3 | « Annuler » rétablit aussi le dernier trait **gommé** : oui ou non ? | Oui (historique de la séance, par page) |
+| Q4 | Adresse de la page Profil : garder **`/parametres`** ou passer à `/profil` ? | Garder `/parametres` |
+| Q5 | Retenir l'outil et l'encre choisis d'une séance à l'autre sur l'appareil (`qt:ink-tool`, comme `qt:ink-fab-pos`) : oui ou non ? | Oui |
+
+### 16.4 Passation (ghost-lead-dev-architect)
+
+| Fichier | Travail |
+|---|---|
+| `src/components/InkToolbar.tsx` | Carte flottante (§ 14.2, 14.3) : 3 lignes, `radiogroup` encres et outils, ✓ rond, ligne d'état, zone `sr-only` live, Échap. Une seule `ConfirmModal` à portées (§ 14.4) ; retrait de la rangée « Toute la page ». `BTN` / `BRAND` remplacés par les classes de tokens. |
+| `src/components/InkLayer.tsx` | `Tool` = `stylo \| surligneur \| gomme` + `color` ; plan surligneur sous le texte (`isolate`, `-z-10`), épaisseur 56 et opacité 0,30 ; trait en cours dans le bon plan ; gomme élargie de la demi-épaisseur. |
+| `src/store/useMarksStore.ts` | `Stroke.tool?: 'surligneur'` (compatible avec l'existant) ; option d'annulation de gomme si Q3 = oui. |
+| `app/coran/page.tsx` | État `color` séparé de `tool` ; mesure de la barre d'action (`--qt-dock`) ; marge basse quand la carte est ouverte ; `qt:ink-tool` si Q5 = oui. |
+| `src/components/InkFab.tsx` | Rien de fonctionnel. Exposer son centre (ref ou rect) pour l'origine de l'animation de la carte. |
+| `src/components/AppShell.tsx` | `NAV` (§ 15.4) ; barre du bas en grille de 5, pastille d'icône ; avatar à la place du bouton menu (lecture de `useAuthStore().user`) ; filet avant Profil dans la barre latérale ; retrait de `MobileMenu`, `menuOpen`, `inert`. |
+| `src/components/MobileMenu.tsx` | Supprimé (plus aucun usage). |
+| `app/parametres/page.tsx`, `app/parametres/layout.tsx` | Titre « Profil », sous-titre, `AccountCard` en tête, métadonnée de titre. |
+| `CLAUDE.md` | Mettre à jour la description de la navigation (4 onglets + menu hamburger → 5 onglets + avatar Profil). |
