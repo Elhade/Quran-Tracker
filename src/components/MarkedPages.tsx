@@ -7,6 +7,7 @@ import { pageLevel } from '@/lib/revision/stats';
 import { masteryOfPage, wordsOnPage } from '@/lib/revision/mastery';
 import { useInkPrefs } from '@/store/useInkPrefs';
 import { countsAsFault } from '@/lib/coran/ink-usage';
+import { isStoredWarsh } from '@/lib/quran/warsh';
 import { SURAHS } from '@/data/quran/quran-structure';
 
 const LIMIT = 8;
@@ -29,6 +30,7 @@ export default function MarkedPages({ className }: { className: string }) {
   };
 
   const pages = Object.entries(marks)
+    .filter(([page]) => !isStoredWarsh(Number(page)))
     .map(([page, strokes]) => ({ page: Number(page), strokes, last: strokes.map((s) => s.date).sort().slice(-1)[0] }))
     .sort((a, b) => b.strokes.length - a.strokes.length || a.page - b.page);
 

@@ -19,6 +19,10 @@ import { useBookmarksStore } from '@/store/useBookmarksStore';
 import { isFavorite } from '@/lib/coran/bookmarks';
 import PageAudioSheet, { usePeers } from '@/components/PageAudioSheet';
 import { useStudentSharing, useTeacherView } from '@/lib/coran/use-shared';
+import QuranPageWarsh from '@/components/QuranPageWarsh';
+import { useRiwaya } from '@/lib/coran/riwaya-pref';
+import { setRiwaya } from '@/lib/coran/riwaya-pref';
+import { loadWarshIndex, storagePage, type WarshIndex } from '@/lib/quran/warsh';
 import { useSessionTracker } from '@/lib/coran/use-session-tracker';
 import { clampPage, TOTAL_PAGES, supportsNightPalette, type QpcPage } from '@/lib/quran/qpc';
 import { useIsDark } from '@/lib/useIsDark';
@@ -70,7 +74,6 @@ export default function CoranPage() {
   const lastTool = useRef<Tool>('rouge');
   const [marksHidden, setMarksHidden] = useState(false);
   const favorites = useBookmarksStore((st) => st.favorites);
-  const strokeCount = useMarksStore((s) => (page != null ? s.marks[page]?.length ?? 0 : 0));
   const changeTool = (t: Tool | null) => { if (t) lastTool.current = t; setTool(t); };
   const openInk = () => { setMarksHidden(false); setTool(lastTool.current); };
   const router = useRouter();
@@ -129,7 +132,11 @@ export default function CoranPage() {
   const [audioOpen, setAudioOpen] = useState(false);
   // teacher opening a student's page: ?eleve=<link> (read-only book, annotations written to the student's book)
   const [studentLink, setStudentLink] = useState<string | null>(null);
-  useEffect(() => { setStudentLink(new URLSearchParams(window.location.search).get('eleve')); }, []);
+  useEffect(() => { const l = new URLSearchParams(window.location.search).get('eleve'); setStudentLink(l); setStudentView(!!l); }, []);
+  const riwayaPref = useRiwaya();
+  const [studentView, setStudentView] = useState(false);
+  const [warshIdx, setWarshIdx] = useState<WarshIndex | null>(null);
+  useEffect(() => { if (riwayaPref === 'warsh') loadWarshIndex().then(setWarshIdx).catch(() => {}); }, [riwayaPref]);
   const [authors, setAuthors] = useState<'tout' | 'mes' | 'prof'>('tout');
   const peers = usePeers();
   const [planSheet, setPlanSheet] = useState(false);
@@ -157,6 +164,11 @@ export default function CoranPage() {
     };
   }, [plan]);
   const barVisible = reading || !!lecture;
+  // Warsh: free reading only (revision and the reading programme follow the Hafs pages, spec § 9.2); marks are stored apart (storagePage)
+  const warsh = riwayaPref === 'warsh' && !reading && !lecture && !studentView;
+  const riwaya = warsh ? 'warsh' : 'hafs';
+  const inkPage = page != null ? storagePage(riwaya, page) : null;
+  const strokeCount = useMarksStore((s) => (inkPage != null ? s.marks[inkPage]?.length ?? 0 : 0));
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -221,16 +233,16 @@ export default function CoranPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, itemId, lectureId]);
 
-  const studentShared = useStudentSharing(page, !studentLink);
+  const studentShared = useStudentSharing(warsh ? null : page, !studentLink);
   const teacher = useTeacherView(studentLink, page);
-  useSessionTracker(studentLink ? null : page, meta?.firstSurah ?? null, lecture ? 'lecture' : reading ? 'revision' : 'libre');
+  useSessionTracker(studentLink ? null : page, meta?.firstSurah ?? null, lecture ? 'lecture' : reading ? 'revision' : 'libre', riwaya);
 
   // automatic bookmark: where the reader stops in this surah, saved once the page has been looked at for a moment
   useEffect(() => {
     if (page == null || !meta || studentLink) return;
-    const t = window.setTimeout(() => useBookmarksStore.getState().stop(meta.firstSurah, page), 2500);
+    const t = window.setTimeout(() => useBookmarksStore.getState().stop(meta.firstSurah, page, riwaya), 2500);
     return () => window.clearTimeout(t);
-  }, [page, meta, studentLink]);
+  }, [page, meta, studentLink, riwaya]);
 
   const go = (n: number) => { setMeta(null); setPage(clampPage(n)); };
   // mushaf order (right → left): « next » opens the following page, as the arrow on the left does
@@ -377,7 +389,7 @@ export default function CoranPage() {
           {meta && (
             <div className="flex gap-2 shrink-0 text-[13px] font-semibold" style={{ color: BRAND_INK }}>
               <span className="px-3 py-1.5 rounded-full bg-brand-tint">Juz {meta.juz}</span>
-              <span className="px-3 py-1.5 rounded-full bg-brand-tint">Hizb {meta.hizb}</span>
+              {meta.hizb > 0 && <span className="px-3 py-1.5 rounded-full bg-brand-tint">Hizb {meta.hizb}</span>}
             </div>
           )}
         </div>
@@ -392,10 +404,10 @@ export default function CoranPage() {
             <ChevronDown size={15} aria-hidden className="text-ink-3" />
           </button>
           {meta && (() => {
-            const fav = isFavorite(favorites, undefined, meta.firstSurah);
+            const fav = isFavorite(favorites, riwaya, meta.firstSurah);
             return (
               <button
-                type="button" onClick={() => useBookmarksStore.getState().toggleFavorite(meta.firstSurah)} aria-pressed={fav}
+                type="button" onClick={() => useBookmarksStore.getState().toggleFavorite(meta.firstSurah, riwaya)} aria-pressed={fav}
                 aria-label={fav ? `Retirer ${surah?.name ?? 'la sourate'} des favoris` : `Ajouter ${surah?.name ?? 'la sourate'} aux favoris`}
                 className="w-11 h-11 rounded-lg bg-surface border border-line-soft flex items-center justify-center" style={{ color: BRAND_INK }}
               >
@@ -439,7 +451,19 @@ export default function CoranPage() {
                   <button aria-label="Agrandir le texte" disabled={stepIdx === steps.length - 1} onClick={() => changeZoom(1)} className={panelBtn}><ZoomIn size={18} style={{ color: BRAND_INK }} aria-hidden /></button>
                 </div>
 
-                <div className="mt-4">
+                {!reading && !lecture && !studentLink && (
+                  <div className="mt-4">
+                    <div className="text-[13px] font-bold text-ink mb-2">Riwaya</div>
+                    <div role="group" aria-label="Riwaya" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-sunken">
+                      {([['hafs', 'Hafs'], ['warsh', 'Warch']] as const).map(([key, label]) => (
+                        <button key={key} type="button" aria-pressed={riwayaPref === key} onClick={() => { setRiwaya(key); go(1); }} className={`min-h-[44px] px-2 rounded-lg text-[13px] font-semibold ${riwayaPref === key ? 'bg-surface text-ink dark:bg-line' : 'text-ink-3'}`}>{label}</button>
+                      ))}
+                    </div>
+                    {warsh && <p className="mt-2 text-[12px] text-ink-3">Texte Warch (Nafi‘) : mise en page en flux, sans couleurs de tajwid. Vérification du texte et des droits des polices en cours.</p>}
+                  </div>
+                )}
+
+                {!warsh && <div className="mt-4">
                   <div className="text-[13px] font-bold text-ink mb-2">Signes d’arrêt</div>
                   <div role="group" aria-label="Signes d’arrêt" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-sunken">
                     {([['1405', '1405 H (défaut)'], ['1441', '1441 H']] as const).map(([key, label]) => (
@@ -454,7 +478,7 @@ export default function CoranPage() {
                   <p className="mt-2 text-[12px] text-ink-3">
                     {waqf === '1405' ? 'Signes de pause du mushaf 1405 H, avec les couleurs du tajwid.' : 'Signes de pause de l’édition 1441 H, tels que dans la police.'}
                   </p>
-                </div>
+                </div>}
 
                 {!studentLink && studentShared.length > 0 && (
                   <div className="mt-4">
@@ -521,12 +545,14 @@ export default function CoranPage() {
           <div className={`${pageClass} bg-page text-page-ink rounded-2xl border border-page-frame px-1.5 sm:px-4 py-4 select-none`}>
             {page != null && (
               <InkLayer
-                page={page} tool={tool} selectable={!(reading && hidden)}
+                page={inkPage ?? page} tool={tool} selectable={!(reading && hidden)}
                 hidden={marksHidden || (!studentLink && authors === 'prof')}
                 foreign={studentLink ? teacher.foreign : authors === 'mes' ? [] : studentShared}
                 sink={studentLink ? teacher.sink : undefined}
               >
-                <QuranPage page={page} onLoaded={setMeta} hideText={reading && hidden} night={night} />
+                {warsh
+                  ? <QuranPageWarsh page={page} onLoaded={setMeta} hideText={hidden} />
+                  : <QuranPage page={page} onLoaded={setMeta} hideText={reading && hidden} night={night} />}
               </InkLayer>
             )}
           </div>
@@ -585,7 +611,7 @@ export default function CoranPage() {
       {page != null && (
         <>
           <InkFab count={strokeCount} hidden={!!tool} lift={barVisible ? 132 : 0} onOpen={openInk} />
-          {tool && <div className={`${pageClass} contents`}><InkToolbar page={page} tool={tool} setTool={changeTool} /></div>}
+          {tool && <div className={`${pageClass} contents`}><InkToolbar page={inkPage ?? page} tool={tool} setTool={changeTool} /></div>}
         </>
       )}
 
@@ -596,7 +622,7 @@ export default function CoranPage() {
             <span className="block text-[13px] text-ink-3 mb-1">Sourate</span>
             <select
               value={meta?.firstSurah ?? ''}
-              onChange={(e) => { const sr = SURAHS.find((x) => x.number === Number(e.target.value)); if (sr) { go(sr.pageStart); setPicker(false); } }}
+              onChange={(e) => { const sr = SURAHS.find((x) => x.number === Number(e.target.value)); if (sr) { go(warsh ? warshIdx?.starts[sr.number] ?? sr.pageStart : sr.pageStart); setPicker(false); } }}
               className="w-full min-h-[48px] px-3 rounded-xl border border-line bg-surface text-[15px] font-semibold text-ink"
             >
               <option value="" disabled>Choisir une sourate…</option>
@@ -607,7 +633,7 @@ export default function CoranPage() {
             <span className="block text-[13px] text-ink-3 mb-1">Juz</span>
             <select
               value={meta?.juz ?? ''}
-              onChange={(e) => { go(RUBS[(Number(e.target.value) - 1) * 8].pageStart); setPicker(false); }}
+              onChange={(e) => { go(warsh ? warshIdx?.juz[e.target.value] ?? 1 : RUBS[(Number(e.target.value) - 1) * 8].pageStart); setPicker(false); }}
               className="w-full min-h-[48px] px-3 rounded-xl border border-line bg-surface text-[15px] font-semibold text-ink"
             >
               <option value="" disabled>Choisir un juz…</option>

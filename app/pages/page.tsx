@@ -5,6 +5,8 @@ import { Bookmark as RibbonIcon, MoreHorizontal, Pencil, Trash2 } from 'lucide-r
 import AppShell, { BRAND_INK } from '@/components/AppShell';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useBookmarksStore } from '@/store/useBookmarksStore';
+import { useRiwaya } from '@/lib/coran/riwaya-pref';
+import { loadWarshIndex, type WarshIndex } from '@/lib/quran/warsh';
 import { RIBBONS, stoppedLabel, type Ribbon } from '@/lib/coran/bookmarks';
 import { SURAHS } from '@/data/quran/quran-structure';
 
@@ -23,11 +25,14 @@ export default function PagesPage() {
   const [menu, setMenu] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ row: Row; text: string } | null>(null);
   const [del, setDel] = useState<Row | null>(null);
+  const riwaya = useRiwaya();
+  const [widx, setWidx] = useState<WarshIndex | null>(null);
+  useEffect(() => { if (riwaya === 'warsh') loadWarshIndex().then(setWidx).catch(() => {}); }, [riwaya]);
   useEffect(() => setMounted(true), []);
 
-  const marks: Row[] = bookmarks.map((b) => ({ id: b.id, surah: b.surah, page: b.page, label: b.label, ribbon: b.ribbon, sub: stoppedLabel(b.updatedAt, new Date()), kind: 'bookmark' }));
-  const favs: Row[] = favorites.map((f) => ({
-    id: f.id, surah: f.surah, page: SURAHS.find((s) => s.number === f.surah)?.pageStart ?? 1, label: f.label,
+  const marks: Row[] = bookmarks.filter((b) => b.riwaya === riwaya).map((b) => ({ id: b.id, surah: b.surah, page: b.page, label: b.label, ribbon: b.ribbon, sub: stoppedLabel(b.updatedAt, new Date()), kind: 'bookmark' }));
+  const favs: Row[] = favorites.filter((f) => f.riwaya === riwaya).map((f) => ({
+    id: f.id, surah: f.surah, page: (riwaya === 'warsh' ? widx?.starts[f.surah] : undefined) ?? SURAHS.find((s) => s.number === f.surah)?.pageStart ?? 1, label: f.label,
     ribbon: RIBBONS[f.surah % RIBBONS.length], sub: 'Sourate favorite', kind: 'favorite',
   }));
   const rows = tab === 'marque-pages' ? marks : favs;

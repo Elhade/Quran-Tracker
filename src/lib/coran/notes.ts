@@ -29,7 +29,9 @@ export function upsertNote(list: WordNote[], note: WordNote): WordNote[] {
   return isEmptyNote(note) ? rest : [...rest, { ...note, text: cleanText(note.text) }];
 }
 
-export const notesOf = (by: NotesByPage, riwaya: Riwaya | undefined, page: number): WordNote[] => by[pageKey(riwaya, page)] ?? [];
+/** Same array every time when there is no note: a store selector must not return a new value on each call. */
+const NONE: WordNote[] = [];
+export const notesOf = (by: NotesByPage, riwaya: Riwaya | undefined, page: number): WordNote[] => by[pageKey(riwaya, page)] ?? NONE;
 
 /** MIME type the recorder should ask for: Opus in WebM where supported (Chrome, Android, Firefox), else MP4 (Safari iOS). */
 export function recorderMime(isSupported: (t: string) => boolean): string | undefined {
