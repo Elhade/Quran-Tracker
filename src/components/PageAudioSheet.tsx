@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Mic, Play, Send, Square, Trash2 } from 'lucide-react';
 import BottomSheet from './BottomSheet';
 import ConfirmModal from './ConfirmModal';
@@ -71,7 +72,10 @@ export default function PageAudioSheet({ open, page, onClose }: { open: boolean;
       <BottomSheet open={open} title={`Audio de la page ${page}`} onClose={onClose}>
         <div className="overflow-y-auto px-5 pb-6 space-y-4">
           {peers.length === 0 ? (
-            <p className="text-[14px] text-ink-3">Les audios s’échangent avec un prof ou un élève : crée la relation dans Profil › Mes profs.</p>
+            <div className="space-y-3">
+              <p className="text-[14px] text-ink-3"><b className="text-ink">Aucun prof lié.</b> Les audios s’échangent avec un prof ou un élève.</p>
+              <Link href="/parametres" className="min-h-[44px] inline-flex items-center font-semibold underline" style={{ color: BRAND }}>Aller à Paramètres › Profs et élèves</Link>
+            </div>
           ) : (
             <>
               {peers.length > 1 && (

@@ -1,8 +1,10 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { Mic, Pencil } from 'lucide-react';
 
 const POS_KEY = 'qt:ink-fab-pos';
+/** The microphone button (same behaviour, its own saved position) sits just above the pen by default. */
+export const MIC_POS_KEY = 'qt:mic-fab-pos';
 /**
  * Button size, gap kept to the screen edges, and height of the mobile bottom bar (AppShell) the button stays above.
  * `bottom` is measured above the safe area (env(safe-area-inset-bottom) is added when rendering, as the bar adds it too).
@@ -37,18 +39,18 @@ function headerHeight(): number {
 }
 
 /** Keep the button on screen, clear of the sidebar (desktop), of the bottom bar (mobile) and of the header (it holds the menu button). */
-function clamp(p: Pos): Pos {
+function clamp(p: Pos, size = SIZE): Pos {
   const desktop = window.matchMedia('(min-width: 1024px)').matches;
   const minR = MARGIN;
-  const maxR = Math.max(minR, window.innerWidth - SIZE - MARGIN - (desktop ? SIDEBAR : 0));
+  const maxR = Math.max(minR, window.innerWidth - size - MARGIN - (desktop ? SIDEBAR : 0));
   const minB = MARGIN + (desktop ? 0 : MOBILE_NAV);
-  const maxB = Math.max(minB, window.innerHeight - SIZE - bottomInset() - headerHeight() - MARGIN);
+  const maxB = Math.max(minB, window.innerHeight - size - bottomInset() - headerHeight() - MARGIN);
   return { r: Math.min(maxR, Math.max(minR, p.r)), b: Math.min(maxB, Math.max(minB, p.b)) };
 }
 
-function readPos(): Pos | null {
+function readPos(key: string): Pos | null {
   try {
-    const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+    const p = JSON.parse(localStorage.getItem(key) || 'null');
     return p && Number.isFinite(p.r) && Number.isFinite(p.b) ? { r: p.r, b: p.b } : null;
   } catch { return null; }
 }
@@ -61,31 +63,36 @@ interface Props {
   /** extra height (px) above the bottom edge for the first position only (e.g. a sticky action bar) */
   lift?: number;
   onOpen: () => void;
+  /** microphone variant: other icon, label, size, saved position */
+  variant?: 'pen' | 'mic';
 }
 
 /**
  * Round pen button floating over the reader. A tap opens the toolbar; pressing and moving drags it anywhere on screen.
  * The position is kept on this device only (it depends on the screen size).
  */
-export default function InkFab({ count, hidden, lift = 0, onOpen }: Props) {
+export default function InkFab({ count, hidden, lift = 0, onOpen, variant = 'pen' }: Props) {
+  const mic = variant === 'mic';
+  const size = mic ? 48 : SIZE;
+  const key = mic ? MIC_POS_KEY : POS_KEY;
   const [pos, setPos] = useState<Pos | null>(null);
   const drag = useRef<{ id: number; x: number; y: number; from: Pos; moved: boolean } | null>(null);
   const dragged = useRef(false);
   const posRef = useRef<Pos | null>(null);
 
   useEffect(() => {
-    const first = () => { const base = clamp({ r: MARGIN + 4, b: 0 }); return clamp({ ...base, b: base.b + lift }); };
-    const start = clamp(readPos() ?? first());
+    const first = () => { const base = clamp({ r: MARGIN + 4, b: 0 }, size); return clamp({ ...base, b: base.b + lift + (mic ? SIZE + 12 : 0) }, size); };
+    const start = clamp(readPos(key) ?? first(), size);
     posRef.current = start;
     setPos(start);
     // the default position is computed once; later changes of `lift` must not move a button the user placed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    const onResize = () => { safeBottom = null; if (posRef.current) { posRef.current = clamp(posRef.current); setPos(posRef.current); } };
+    const onResize = () => { safeBottom = null; if (posRef.current) { posRef.current = clamp(posRef.current, size); setPos(posRef.current); } };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, []);
+  }, [size]);
 
   const down = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
     if (!pos || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -99,33 +106,33 @@ export default function InkFab({ count, hidden, lift = 0, onOpen }: Props) {
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     d.moved = dragged.current = true;
-    posRef.current = clamp({ r: d.from.r - dx, b: d.from.b - dy });
+    posRef.current = clamp({ r: d.from.r - dx, b: d.from.b - dy }, size);
     setPos(posRef.current);
-  }, []);
+  }, [size]);
   const up = useCallback((e: React.PointerEvent) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
-    if (d.moved && posRef.current) localStorage.setItem(POS_KEY, JSON.stringify(posRef.current));
-  }, []);
+    if (d.moved && posRef.current) localStorage.setItem(key, JSON.stringify(posRef.current));
+  }, [key]);
 
   if (hidden || !pos) return null;
   return (
     <button
       type="button"
-      aria-label={count > 0 ? `Annoter la page, ${count} trait${count > 1 ? 's' : ''}` : 'Annoter la page'}
+      aria-label={mic ? 'Audio de la page' : count > 0 ? `Annoter la page, ${count} trait${count > 1 ? 's' : ''}` : 'Annoter la page'}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       // after a drag the click that follows the release must not open the toolbar; keyboard clicks never set `dragged`
       onClick={() => { if (dragged.current) { dragged.current = false; return; } onOpen(); }}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-40 flex items-center justify-center rounded-full bg-brand text-on-brand shadow-lg dark:shadow-[0_0_0_1px_rgba(255,255,255,0.14),0_8px_20px_rgba(0,0,0,0.6)] select-none cursor-grab active:cursor-grabbing outline-none focus-visible:ring-4 ring-gold"
+      className={`fixed z-40 flex items-center justify-center rounded-full shadow-lg ${mic ? 'bg-surface text-brand-ink border-[1.5px] border-brand' : 'bg-brand text-on-brand'} dark:shadow-[0_0_0_1px_rgba(255,255,255,0.14),0_8px_20px_rgba(0,0,0,0.6)] select-none cursor-grab active:cursor-grabbing outline-none focus-visible:ring-4 ring-gold`}
       style={{
-        width: SIZE, height: SIZE, right: pos.r, bottom: `calc(${pos.b}px + env(safe-area-inset-bottom))`,
+        width: size, height: size, right: pos.r, bottom: `calc(${pos.b}px + env(safe-area-inset-bottom))`,
         touchAction: 'none', WebkitTouchCallout: 'none',
       }}
     >
-      <Pencil size={24} aria-hidden />
-      {count > 0 && (
+      {mic ? <Mic size={22} aria-hidden /> : <Pencil size={24} aria-hidden />}
+      {!mic && count > 0 && (
         <span
           aria-hidden
           className="absolute -top-1 -right-1 min-w-[22px] h-[22px] px-1 rounded-full bg-surface text-brand-ink border-2 border-brand flex items-center justify-center text-[12px] font-bold"

@@ -1,13 +1,19 @@
 'use client';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { DEFAULT_MODE, DEFAULT_USAGE, type InkMode, type InkUsage, type UsageMap } from '@/lib/coran/ink-usage';
+import { DEFAULT_FREE, DEFAULT_MODE, DEFAULT_USAGE, type InkMode, type InkUsage, type UsageMap } from '@/lib/coran/ink-usage';
 import { DEFAULT_SHAPE, type Shape } from '@/lib/coran/recognize';
 import type { MarkColor } from './useMarksStore';
 
 interface InkPrefs {
   mode: InkMode;
   usage: UsageMap;
+  /** the five colours of the free mode */
+  free: MarkColor[];
+  /** usage mode: does a tajwid mark count as a fault? */
+  tajwidCounts: boolean;
+  /** long press (450 ms) on a word opens the annotation bubble */
+  longPress: boolean;
   /** form given to straight strokes and scribbles (loops are always round or square) */
   shape: Shape;
   /** replace a recognised stroke by a clean annotation; off = the raw stroke is kept */
@@ -15,6 +21,9 @@ interface InkPrefs {
   setShape: (s: Shape) => void;
   setStraighten: (v: boolean) => void;
   setMode: (m: InkMode) => void;
+  setFreeColor: (slot: number, c: MarkColor) => void;
+  setTajwidCounts: (v: boolean) => void;
+  setLongPress: (v: boolean) => void;
   setUsageColor: (u: InkUsage, c: MarkColor) => void;
 }
 
@@ -24,11 +33,17 @@ export const useInkPrefs = create<InkPrefs>()(
     (set) => ({
       mode: DEFAULT_MODE,
       usage: DEFAULT_USAGE,
+      free: DEFAULT_FREE,
+      tajwidCounts: false,
+      longPress: true,
       shape: DEFAULT_SHAPE,
       straighten: true,
       setShape: (shape) => set({ shape }),
       setStraighten: (straighten) => set({ straighten }),
       setMode: (mode) => set({ mode }),
+      setFreeColor: (slot, c) => set((s) => ({ free: s.free.map((x, i) => (i === slot ? c : x)) })),
+      setTajwidCounts: (tajwidCounts) => set({ tajwidCounts }),
+      setLongPress: (longPress) => set({ longPress }),
       setUsageColor: (u, c) => set((s) => ({ usage: { ...s.usage, [u]: c } })),
     }),
     { name: 'qt:ink-mode', version: 1 }

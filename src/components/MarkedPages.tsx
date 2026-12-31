@@ -15,12 +15,12 @@ const LIMIT = 8;
 /** Follow-up of the stylet marks: the pages with the most errors first. */
 export default function MarkedPages({ className }: { className: string }) {
   const marks = useMarksStore((s) => s.marks);
-  const { mode, usage } = useInkPrefs();
+  const { mode, usage, tajwidCounts } = useInkPrefs();
   const [mounted, setMounted] = useState(false);
   const [all, setAll] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
-  const counts = (color: string | undefined) => countsAsFault(color as MarkColor, mode, usage);
+  const counts = (color: string | undefined) => countsAsFault(color as MarkColor, mode, usage, tajwidCounts);
   const surahOf = (strokes: Stroke[], page: number) =>
     strokes.find((s) => s.surah)?.surah ?? Number(strokes.find((s) => s.words?.length)?.words?.[0].split(':')[0]) ?? SURAHS.filter((x) => x.pageStart <= page).slice(-1)[0]?.number ?? 0;
   /** mastery of the words marked on a page, when some strokes are anchored */

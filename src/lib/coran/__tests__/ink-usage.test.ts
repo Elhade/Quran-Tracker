@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { MARK_COLORS, MARK_KEYS } from '@/store/useMarksStore';
 import { DEFAULT_USAGE, usageOf, countsAsFault, duplicateUses, paletteFor, parseMode } from '../ink-usage';
 
 describe('ink usage', () => {
@@ -25,5 +26,11 @@ describe('ink usage', () => {
     expect(paletteFor('usage', DEFAULT_USAGE, ['rouge', 'vert']).map((p) => p.label)).toEqual(['Oublié', 'Prononc.', 'Harakat', 'Tajwid']);
     expect(paletteFor('libre', DEFAULT_USAGE, ['rouge', 'vert'])).toHaveLength(2);
     expect(parseMode('x')).toBe('libre');
+  });
+
+  it('offers a palette of 32 distinct colours, old keys included', () => {
+    expect(MARK_COLORS).toHaveLength(32);
+    expect(new Set(MARK_KEYS).size).toBe(32);
+    for (const k of ['rouge', 'orange', 'vert', 'bleu', 'violet', 'noir', 'jaune']) expect(MARK_KEYS).toContain(k);
   });
 });

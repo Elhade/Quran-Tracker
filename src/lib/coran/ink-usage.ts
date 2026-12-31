@@ -14,15 +14,18 @@ export const INK_USAGES: { key: InkUsage; label: string; short: string; counts: 
 
 export const DEFAULT_USAGE: UsageMap = { oublie: 'rouge', prononciation: 'orange', harakat: 'jaune', tajwid: 'violet' };
 export const DEFAULT_MODE: InkMode = 'libre';
+/** Free mode: the five colours chosen by the user in the palette (spec V4 § 3.1). */
+export const FREE_SLOTS = 5;
+export const DEFAULT_FREE: MarkColor[] = ['rouge', 'orange', 'vert', 'bleu', 'violet'];
 
 /** Use of a colour in usage mode; undefined = « sans catégorie » (green, blue, ink by default). */
 export function usageOf(color: MarkColor, map: UsageMap): InkUsage | undefined {
   return INK_USAGES.find((u) => map[u.key] === color)?.key;
 }
 
-/** Colours offered by the pen: the four uses in usage mode, every ink (six + yellow) in free mode. */
-export function paletteFor(mode: InkMode, map: UsageMap, all: MarkColor[]): { color: MarkColor; label?: string }[] {
-  return mode === 'usage' ? INK_USAGES.map((u) => ({ color: map[u.key], label: u.short })) : all.map((color) => ({ color }));
+/** Colours offered by the pen: the four uses in usage mode, the five free colours in free mode. */
+export function paletteFor(mode: InkMode, map: UsageMap, free: MarkColor[]): { color: MarkColor; label?: string }[] {
+  return mode === 'usage' ? INK_USAGES.map((u) => ({ color: map[u.key], label: u.short })) : free.map((color) => ({ color }));
 }
 
 /**

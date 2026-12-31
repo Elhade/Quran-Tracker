@@ -3,7 +3,7 @@
 export interface WordRect { id: string; left: number; top: number; width: number; height: number }
 
 /** Share of the line height within which a stroke is taken to touch a word. */
-export const TOUCH_RATIO = 0.4;
+export const TOUCH_RATIO = 0.25;
 
 /** Distance from a point to a rectangle (0 inside). */
 export function rectDistance(r: WordRect, x: number, y: number): number {
@@ -25,7 +25,7 @@ function sample(p: number[], step: number): [number, number][] {
   return out;
 }
 
-/** Ids of the words a stroke touches (distance from the path to the word box ≤ 40 % of its height), in the order of `rects`. A stroke touching none stays a free stroke. */
+/** Ids of the words a stroke touches (distance from the path to the word box ≤ 25 % of its height), in the order of `rects`. A stroke touching none stays a free stroke. */
 export function strokeWords(points: number[], rects: WordRect[]): string[] {
   if (!rects.length) return [];
   const minH = Math.min(...rects.map((r) => r.height));

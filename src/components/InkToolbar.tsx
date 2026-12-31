@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { Check, Eraser, Eye, EyeOff, FileX2, Trash2, Undo2 } from 'lucide-react';
-import { useMarksStore, marksOfSurah, markColor, MARK_COLORS } from '@/store/useMarksStore';
+import { X, Eraser, Eye, EyeOff, FileX2, Trash2, Undo2 } from 'lucide-react';
+import { useMarksStore, marksOfSurah, markColor, markLabel } from '@/store/useMarksStore';
 import { SURAHS } from '@/data/quran/quran-structure';
 import { BRAND, BRAND_INK } from './AppShell';
 import ConfirmModal from './ConfirmModal';
@@ -31,8 +31,8 @@ export default function InkToolbar({ page, tool, setTool }: Props) {
   // every surah of the page can be erased on its own
   const onPage = SURAHS.filter((sr) => page >= sr.pageStart && page <= sr.pageEnd).map((sr) => ({ sr, ...marksOfSurah(marks, sr.number) }));
   const off = 'bg-surface border-line-soft';
-  const { mode, usage } = useInkPrefs();
-  const palette = paletteFor(mode, usage, MARK_COLORS.map((c) => c.key));
+  const { mode, usage, free } = useInkPrefs();
+  const palette = paletteFor(mode, usage, free);
 
   return (
     <div role="toolbar" aria-label="Stylet" className="fixed inset-x-0 bottom-0 z-50 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-canvas border-t border-line-soft shadow-[0_-6px_20px_rgba(0,0,0,0.08)] lg:left-[244px]">
@@ -42,7 +42,7 @@ export default function InkToolbar({ page, tool, setTool }: Props) {
         {palette.map(({ color, label }) => (
           <button
             key={color} onClick={() => setTool(color)} aria-pressed={tool === color}
-            aria-label={label ?? MARK_COLORS.find((c) => c.key === color)?.label}
+            aria-label={label ?? markLabel(color)}
             className={`${btn} bg-surface flex-1 !min-w-0 !px-0 flex-col !gap-0`} style={{ borderColor: tool === color ? markColor(color) : 'rgb(var(--qt-line-soft))', borderWidth: tool === color ? 2 : 1 }}
           >
             <span className={`rounded-full shrink-0 ${tool === color ? 'w-5 h-5' : 'w-3.5 h-3.5'}`} style={{ background: markColor(color) }} />
@@ -61,8 +61,8 @@ export default function InkToolbar({ page, tool, setTool }: Props) {
         <button onClick={() => remove(page, [strokes[strokes.length - 1].id])} disabled={!strokes.length} aria-label="Annuler le dernier trait" className={`${btn} flex-1 ${off}`}>
           <Undo2 size={18} />
         </button>
-        <button onClick={() => setTool(null)} className={`${btn} flex-1 text-on-brand`} style={{ background: BRAND, borderColor: BRAND }}>
-          <Check size={18} /> OK
+        <button onClick={() => setTool(null)} aria-label="Fermer le stylet" className={`${btn} flex-1 text-on-brand`} style={{ background: BRAND, borderColor: BRAND }}>
+          <X size={20} />
         </button>
       </div>
       {/* second level of the eraser: its own row, once there are enough strokes to make it worthwhile */}

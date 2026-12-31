@@ -648,3 +648,11 @@ Ordre conseillé : **QT4-02 → QT4-01** (les bugs) ; en parallèle **QT4-03 →
 | Q14 | Un verset entier annoté compte-t-il pour tous ses mots ? | **Répondue : tous ses mots** (§ 3.8). |
 | Q15 | Accepter une mise en page Warch en flux justifié (pas 15 rangées exactes) ? | **Ouverte** : aucune donnée de coupe de ligne Warch n'existe ; mesurer les glyphes pour deviner les coupes n'est pas fiable. Proposition : flux justifié en V4 (§ 4.7). |
 | Q16 | **Répondue** : fidélité maximale (mise en page, alignement, ponctuation). Voir § 4.6 bis. | Données de type de ligne ; moteur Glyphes principal |
+
+## Corrections QT4-17 (validées par l'utilisateur)
+
+- Couleurs : palette de 32 couleurs (planche 3 et planche web 7), 5 couleurs libres au choix, une couleur par usage, « Compter le tajwid comme faute » et « Appui long pour annoter un mot » dans Paramètres › Annotations.
+- Stylet : ✕ « Fermer le stylet » à la place de « OK » ; seuil de contact des mots 25 % de la hauteur de ligne (au lieu de 40 %) ; aperçu bleu des mots touchés pendant le tracé. Non fait : précision à la lettre.
+- Micro : bouton rond flottant déplaçable, toujours visible dans le Coran.
+- Navigation : la page Profil disparaît ; onglet Favoris, entrée Nous écrire ; Paramètres › carte « Profs et élèves » (Mes profs en fenêtre, Devenir prof / Mes élèves en page).
+
