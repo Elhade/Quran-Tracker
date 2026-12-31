@@ -9,6 +9,7 @@ import ReadingPlanSheet from '@/components/ReadingPlanSheet';
 import Toast, { useToast } from '@/components/Toast';
 import QuranPage from '@/components/QuranPage';
 import ZoomFrame from '@/components/ZoomFrame';
+import { setWaqfEdition, useWaqfEdition } from '@/lib/coran/waqf-edition';
 import { clampZoom, fitZoom, keyDirection, nearestStep, parseStoredZoom, stepLabel, stepsFor } from '@/lib/coran/zoom';
 import InkLayer, { type Tool } from '@/components/InkLayer';
 import InkToolbar, { MarksToggle } from '@/components/InkToolbar';
@@ -70,6 +71,7 @@ export default function CoranPage() {
   const [hidden, setHidden] = useState(false);
   useEffect(() => { setHidden(localStorage.getItem(HIDE_KEY) === '1'); }, []);
   const toggleHidden = () => setHidden((h) => { localStorage.setItem(HIDE_KEY, h ? '0' : '1'); return !h; });
+  const waqf = useWaqfEdition();
   const dark = useIsDark();
   const [pageMode, setPageMode] = useState<'nuit' | 'papier'>('nuit');
   const [nightOk, setNightOk] = useState(true);
@@ -388,6 +390,23 @@ export default function CoranPage() {
                     ))}
                   </div>
                   <button aria-label="Agrandir le texte" disabled={stepIdx === steps.length - 1} onClick={() => changeZoom(1)} className={panelBtn}><ZoomIn size={18} style={{ color: BRAND_INK }} aria-hidden /></button>
+                </div>
+
+                <div className="mt-4">
+                  <div className="text-[13px] font-bold text-ink mb-2">Signes d’arrêt</div>
+                  <div role="group" aria-label="Signes d’arrêt" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-sunken">
+                    {([['1405', '1405 H (défaut)'], ['1441', '1441 H']] as const).map(([key, label]) => (
+                      <button
+                        key={key} type="button" aria-pressed={waqf === key} onClick={() => setWaqfEdition(key)}
+                        className={`min-h-[44px] px-2 rounded-lg text-[13px] font-semibold ${waqf === key ? 'bg-surface text-ink dark:bg-line' : 'text-ink-3'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[12px] text-ink-3">
+                    {waqf === '1405' ? 'Signes de pause du mushaf 1405 H, avec les couleurs du tajwid.' : 'Signes de pause de l’édition 1441 H, tels que dans la police.'}
+                  </p>
                 </div>
 
                 {reading && (

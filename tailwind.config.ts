@@ -62,6 +62,7 @@ const config: Config = {
         'page-ink': 'rgb(var(--qt-page-ink) / <alpha-value>)',
         'page-frame': 'rgb(var(--qt-page-frame) / <alpha-value>)',
         'page-accent': 'rgb(var(--qt-page-accent) / <alpha-value>)',
+        'page-cartouche': 'rgb(var(--qt-page-cartouche) / <alpha-value>)',
         scrim: 'rgb(var(--qt-scrim) / var(--qt-scrim-alpha))',
         mk: {
           rouge: 'rgb(var(--qt-mk-rouge) / <alpha-value>)',
