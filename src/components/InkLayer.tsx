@@ -10,6 +10,7 @@ import { useNotesStore } from '@/store/useNotesStore';
 import { notesOf } from '@/lib/coran/notes';
 import { Volume2 } from 'lucide-react';
 import AnnotateBubble from './AnnotateBubble';
+import { paletteFor } from '@/lib/coran/ink-usage';
 
 export type Tool = MarkColor | 'gomme';
 
@@ -211,7 +212,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
   const selIds = sel ? rects.slice(Math.min(sel.a, sel.b), Math.max(sel.a, sel.b) + 1).map((r) => r.id) : [];
   const selPieces = sel ? pieces('surligne', selIds, rectMap) : [];
   // preview: the words the stroke being drawn touches are highlighted before the finger is lifted
-  const liveWords = live && tool && tool !== 'gomme' && live.length > 3 ? strokeWords(live, rects) : [];
+  const liveWords = prefs.livePreview && live && tool && tool !== 'gomme' && live.length > 3 ? strokeWords(live, rects) : [];
   const livePieces = liveWords.length ? pieces('surligne', liveWords, rectMap) : [];
   const selBox = (() => {
     if (!sel?.done || !wrap.current || !selPieces.length) return null;
@@ -265,8 +266,11 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
         <AnnotateBubble
           box={selBox}
           onClose={() => setSel(null)}
-          canNote={selIds.some((w) => strokes?.some((s) => s.words?.includes(w)))}
-          onNote={() => { setNoteWord(selIds[0]); setSel(null); }}
+          onNote={() => {
+            // a note always sits on a marked word: without a mark yet, the first colour and the chosen form are applied first
+            if (!selIds.some((w) => strokes?.some((s) => s.words?.includes(w)))) commit(paletteFor(prefs.mode, prefs.usage, prefs.free)[0].color, prefs.shape, selIds);
+            setNoteWord(selIds[0]); setSel(null);
+          }}
           onColor={(c) => { commit(c, prefs.shape, selIds); setSel(null); }}
           onRemove={() => {
             const ids = new Set(selIds);
