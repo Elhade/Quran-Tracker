@@ -4,6 +4,7 @@ import { useRevisionStore } from '@/store/useRevisionStore';
 import { useReadLogStore } from '@/store/useReadLogStore';
 import { useMarksStore } from '@/store/useMarksStore';
 import { useBookmarksStore } from '@/store/useBookmarksStore';
+import { useSessionsStore } from '@/store/useSessionsStore';
 import { useReadingStore } from '@/store/useReadingStore';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -22,6 +23,7 @@ interface Snapshot {
   reading?: unknown;
   bookmarks?: unknown;
   favorites?: unknown;
+  sessions?: unknown;
   extras: Record<string, string>;
 }
 interface Meta { userId: string; at: string }
@@ -33,7 +35,7 @@ function snapshot(): Snapshot {
   const { items, levelDays, plan } = useRevisionStore.getState();
   const extras: Record<string, string> = {};
   EXTRA_KEYS.forEach((k) => { const v = localStorage.getItem(k); if (v !== null) extras[k] = v; });
-  return { v: 1, items, levelDays, plan, readLog: useReadLogStore.getState().log, marks: useMarksStore.getState().marks, reading: useReadingStore.getState().plans, bookmarks: useBookmarksStore.getState().bookmarks, favorites: useBookmarksStore.getState().favorites, extras };
+  return { v: 1, items, levelDays, plan, readLog: useReadLogStore.getState().log, marks: useMarksStore.getState().marks, reading: useReadingStore.getState().plans, bookmarks: useBookmarksStore.getState().bookmarks, favorites: useBookmarksStore.getState().favorites, sessions: useSessionsStore.getState().sessions, extras };
 }
 
 function applySnapshot(s: Snapshot) {
@@ -47,6 +49,7 @@ function applySnapshot(s: Snapshot) {
   if (s.marks) useMarksStore.setState({ marks: s.marks as never });
   // snapshots saved before reading programmes existed have no such key: keep the local plans
   if (Array.isArray(s.bookmarks)) useBookmarksStore.setState({ bookmarks: s.bookmarks as never });
+  if (Array.isArray(s.sessions)) useSessionsStore.setState({ sessions: s.sessions as never });
   if (Array.isArray(s.favorites)) useBookmarksStore.setState({ favorites: s.favorites as never });
   if (Array.isArray(s.reading)) useReadingStore.setState({ plans: s.reading as never });
 }
@@ -127,7 +130,8 @@ export async function startSync(uid: string): Promise<void> {
   const unsubMarks = useMarksStore.subscribe(onChange);
   const unsubReading = useReadingStore.subscribe(onChange);
   const unsubBookmarks = useBookmarksStore.subscribe(onChange);
-  unsubscribe = () => { unsubItems(); unsubLog(); unsubMarks(); unsubReading(); unsubBookmarks(); };
+  const unsubSessions = useSessionsStore.subscribe(onChange);
+  unsubscribe = () => { unsubItems(); unsubLog(); unsubMarks(); unsubReading(); unsubBookmarks(); unsubSessions(); };
   document.addEventListener('visibilitychange', onHide);
 }
 
