@@ -8,7 +8,7 @@ import { pieces, recognize, SHAPES, type Piece } from '@/lib/coran/recognize';
 import NoteSheet from './NoteSheet';
 import { useNotesStore } from '@/store/useNotesStore';
 import { notesOf } from '@/lib/coran/notes';
-import AnnotateBubble, { SHAPE_ICON } from './AnnotateBubble';
+import AnnotateBubble from './AnnotateBubble';
 
 export type Tool = MarkColor | 'gomme';
 
@@ -79,7 +79,6 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
   const [height, setHeight] = useState(1000);
   const [rects, setRects] = useState<WordRect[]>([]);
   const [live, setLive] = useState<number[] | null>(null);
-  const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
   const [sel, setSel] = useState<{ a: number; b: number; done: boolean } | null>(null);
   const points = useRef<number[] | null>(null);
   const pointer = useRef<number | null>(null);
@@ -128,11 +127,9 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
     if (hit.length) remove(page, hit);
   };
 
-  const commit = (color: MarkColor, shape: NonNullable<Stroke['shape']>, words: string[], text: string) => {
+  const commit = (color: MarkColor, shape: NonNullable<Stroke['shape']>, words: string[]) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     add(page, { id, color, points: [], date: todayISO(), surah: surahOfWord(words[0]), words, shape });
-    setNotice({ id, text });
-    window.setTimeout(() => setNotice((n) => (n?.id === id ? null : n)), 4000);
   };
 
   // ---- drawing (a tool is active) ----
@@ -163,7 +160,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
     if (!p || !tool || tool === 'gomme' || e.type === 'pointercancel') return;
     const r = prefs.straighten ? recognize(p, rects, prefs.shape, px()) : null;
     if (r) {
-      commit(tool, r.shape, r.words, `${SHAPE_ICON[r.shape].label} · ${r.words.length} mot${r.words.length > 1 ? 's' : ''}`);
+      commit(tool, r.shape, r.words);
     } else {
       add(page, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, color: tool, points: p, date: todayISO(), surah: surahAt(wrap.current!, p) });
     }
@@ -268,7 +265,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
           box={selBox}
           onClose={() => setSel(null)}
           onNote={() => { setNoteWord(selIds[0]); setSel(null); }}
-          onColor={(c) => { commit(c, prefs.shape, selIds, `${SHAPE_ICON[prefs.shape].label} · ${selIds.length} mot${selIds.length > 1 ? 's' : ''}`); setSel(null); }}
+          onColor={(c) => { commit(c, prefs.shape, selIds); setSel(null); }}
           onRemove={() => {
             const ids = new Set(selIds);
             const gone = (strokes ?? []).filter((s) => s.words?.some((w) => ids.has(w))).map((s) => s.id);
@@ -291,12 +288,6 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
         );
       })}
       <NoteSheet page={page} word={noteWord} onClose={() => setNoteWord(null)} />
-      {notice && (
-        <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-28 z-[58] rounded-full bg-ink text-canvas pl-4 pr-1 py-1 flex items-center gap-2 text-[14px] shadow-card-lg">
-          {notice.text}
-          <button onClick={() => { remove(page, [notice.id]); setNotice(null); }} className="min-h-[40px] px-3 rounded-full font-bold underline">Annuler</button>
-        </div>
-      )}
     </div>
   );
 }
