@@ -6,6 +6,8 @@ import {
 import { LAYOUT, surahHeaderGlyph } from '@/data/quran/layout';
 import { SURAHS } from '@/data/quran/surahs';
 import { useWaqfEdition } from '@/lib/coran/waqf-edition';
+import { useInkPrefs } from '@/store/useInkPrefs';
+import { markColor } from '@/store/useMarksStore';
 
 /** Height of a mushaf row, in em of the page font size (all 15 rows have the same height). */
 const ROW = 1.9;
@@ -73,6 +75,7 @@ export default function QuranPage({ page, onLoaded, hideText = false, night = fa
   const [bannerFont, setBannerFont] = useState(true);
   const [waqfFont, setWaqfFont] = useState(true);
   const edition = useWaqfEdition();
+  const headerColor = useInkPrefs((s) => s.headerColor);
   // verses the reader uncovered by tapping them while the text is hidden
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   useEffect(() => { setRevealed(new Set()); }, [page, hideText]);
@@ -167,7 +170,7 @@ export default function QuranPage({ page, onLoaded, hideText = false, night = fa
       } else {
         const surah = SURAHS.find((s) => s.number === -r);
         out.push(
-          <div key={i} data-surah={-r} style={rowBox} className="text-page-cartouche">
+          <div key={i} data-surah={-r} style={headerColor ? { ...rowBox, color: markColor(headerColor) } : rowBox} className="text-page-cartouche">
             {bannerFont ? (
               <span aria-label={`Sourate ${surah?.name ?? -r}`} style={{ fontFamily: SURAH_HEADER_FAMILY, fontSize: `${(29 / fontSize(page)).toFixed(2)}em`, lineHeight: 1, whiteSpace: 'nowrap' }}>{surahHeaderGlyph(-r)}</span>
             ) : (
