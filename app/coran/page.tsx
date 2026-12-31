@@ -8,6 +8,8 @@ import BottomSheet from '@/components/BottomSheet';
 import ReadingPlanSheet from '@/components/ReadingPlanSheet';
 import Toast, { useToast } from '@/components/Toast';
 import QuranPage from '@/components/QuranPage';
+import ZoomFrame from '@/components/ZoomFrame';
+import { clampZoom, fitZoom, keyDirection, nearestStep, parseStoredZoom, stepLabel, stepsFor } from '@/lib/coran/zoom';
 import InkLayer, { type Tool } from '@/components/InkLayer';
 import InkToolbar, { MarksToggle } from '@/components/InkToolbar';
 import InkFab from '@/components/InkFab';
@@ -40,8 +42,12 @@ const seenIn = (sess: Sessions[string] | undefined): number[] =>
   !sess || sess.date !== todayISO() ? [] : sess.pages ?? Object.keys(sess.ratings ?? {}).map(Number);
 
 const getSurahName = (n: number) => SURAHS.find((s) => s.number === n)?.name ?? '';
-const WIDTHS = [460, 560, 680, 800];
-const ZOOM_KEY = 'qt:coran-zoom';
+/** Width of the reading column; the zoom factor multiplies it (spec V4 § 4.1). */
+const COLUMN = 720;
+/** Space taken around the page on the web (title, controls, page navigation), for the « Ajusté » step. */
+const CHROME = 260;
+// the old key stored an index into absolute widths: a new key holds the zoom factor
+const ZOOM_KEY = 'qt:coran-zoom-v4';
 const LAST_KEY = 'qt:coran-last-page';
 const HIDE_KEY = 'qt:coran-hide';
 /** « nuit » (palette sombre de la police) ou « papier » ; ne compte qu'en thème sombre. */
@@ -75,9 +81,34 @@ export default function CoranPage() {
   // the page follows the theme: light page in the light theme, night page in the dark theme unless « Papier » is chosen
   const night = dark && pageMode === 'nuit' && nightOk;
   const pageClass = night ? 'night' : 'paper';
-  const [zoom, setZoom] = useState(2);
-  useEffect(() => { const z = Number(localStorage.getItem(ZOOM_KEY)); if (z >= 0 && z < WIDTHS.length && localStorage.getItem(ZOOM_KEY)) setZoom(z); }, []);
-  const changeZoom = (d: number) => setZoom((z) => { const n = Math.min(WIDTHS.length - 1, Math.max(0, z + d)); localStorage.setItem(ZOOM_KEY, String(n)); return n; });
+  const [zoom, setZoomState] = useState(1);
+  const [fit, setFit] = useState<number | null>(null);
+  const fitSelected = useRef(false);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const steps = useMemo(() => stepsFor(fit), [fit]);
+  const stepIdx = nearestStep(zoom, steps);
+  const minZoom = fit ?? 1;
+  const setZoom = (z: number) => {
+    const n = clampZoom(z, minZoom);
+    fitSelected.current = fit != null && Math.abs(n - fit) < 0.005;
+    setZoomState(n);
+    localStorage.setItem(ZOOM_KEY, String(n));
+  };
+  useEffect(() => { const z = parseStoredZoom(localStorage.getItem(ZOOM_KEY)); if (z) setZoomState(z); }, []);
+  // « Ajusté » (web): the page whose height fits the window; recomputed when the window is resized
+  useEffect(() => {
+    const measure = () => {
+      const col = columnRef.current;
+      const f = col && window.innerWidth >= 1024 ? fitZoom(col.clientWidth, window.innerHeight, CHROME) : null;
+      setFit(f);
+      if (f != null && fitSelected.current) setZoomState(f);
+      else if (f == null) setZoomState((z) => clampZoom(z));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  const changeZoom = (d: number) => setZoom(steps[Math.min(steps.length - 1, Math.max(0, stepIdx + d))]);
   const { items, markRevised } = useRevisionStore();
   const [itemId, setItemId] = useState<string | null>(null);
   // Reading mode (programme de lecture): separate from revision, it never touches the revision items
@@ -177,6 +208,19 @@ export default function CoranPage() {
   }, [page, itemId, lectureId]);
 
   const go = (n: number) => { setMeta(null); setPage(clampPage(n)); };
+  // mushaf order (right → left): « next » opens the following page, as the arrow on the left does
+  const turn = (dir: 'next' | 'prev') => { if (page != null) go(dir === 'next' ? page + 1 : page - 1); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      const dir = keyDirection(e.key);
+      if (dir) { e.preventDefault(); turn(dir); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
 
   const startLecture = (planId: string) => {
     const p = useReadingStore.getState().plans.find((x) => x.id === planId);
@@ -287,7 +331,7 @@ export default function CoranPage() {
 
   return (
     <AppShell>
-      <div className={`mx-auto w-full ${tool ? 'pb-44' : ''}`} style={{ maxWidth: WIDTHS[zoom] }}>
+      <div ref={columnRef} className={`mx-auto w-full ${tool ? 'pb-44' : ''}`} style={{ maxWidth: COLUMN }}>
         {modeBanner}
         <div className="flex items-start justify-between gap-3 mb-3 min-h-[52px]">
           <div>
@@ -329,13 +373,21 @@ export default function CoranPage() {
                 role="dialog" aria-label="Affichage de la page"
                 className={`absolute right-0 top-full mt-2 z-30 w-[288px] max-w-[calc(100vw-2.5rem)] rounded-2xl bg-surface border border-line shadow-float p-4 origin-top-right transition duration-150 motion-reduce:transition-none ${aaShown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}
               >
-                <div className="text-[13px] font-bold text-ink mb-2">Taille du texte</div>
-                <div className="flex items-center gap-3">
-                  <button aria-label="Réduire le texte" disabled={zoom === 0} onClick={() => changeZoom(-1)} className={panelBtn}><ZoomOut size={18} style={{ color: BRAND_INK }} aria-hidden /></button>
-                  <div className="flex-1 flex gap-1" role="img" aria-label={`Taille ${zoom + 1} sur ${WIDTHS.length}`}>
-                    {WIDTHS.map((_, k) => <span key={k} className={`h-1.5 flex-1 rounded-full ${k <= zoom ? 'bg-brand' : 'bg-sunken'}`} />)}
+                <div className="flex items-baseline justify-between mb-2">
+                  <div className="text-[13px] font-bold text-ink">Taille du texte</div>
+                  <b className="text-[13px]" style={{ color: BRAND_INK }}>{fit != null && stepIdx === 0 ? 'Ajusté' : stepLabel(zoom)}</b>
+                </div>
+                <div className="flex items-start gap-2">
+                  <button aria-label="Réduire le texte" disabled={stepIdx === 0} onClick={() => changeZoom(-1)} className={panelBtn}><ZoomOut size={18} style={{ color: BRAND_INK }} aria-hidden /></button>
+                  <div className="flex-1 flex gap-1" role="group" aria-label="Taille du texte">
+                    {steps.map((z, k) => (
+                      <button key={k} type="button" aria-pressed={k === stepIdx} aria-label={fit != null && k === 0 ? 'Page ajustée à la fenêtre' : stepLabel(z)} onClick={() => setZoom(z)} className="flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-1">
+                        <span className={`h-1.5 w-full rounded-full ${k <= stepIdx ? 'bg-brand' : 'bg-sunken'}`} />
+                        <span className={`text-[10px] tabular-nums ${k === stepIdx ? 'font-bold text-ink' : 'text-ink-3'}`}>{fit != null && k === 0 ? 'Ajusté' : Math.round(z * 100)}</span>
+                      </button>
+                    ))}
                   </div>
-                  <button aria-label="Agrandir le texte" disabled={zoom === WIDTHS.length - 1} onClick={() => changeZoom(1)} className={panelBtn}><ZoomIn size={18} style={{ color: BRAND_INK }} aria-hidden /></button>
+                  <button aria-label="Agrandir le texte" disabled={stepIdx === steps.length - 1} onClick={() => changeZoom(1)} className={panelBtn}><ZoomIn size={18} style={{ color: BRAND_INK }} aria-hidden /></button>
                 </div>
 
                 {reading && (
@@ -388,13 +440,15 @@ export default function CoranPage() {
             )}
           </div>
         </div>
-        <div className={`${pageClass} bg-page text-page-ink rounded-2xl border border-page-frame px-1.5 sm:px-4 py-4 select-none`}>
-          {page != null && (
-            <InkLayer page={page} tool={tool} hidden={marksHidden}>
-              <QuranPage page={page} onLoaded={setMeta} hideText={reading && hidden} night={night} />
-            </InkLayer>
-          )}
-        </div>
+        <ZoomFrame zoom={zoom} minZoom={minZoom} setZoom={setZoom} gestures={!tool} onSwipe={turn}>
+          <div className={`${pageClass} bg-page text-page-ink rounded-2xl border border-page-frame px-1.5 sm:px-4 py-4 select-none`}>
+            {page != null && (
+              <InkLayer page={page} tool={tool} hidden={marksHidden}>
+                <QuranPage page={page} onLoaded={setMeta} hideText={reading && hidden} night={night} />
+              </InkLayer>
+            )}
+          </div>
+        </ZoomFrame>
 
         <div className="flex items-center justify-between mt-4">
           {/* sens de lecture du mushaf (droite → gauche) : la page suivante est à gauche */}
