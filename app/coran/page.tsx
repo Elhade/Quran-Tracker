@@ -14,6 +14,7 @@ import { Z_MIN, ZOOM_STEPS, clampZoom, fitZoom, keyDirection, nearestStep, parse
 import InkLayer, { type Tool } from '@/components/InkLayer';
 import InkToolbar, { MarksToggle } from '@/components/InkToolbar';
 import InkFab from '@/components/InkFab';
+import { HeaderColorPicker } from '@/components/HeaderColorCard';
 import { useMarksStore } from '@/store/useMarksStore';
 import { useBookmarksStore } from '@/store/useBookmarksStore';
 import { isFavorite } from '@/lib/coran/bookmarks';
@@ -465,6 +466,11 @@ export default function CoranPage() {
                     {waqf === '1405' ? 'Signes de pause du mushaf 1405 H, avec les couleurs du tajwid.' : 'Signes de pause de l’édition 1441 H, tels que dans la police.'}
                   </p>
                 </div>}
+
+                <div className="mt-5">
+                  <div className="text-[13px] font-bold text-ink mb-1">Cartouche des sourates</div>
+                  <HeaderColorPicker borderTop={false} />
+                </div>
 
                 {!studentLink && studentShared.length > 0 && (
                   <div className="mt-5">

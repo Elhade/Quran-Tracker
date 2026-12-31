@@ -7,6 +7,7 @@ import NumberField from '@/components/NumberField';
 import MarksCard from '@/components/MarksCard';
 import InkPrefsCard from '@/components/InkPrefsCard';
 import TeachersCard from '@/components/TeachersCard';
+import HeaderColorCard from '@/components/HeaderColorCard';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRevisionStore } from '@/store/useRevisionStore';
@@ -215,6 +216,7 @@ export default function ParametresPage() {
           </section>
 
           <InkPrefsCard className={card} />
+          <HeaderColorCard className={card} />
           <MarksCard className={card} />
           <TeachersCard className={card} />
           <AboutCard className={card} />

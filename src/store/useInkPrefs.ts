@@ -16,6 +16,8 @@ interface InkPrefs {
   longPress: boolean;
   /** highlight the words a stroke touches while it is being drawn */
   livePreview: boolean;
+  /** colour of the surah banner above the basmala; null = the page's own gold */
+  headerColor: MarkColor | null;
   /** form given to straight strokes and scribbles (loops are always round or square) */
   shape: Shape;
   /** replace a recognised stroke by a clean annotation; off = the raw stroke is kept */
@@ -27,6 +29,7 @@ interface InkPrefs {
   setTajwidCounts: (v: boolean) => void;
   setLongPress: (v: boolean) => void;
   setLivePreview: (v: boolean) => void;
+  setHeaderColor: (c: MarkColor | null) => void;
   setUsageColor: (u: InkUsage, c: MarkColor) => void;
 }
 
@@ -40,6 +43,7 @@ export const useInkPrefs = create<InkPrefs>()(
       tajwidCounts: false,
       longPress: true,
       livePreview: true,
+      headerColor: null,
       shape: DEFAULT_SHAPE,
       straighten: true,
       setShape: (shape) => set({ shape }),
@@ -49,6 +53,7 @@ export const useInkPrefs = create<InkPrefs>()(
       setTajwidCounts: (tajwidCounts) => set({ tajwidCounts }),
       setLongPress: (longPress) => set({ longPress }),
       setLivePreview: (livePreview) => set({ livePreview }),
+      setHeaderColor: (headerColor) => set({ headerColor }),
       setUsageColor: (u, c) => set((s) => ({ usage: { ...s.usage, [u]: c } })),
     }),
     { name: 'qt:ink-mode', version: 1 }

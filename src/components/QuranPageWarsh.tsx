@@ -4,6 +4,8 @@ import { loadPage, loadPageFont, loadSurahHeaderFont, fontFamily, SURAH_HEADER_F
 import { loadWarshFont, loadWarshIndex, loadWarshPage, warshFamily, warshJuz, warshMeta, warshWordId, type WarshPage } from '@/lib/quran/warsh';
 import { surahHeaderGlyph } from '@/data/quran/layout';
 import { SURAHS } from '@/data/quran/surahs';
+import { useInkPrefs } from '@/store/useInkPrefs';
+import { markColor } from '@/store/useMarksStore';
 
 /** Surahs that open without a basmala (Al-Fatiha has it as a verse in Hafs; At-Tawba has none). */
 const NO_BASMALA = new Set([1, 9]);
@@ -13,6 +15,7 @@ const NO_BASMALA = new Set([1, 9]);
  * Surah banners use the KFGQPC Surah Header font; the basmala reuses the Hafs glyphs of the Fatiha, as the Warsh data has none.
  */
 export default function QuranPageWarsh({ page, onLoaded, hideText = false }: { page: number; onLoaded?: (p: QpcPage) => void; hideText?: boolean }) {
+  const headerColor = useInkPrefs((st) => st.headerColor);
   const [data, setData] = useState<WarshPage | null>(null);
   const [basmala, setBasmala] = useState<QpcWord[]>([]);
   const [bannerFont, setBannerFont] = useState(true);
@@ -66,7 +69,7 @@ export default function QuranPageWarsh({ page, onLoaded, hideText = false }: { p
         {blocks.map((b, i) => (
           <div key={i}>
             {b.start != null && (
-              <div data-surah={b.start} className="text-page-cartouche" style={{ height: '1.9em', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div data-surah={b.start} className="text-page-cartouche" style={{ height: '1.9em', display: 'flex', alignItems: 'center', justifyContent: 'center', color: headerColor ? markColor(headerColor) : undefined }}>
                 {bannerFont
                   ? <span aria-label={`Sourate ${SURAHS.find((s) => s.number === b.start)?.name}`} style={{ fontFamily: SURAH_HEADER_FAMILY, fontSize: `${(29 / 6).toFixed(2)}em`, lineHeight: 1, whiteSpace: 'nowrap' }}>{surahHeaderGlyph(b.start)}</span>
                   : <span className="font-bold" style={{ fontSize: '0.8em' }}>سورة {SURAHS.find((s) => s.number === b.start)?.arabicName}</span>}
