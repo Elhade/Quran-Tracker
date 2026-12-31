@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
+import { Bookmark, BookOpen, Mic, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
 import AppShell, { BRAND, BRAND_INK } from '@/components/AppShell';
 import BottomSheet from '@/components/BottomSheet';
 import ReadingPlanSheet from '@/components/ReadingPlanSheet';
@@ -17,6 +17,7 @@ import InkFab from '@/components/InkFab';
 import { useMarksStore } from '@/store/useMarksStore';
 import { useBookmarksStore } from '@/store/useBookmarksStore';
 import { isFavorite } from '@/lib/coran/bookmarks';
+import PageAudioSheet, { usePeers } from '@/components/PageAudioSheet';
 import { useSessionTracker } from '@/lib/coran/use-session-tracker';
 import { clampPage, TOTAL_PAGES, supportsNightPalette, type QpcPage } from '@/lib/quran/qpc';
 import { useIsDark } from '@/lib/useIsDark';
@@ -124,6 +125,8 @@ export default function CoranPage() {
   const { toast, show: showToast, hide: hideToast } = useToast();
   const [picker, setPicker] = useState(false);
   const [aa, setAa] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const peers = usePeers();
   const [planSheet, setPlanSheet] = useState(false);
   const aaRef = useRef<HTMLDivElement>(null);
   const aaButton = useRef<HTMLButtonElement>(null);
@@ -386,6 +389,11 @@ export default function CoranPage() {
               </button>
             );
           })()}
+          {peers.length > 0 && (
+            <button type="button" onClick={() => setAudioOpen(true)} aria-label="Audio de la page" className="w-11 h-11 rounded-lg bg-surface border border-line-soft flex items-center justify-center" style={{ color: BRAND_INK }}>
+              <Mic size={18} />
+            </button>
+          )}
           {strokeCount > 0 && <MarksToggle hidden={marksHidden} setHidden={setMarksHidden} />}
           <div ref={aaRef} className="relative">
             <button
@@ -551,6 +559,7 @@ export default function CoranPage() {
         </>
       )}
 
+      {page != null && <PageAudioSheet open={audioOpen} page={page} onClose={() => setAudioOpen(false)} />}
       <BottomSheet open={picker} title="Sourate, juz, page" onClose={() => setPicker(false)}>
         <div className="overflow-y-auto px-5 pb-6 space-y-4">
           <label className="block">
