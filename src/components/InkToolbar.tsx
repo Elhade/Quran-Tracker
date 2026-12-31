@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { X, Eraser, Eye, EyeOff, FileX2, Trash2, Undo2 } from 'lucide-react';
+import ColorChip from './ColorChip';
 import { useMarksStore, marksOfSurah, markColor, markLabel } from '@/store/useMarksStore';
 import { SURAHS } from '@/data/quran/quran-structure';
 import { BRAND, BRAND_INK } from './AppShell';
@@ -40,14 +41,7 @@ export default function InkToolbar({ page, tool, setTool }: Props) {
       {/* row 1: colours; row 2: eraser, bin, undo */}
       <div className="flex gap-1.5 w-full">
         {palette.map(({ color, label }) => (
-          <button
-            key={color} onClick={() => setTool(color)} aria-pressed={tool === color}
-            aria-label={label ?? markLabel(color)}
-            className={`${btn} bg-surface flex-1 !min-w-0 !px-0 flex-col !gap-0`} style={{ borderColor: tool === color ? markColor(color) : 'rgb(var(--qt-line-soft))', borderWidth: tool === color ? 2 : 1 }}
-          >
-            <span className={`rounded-full shrink-0 ${tool === color ? 'w-5 h-5' : 'w-3.5 h-3.5'}`} style={{ background: markColor(color) }} />
-            {label && <span className="text-[10px] font-medium leading-tight text-ink-3">{label}</span>}
-          </button>
+          <ColorChip key={color} color={color} label={label} aria={label ?? markLabel(color)} selected={tool === color} onClick={() => setTool(color)} />
         ))}
       </div>
       <ShapePicker className="w-full" />

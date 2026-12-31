@@ -282,6 +282,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
         <AnnotateBubble
           box={selBox}
           onClose={closeBubble}
+          current={applied?.color}
           canNote={!!applied || selIds.some((w) => strokes?.some((s) => s.words?.includes(w)))}
           onNote={() => { setNoteWord(selIds[0]); closeBubble(); }}
           onColor={(c) => applyMark(c, prefs.shape)}
