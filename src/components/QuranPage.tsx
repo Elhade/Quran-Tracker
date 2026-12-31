@@ -138,6 +138,7 @@ export default function QuranPage({ page, onLoaded, hideText = false, night = fa
       <span
         key={k}
         data-surah={w.verseKey.split(':')[0]}
+        data-w={w.id}
         onClick={hideText ? () => reveal(w.verseKey) : undefined}
         style={{ filter: hide ? 'blur(0.28em)' : undefined, cursor: hideText ? 'pointer' : undefined }}
       >

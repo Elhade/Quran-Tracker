@@ -33,6 +33,8 @@ Next.js 13 App Router PWA (French UI, name shown: **Quran Tracker**) for plannin
 
 **Riwaya and words** (`src/lib/quran/riwaya.ts`, tested): `Riwaya` (`hafs` default / `warsh`, key `qt:riwaya`, hook `useRiwaya` in `src/lib/coran/riwaya-pref.ts`), `pageKey(riwaya, page)` (`riwaya:page`, absent = hafs) and word ids `surah:verse:position` (`wordId`/`parseWordId`), specific to each riwaya. `QpcWord` carries `position` and `id`; the page cache key is `qt:qpc-v4:<riwaya>:<page>:v2` (old `qt:qpc-v4:<N>` entries are purged).
 
+**Word anchoring**: `QuranPage` puts `data-w="surah:verse:position"` on each word; `InkLayer` anchors every stroke to the words it touches (`Stroke.words`, pure rule in `src/lib/coran/stroke-words.ts`: distance ≤ 40 % of the line height) once the page is laid out. Points are kept (a stroke touching no word stays free); `useMarksStore` is version 2 (`riwaya` absent = hafs).
+
 **Quran text** (`src/lib/quran/qpc.ts`): QPC v4 colour-tajweed glyph fonts loaded per page from `verses.quran.foundation`, with verses fetched from the quran.com API (`verses/by_page`). Text needs network; it is the only online dependency. `src/components/QuranPage.tsx` renders a page; `app/coran/page.tsx` is the reader (opened from the daily programme with `?item=<id>`: « Page suivante » through the block, then « Valider la révision » on its last page calls `markRevised`; or with `?lecture=<planId>` for the reading programme). The header is one « Sourate · juz · page » line plus an « Aa » panel (zoom, hide verses, Nuit/Papier). In dark mode the page uses the font's built-in dark palette (« Nuit »), or stays light (« Papier »).
 
 **Static Quran structure** (`src/data/quran/`):

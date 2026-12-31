@@ -1,6 +1,7 @@
 'use client';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { Riwaya } from '@/lib/quran/riwaya';
 import { SURAHS } from '@/data/quran/surahs';
 
 export type MarkColor = 'rouge' | 'orange' | 'vert' | 'bleu' | 'violet' | 'noir';
@@ -26,11 +27,17 @@ export interface Stroke {
   date: string;
   /** surah it was drawn on (absent on the first strokes saved: they count for every surah of their page) */
   surah?: number;
+  /** words the stroke touches (« surah:verse:position »), set when the page is opened (spec V4 § 3.2). The points are never deleted: a stroke with no word stays a free stroke. */
+  words?: string[];
+  /** absent = hafs */
+  riwaya?: Riwaya;
 }
 
 interface MarksState {
   marks: Record<number, Stroke[]>;
   add: (page: number, stroke: Stroke) => void;
+  /** Record the words of strokes (idempotent: strokes already anchored are left alone). */
+  setWords: (page: number, words: Record<string, string[]>) => void;
   remove: (page: number, ids: string[]) => void;
   /** Erase every stroke of these pages. */
   clear: (pages: number[]) => void;
@@ -41,6 +48,12 @@ export const useMarksStore = create<MarksState>()(
     (set) => ({
       marks: {},
       add: (page, stroke) => set((s) => ({ marks: { ...s.marks, [page]: [...(s.marks[page] ?? []), stroke] } })),
+      setWords: (page, words) =>
+        set((s) => {
+          const list = s.marks[page];
+          if (!list?.some((m) => !m.words && words[m.id])) return s;
+          return { marks: { ...s.marks, [page]: list.map((m) => (!m.words && words[m.id] ? { ...m, words: words[m.id] } : m)) } };
+        }),
       remove: (page, ids) =>
         set((s) => {
           const left = (s.marks[page] ?? []).filter((m) => !ids.includes(m.id));
@@ -55,7 +68,12 @@ export const useMarksStore = create<MarksState>()(
           return { marks };
         }),
     }),
-    { name: 'qt:marks', version: 1 }
+    {
+      name: 'qt:marks',
+      version: 2,
+      // v1 → v2: nothing to rewrite, `riwaya` absent = hafs and `words` absent = not anchored yet
+      migrate: (state) => state as MarksState,
+    }
   )
 );
 
