@@ -49,4 +49,20 @@ describe('pieces', () => {
     expect(p).toHaveLength(2);
     expect(p[0]).toMatchObject({ x: 100, w: 220 });
   });
+
+  it('a line drawn between two text lines marks only the line it is closest to', () => {
+    const two: WordRect[] = [
+      ...[0, 1].map((i) => ({ id: `1:1:${i + 1}`, left: 100 + i * 120, top: 100, width: 100, height: 50 })),
+      ...[0, 1].map((i) => ({ id: `1:1:${i + 3}`, left: 100 + i * 120, top: 160, width: 100, height: 50 })),
+    ];
+    // y = 154 is 4 below the first line and 6 above the second
+    expect(recognize([100, 154, 320, 154], two)!.words).toEqual(['1:1:1', '1:1:2']);
+  });
+  it('a line covering only a sliver of a word does not mark it', () => {
+    expect(recognize([100, 160, 215, 160], rects)!.words).toEqual(['2:1:1']);
+  });
+  it('a tap just beside a word still marks the nearest one', () => {
+    expect(recognize([208, 125, 209, 126], rects)).toMatchObject({ words: ['2:1:1'] });
+    expect(recognize([208, 400, 209, 401], rects)).toBeNull();
+  });
 });

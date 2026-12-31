@@ -1,6 +1,6 @@
 // Recognition of a hand-drawn stroke (spec V4 § 3.4) and geometry of word annotations (§ 3.5). Pure, in thousandths of the page width.
 import type { WordRect } from './stroke-words';
-import { strokeWords } from './stroke-words';
+import { rectDistance, strokeWords } from './stroke-words';
 
 export type Shape = 'rond' | 'carre' | 'souligne' | 'surligne' | 'trait';
 export const SHAPES: Shape[] = ['rond', 'carre', 'souligne', 'surligne'];
@@ -67,6 +67,35 @@ export function loopShape(points: number[]): 'rond' | 'carre' {
   return hit / n >= 0.28 ? 'carre' : 'rond';
 }
 
+/** Share of a word's width a straight stroke must cover to mark it. */
+export const LINE_COVER = 0.4;
+/** A tap outside every word still marks the nearest one if it is within this share of the line height. */
+export const TAP_RATIO = 0.3;
+
+/**
+ * Words under a straight stroke: first the ONE text line it belongs to (the line whose boxes are vertically closest to the stroke,
+ * so an underline drawn between two lines never marks both), then the words of that line whose width it covers by at least `LINE_COVER`.
+ */
+export function lineWords(points: number[], rects: WordRect[]): string[] {
+  if (!rects.length || points.length < 4) return [];
+  const rows: WordRect[][] = [];
+  [...rects].sort((a, b) => a.top - b.top).forEach((r) => {
+    const row = rows.find((x) => Math.abs(x[0].top - r.top) < r.height * 0.5);
+    if (row) row.push(r); else rows.push([r]);
+  });
+  const top = (row: WordRect[]) => Math.min(...row.map((r) => r.top));
+  const bottom = (row: WordRect[]) => Math.max(...row.map((r) => r.top + r.height));
+  const ys = points.filter((_, i) => i % 2 === 1);
+  const meanY = ys.reduce((a, b) => a + b, 0) / ys.length;
+  const gap = (row: WordRect[]) => Math.max(top(row) - meanY, 0, meanY - bottom(row));
+  const row = rows.reduce((best, r) => (gap(r) < gap(best) ? r : best));
+  const h = row[0].height;
+  if (gap(row) > h * 0.6) return [];
+  const xs = points.filter((_, i) => i % 2 === 0);
+  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+  return row.filter((r) => Math.min(x1, r.left + r.width) - Math.max(x0, r.left) >= r.width * LINE_COVER).sort((a, b) => rects.indexOf(a) - rects.indexOf(b)).map((r) => r.id);
+}
+
 export interface Recognized { shape: Shape; words: string[]; gesture: Gesture }
 
 /** What a finished stroke means. null = not recognised: it stays a free stroke. */
@@ -78,11 +107,14 @@ export function recognize(points: number[], rects: WordRect[], chosen: Shape = D
   }
   if (g === 'appui') {
     const [x, y] = [points[0], points[1]];
-    const hit = rects.find((r) => x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height);
+    // the word under the finger, else the nearest one within a short distance
+    const near = rects.map((r) => ({ r, d: rectDistance(r, x, y) })).sort((a, b) => a.d - b.d)[0];
+    const hit = near && near.d <= near.r.height * TAP_RATIO ? near.r : undefined;
     return hit ? { shape: 'rond', words: [hit.id], gesture: g } : null;
   }
   if (g === 'trait' || g === 'gribouillis') {
-    const words = strokeWords(points, rects);
+    // a line marks the words of one text line it runs along; a scribble marks the words it really crosses
+    const words = g === 'trait' ? lineWords(points, rects) : strokeWords(points, rects, 0.08);
     return words.length ? { shape: chosen === 'rond' || chosen === 'carre' ? 'souligne' : chosen, words, gesture: g } : null;
   }
   return null;
