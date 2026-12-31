@@ -40,7 +40,6 @@ export default function InkPrefsCard({ className }: { className: string }) {
     </button>
   );
   return (
-    <>
       <section className={className}>
         <h2 className="text-[17px] font-bold mb-2">Annotations · couleurs</h2>
         <div className="flex gap-2" role="group" aria-label="Mode des couleurs">
@@ -86,12 +85,11 @@ export default function InkPrefsCard({ className }: { className: string }) {
             Deux fonctions ont la même couleur : elles seront difficiles à distinguer ({dup.map((k) => INK_USAGES.find((u) => u.key === k)!.short).join(', ')}).
           </p>
         )}
+        <div className="mt-3 pt-1 border-t border-line-soft">
+          <Switch on={straighten} label="Redresser mes tracés" onChange={setStraighten} />
+          <Switch on={longPress} label="Appui long pour annoter un mot" onChange={setLongPress} className="border-t border-line-soft" />
+          <p className="text-[12px] text-ink-3 pt-1.5">Une annotation est dessinée sous le texte : elle ne change jamais la couleur des lettres.</p>
+        </div>
       </section>
-      <section className={className}>
-        <Switch on={straighten} label="Redresser mes tracés" onChange={setStraighten} />
-        <Switch on={longPress} label="Appui long pour annoter un mot" onChange={setLongPress} className="border-t border-line-soft" />
-        <p className="text-[12px] text-ink-3 pt-1.5">Une annotation est dessinée sous le texte : elle ne change jamais la couleur des lettres.</p>
-      </section>
-    </>
   );
 }

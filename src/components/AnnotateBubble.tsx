@@ -19,7 +19,7 @@ export function ShapePicker({ className = '' }: { className?: string }) {
         return (
           <button key={s} role="radio" aria-checked={shape === s} aria-label={label} title={label} onClick={() => setShape(s)}
             className="w-11 h-11 rounded-lg border flex items-center justify-center"
-            style={shape === s ? { background: 'rgb(var(--qt-brand-tint))', borderColor: 'rgb(var(--qt-brand))' } : { borderColor: 'rgb(var(--qt-line-soft))' }}>
+            style={shape === s ? { background: 'rgb(var(--qt-brand))', borderColor: 'rgb(var(--qt-brand))', color: 'rgb(var(--qt-on-brand))' } : { borderColor: 'rgb(var(--qt-line))' }}>
             <Icon size={18} />
           </button>
         );

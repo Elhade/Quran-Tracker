@@ -231,7 +231,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
       case 'rond': return <ellipse key={key} cx={q.x + q.w / 2} cy={q.y + q.h / 2} rx={q.w / 2 + pad} ry={q.h * 0.5} fill="none" style={{ stroke: color }} strokeWidth={4} opacity={0.85} />;
       case 'carre': return <rect key={key} x={q.x - pad} y={q.y + q.h * 0.08} width={q.w + 2 * pad} height={q.h * 0.84} rx={10} fill="none" style={{ stroke: color }} strokeWidth={4} opacity={0.85} />;
       case 'souligne': return <line key={key} x1={q.x} x2={q.x + q.w} y1={q.y + q.h * 0.86} y2={q.y + q.h * 0.86} style={{ stroke: color }} strokeWidth={5} strokeLinecap="round" opacity={0.9} />;
-      default: return <rect key={key} x={q.x - 2} y={q.y + q.h * 0.12} width={q.w + 4} height={q.h * 0.76} rx={6} style={{ fill: color, mixBlendMode: 'multiply' }} opacity={0.3} />;
+      default: return <rect key={key} x={q.x - 2} y={q.y + q.h * 0.12} width={q.w + 4} height={q.h * 0.76} rx={6} style={{ fill: color, mixBlendMode: 'var(--qt-mk-blend)' as never }} opacity={0.4} />;
     }
   };
 
