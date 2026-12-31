@@ -35,3 +35,14 @@ export function HeaderColorPicker({ borderTop = true }: { borderTop?: boolean })
     </div>
   );
 }
+
+/** Settings: small card for the colour of the banner above the basmala (also reachable from the reader's « Aa » panel). */
+export default function HeaderColorCard({ className }: { className: string }) {
+  return (
+    <section className={className} aria-label="Cartouche des sourates">
+      <h2 className="text-[15px] font-bold">Cartouche des sourates</h2>
+      <p className="text-[12px] text-ink-3">En-tête avant la basmala</p>
+      <HeaderColorPicker borderTop={false} />
+    </section>
+  );
+}
