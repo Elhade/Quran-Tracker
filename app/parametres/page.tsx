@@ -63,6 +63,7 @@ function AboutCard({ className }: { className: string }) {
       <h2 className="text-[17px] font-bold mb-2">À propos</h2>
       <p className="text-[13px] text-ink-2">Texte et polices de page : King Fahd Glorious Quran Printing Complex (polices QPC v4, mushaf de Médine), servies par Quran Foundation ; versets et données : API quran.com ; cartouches de sourate : police « Surah Header » du Complexe. Application gratuite et non commerciale.</p>
       <p className="text-[12px] text-ink-3 mt-1">Les droits d’utilisation des polices du Complexe sont en cours de confirmation.</p>
+      <p className="text-[13px] font-semibold text-ink-2 mt-3">Quran Tracker · version {process.env.NEXT_PUBLIC_APP_VERSION}</p>
     </section>
   );
 }
@@ -116,29 +117,12 @@ export default function ParametresPage() {
       <PageTitle>Paramètres</PageTitle>
       {mounted && (
         <div className="space-y-6">
-        <Group id="compte" title="Compte et données" summary={user ? 'Connecté' : 'Non connecté'}>
-          <div className="grid gap-5 lg:grid-cols-2 items-stretch">
-          <AccountCard />
+        <Group id="affichage" title="Affichage" summary={'Thème et cartouche'}>
+          <div className="grid gap-5 lg:grid-cols-2 items-start">
+          <DisplayCard className={`${card}`} />
 
-          <MarksCard className={card} />
-          <TeachersCard className={card} />
-          <section className={card}>
-            <h2 className="text-[17px] font-bold mb-1">Données</h2>
-            <p className="text-[13px] text-ink-3 mb-4">{user ? 'Sauvegardées sur cet appareil et sur ton compte.' : 'Stockées uniquement sur cet appareil.'} {items.length} sourate{items.length > 1 ? 's' : ''} suivie{items.length > 1 ? 's' : ''}.</p>
-            <button
-              disabled={items.length === 0}
-              onClick={() => setWipe(true)}
-              className="px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-danger-line text-danger disabled:opacity-40"
-            >
-              Tout supprimer
-            </button>
-            {wipe && (
-              <ConfirmModal title="Tout supprimer ?" onClose={() => setWipe(false)} actions={[{ label: 'Supprimer les sourates', onConfirm: () => items.forEach((i) => removeItem(i.id)) }]}>
-                Les sourates suivies et leur historique de révision seront supprimés. Les traits du stylet sont conservés.
-              </ConfirmModal>
-            )}
-          </section>
-
+          {/* Ligne 1 : les deux réglages qui se complètent */}
+          <HeaderColorCard className="bg-surface rounded-2xl border border-line-soft px-5 py-3 shadow-card" />
           </div>
         </Group>
         <Group id="planification" title="Planification" summary={auto ? 'Semi-auto' : 'Manuel'}>
@@ -238,20 +222,37 @@ export default function ParametresPage() {
           {/* Ligne 2 : compte et données */}
           </div>
         </Group>
-        <Group id="affichage" title="Affichage" summary={'Thème et cartouche'}>
-          <div className="grid gap-5 lg:grid-cols-2 items-start">
-          <DisplayCard className={`${card}`} />
-
-          {/* Ligne 1 : les deux réglages qui se complètent */}
-          <HeaderColorCard className="bg-surface rounded-2xl border border-line-soft px-5 py-3 shadow-card" />
-          </div>
-        </Group>
         <Group id="annotations" title="Annotations" summary={'Couleurs et gestes du stylet'}>
           <div className="grid gap-5 lg:grid-cols-2 items-start">
           <InkPrefsCard className={card} />
           </div>
         </Group>
-        <Group id="apropos" title="À propos" summary={'Sources du texte et des polices'}>
+        <Group id="compte" title="Compte et données" summary={user ? 'Connecté' : 'Non connecté'}>
+          <div className="grid gap-5 lg:grid-cols-2 items-stretch">
+          <AccountCard />
+
+          <MarksCard className={card} />
+          <TeachersCard className={card} />
+          <section className={card}>
+            <h2 className="text-[17px] font-bold mb-1">Données</h2>
+            <p className="text-[13px] text-ink-3 mb-4">{user ? 'Sauvegardées sur cet appareil et sur ton compte.' : 'Stockées uniquement sur cet appareil.'} {items.length} sourate{items.length > 1 ? 's' : ''} suivie{items.length > 1 ? 's' : ''}.</p>
+            <button
+              disabled={items.length === 0}
+              onClick={() => setWipe(true)}
+              className="px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-danger-line text-danger disabled:opacity-40"
+            >
+              Tout supprimer
+            </button>
+            {wipe && (
+              <ConfirmModal title="Tout supprimer ?" onClose={() => setWipe(false)} actions={[{ label: 'Supprimer les sourates', onConfirm: () => items.forEach((i) => removeItem(i.id)) }]}>
+                Les sourates suivies et leur historique de révision seront supprimés. Les traits du stylet sont conservés.
+              </ConfirmModal>
+            )}
+          </section>
+
+          </div>
+        </Group>
+        <Group id="apropos" title="À propos" summary={`Version ${process.env.NEXT_PUBLIC_APP_VERSION}`}>
           <div className="grid gap-5 lg:grid-cols-2 items-start">
           <AboutCard className={card} />
           </div>
