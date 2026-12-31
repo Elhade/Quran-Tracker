@@ -577,8 +577,8 @@ Livraison par vagues : **V4.0** (P0 + P1) · **V4.1** (P2 hors partage) · **V4.
 ## 12. Git : un module = un ticket = une branche
 
 ### 12.1 Règles
-- **Branche d'intégration** : `feature/V4` (existe déjà). **Conséquence technique** : git refuse `feature/V4/<module>` (une branche ne peut pas être aussi un dossier). Les branches de ticket sont donc **`v4/<id>-<slug>`**.
-- **Une branche par ticket**, créée depuis l'état à jour de `feature/V4`, **fusionnée dans `feature/V4`** par PR (merge `--no-ff`, pour garder la trace du module). `main` ne reçoit que `feature/V4` complète, ou une vague (V4.0, V4.1…).
+- **Branche d'intégration** : `feature/v4-integration` (renommée de `feature/V4`, locale). **Conséquence technique** : git refuse qu'une branche soit aussi un dossier (`feature/v4` et `feature/v4/<module>`), et le dossier du projet ne distingue pas les majuscules des minuscules (`feature/V4` = `feature/v4`). L'intégration porte donc un nom hors du dossier `feature/v4/`. **Chaque branche de ticket est `feature/v4/<id>-<slug>`** (décision du propriétaire).
+- **Une branche par ticket**, créée depuis l'état à jour de `feature/v4-integration`, **fusionnée dans `feature/v4-integration`** par PR (merge `--no-ff`, pour garder la trace du module). `main` ne reçoit que l'intégration complète, ou une vague (V4.0, V4.1…).
 - **Commits** : style existant, en français (`feat(coran): …`, `fix(zoom): …`, `test(stats): …`), un commit = un changement lisible. Pas de commit qui touche deux modules.
 - **Un module ne modifie que son périmètre** (colonne « Fichiers »). Un besoin hors périmètre = nouveau ticket, ou une PR séparée vers le module concerné.
 - **Définition de « fait »** : critères du § 10 cochés, tests, `typecheck` + `lint` + `build` verts, entrée dans `CLAUDE.md` si l'architecture change.
@@ -588,30 +588,30 @@ Livraison par vagues : **V4.0** (P0 + P1) · **V4.1** (P2 hors partage) · **V4.
 
 | Ticket | Branche | Périmètre (fichiers) | Dépend de |
 |---|---|---|---|
-| QT4-00 | `v4/00-spec-maquettes` | `docs/design/v4/` | — |
-| QT4-01 | `v4/01-alignement-mushaf` | `QuranPage.tsx`, `qpc.ts`, `src/data/quran/layout.ts` généré (604 pages × 15 rangées, signe d'arrêt à part, 114 codes de cartouche), script de génération, polices `waqf.ttf` et `surah-header.ttf`, réglage `qt:waqf-edition` (§ 4.6 bis, 4.7) | — |
-| QT4-02 | `v4/02-zoom-gestes` | `app/coran/page.tsx` (zoom, balayage), nouveau `useZoom`/`usePageSwipe` | — |
-| QT4-03 | `v4/03-fondations-riwaya-mots` | `qpc.ts` (position, riwaya), cache, clés de stores | — |
-| QT4-04 | `v4/04-ancrage-mots` | `QuranPage.tsx` (`data-w`), `useMarksStore`, migration des traits | QT4-03 |
-| QT4-05 | `v4/05-couleurs-usage` | `useMarksStore` (`jaune`, `usage`), `globals.css`, Profil › Annotations | QT4-04 |
-| QT4-06 | `v4/06-annotations-style-forme` | `InkLayer`, `InkToolbar`, `InkFab`, appui long, redressement | QT4-04, QT4-05 |
-| QT4-07 | `v4/07-notes-mot` | `NoteBubble`, `useMarksStore`, transcription Whisper dans l'appareil (transformers.js, chargement paresseux du modèle, cache, repli `SpeechRecognition`, langue au choix dans Profil ; § 3.6, Q13) | QT4-04 |
-| QT4-08 | `v4/08-taux-difficulte` | `stats.ts`, `MarkedPages`, `progression` | QT4-04, QT4-05 |
-| QT4-09 | `v4/09-favoris-reperes` | `useBookmarksStore` (marque-pages auto + sourates favorites), `app/pages/` (carte « dernière lecture », rubans) | QT4-03 |
-| QT4-15 | `v4/15-stats-lecture-calendrier` | `useSessionsStore`, section « Calendrier » de `app/progression/`, détection de séance dans `/coran` | QT4-03 |
-| QT4-10 | `v4/10-contact` | `app/contact/`, migration `contact_messages` | — |
-| QT4-11 | `v4/11-relation-prof-eleve` | `teaching_links` + RLS, invitation, consentement, **élèves mineurs** (âge déclaré, e-mail du parent, confirmation par lien, retrait de l'accord = lien révoqué et audios supprimés ; § 7.1 bis, Q8) | QT4-04 |
-| QT4-12 | `v4/12-traces-partages` | `shared_annotations`, filtre auteur, tableau prof | QT4-06, QT4-11 |
-| QT4-13 | `v4/13-audio` | `audio_messages`, bucket, enregistreur, lecteur | QT4-11 |
-| QT4-14 | `v4/14-warch` | `qpc.ts`, sélecteur, polices Warsh par plage (chargement paresseux), flux justifié, masquage tajwid et signes d'arrêt en Warch, attribution (§ 4.7, 9) | QT4-03, QT4-01, **portail § 9.1** |
-| QT4-16 | `v4/16-navigation-profil` | `app/profil/` (sommaire), `app/mes-profs/`, entrées de `MobileMenu` et `AppShell` | QT4-09, QT4-10, QT4-11 |
+| QT4-00 | `feature/v4/00-spec-maquettes` | `docs/design/v4/` | — |
+| QT4-01 | `feature/v4/01-alignement-mushaf` | `QuranPage.tsx`, `qpc.ts`, `src/data/quran/layout.ts` généré (604 pages × 15 rangées, signe d'arrêt à part, 114 codes de cartouche), script de génération, polices `waqf.ttf` et `surah-header.ttf`, réglage `qt:waqf-edition` (§ 4.6 bis, 4.7) | — |
+| QT4-02 | `feature/v4/02-zoom-gestes` | `app/coran/page.tsx` (zoom, balayage), nouveau `useZoom`/`usePageSwipe` | — |
+| QT4-03 | `feature/v4/03-fondations-riwaya-mots` | `qpc.ts` (position, riwaya), cache, clés de stores | — |
+| QT4-04 | `feature/v4/04-ancrage-mots` | `QuranPage.tsx` (`data-w`), `useMarksStore`, migration des traits | QT4-03 |
+| QT4-05 | `feature/v4/05-couleurs-usage` | `useMarksStore` (`jaune`, `usage`), `globals.css`, Profil › Annotations | QT4-04 |
+| QT4-06 | `feature/v4/06-annotations-style-forme` | `InkLayer`, `InkToolbar`, `InkFab`, appui long, redressement | QT4-04, QT4-05 |
+| QT4-07 | `feature/v4/07-notes-mot` | `NoteBubble`, `useMarksStore`, transcription Whisper dans l'appareil (transformers.js, chargement paresseux du modèle, cache, repli `SpeechRecognition`, langue au choix dans Profil ; § 3.6, Q13) | QT4-04 |
+| QT4-08 | `feature/v4/08-taux-difficulte` | `stats.ts`, `MarkedPages`, `progression` | QT4-04, QT4-05 |
+| QT4-09 | `feature/v4/09-favoris-reperes` | `useBookmarksStore` (marque-pages auto + sourates favorites), `app/pages/` (carte « dernière lecture », rubans) | QT4-03 |
+| QT4-15 | `feature/v4/15-stats-lecture-calendrier` | `useSessionsStore`, section « Calendrier » de `app/progression/`, détection de séance dans `/coran` | QT4-03 |
+| QT4-10 | `feature/v4/10-contact` | `app/contact/`, migration `contact_messages` | — |
+| QT4-11 | `feature/v4/11-relation-prof-eleve` | `teaching_links` + RLS, invitation, consentement, **élèves mineurs** (âge déclaré, e-mail du parent, confirmation par lien, retrait de l'accord = lien révoqué et audios supprimés ; § 7.1 bis, Q8) | QT4-04 |
+| QT4-12 | `feature/v4/12-traces-partages` | `shared_annotations`, filtre auteur, tableau prof | QT4-06, QT4-11 |
+| QT4-13 | `feature/v4/13-audio` | `audio_messages`, bucket, enregistreur, lecteur | QT4-11 |
+| QT4-14 | `feature/v4/14-warch` | `qpc.ts`, sélecteur, polices Warsh par plage (chargement paresseux), flux justifié, masquage tajwid et signes d'arrêt en Warch, attribution (§ 4.7, 9) | QT4-03, QT4-01, **portail § 9.1** |
+| QT4-16 | `feature/v4/16-navigation-profil` | `app/profil/` (sommaire), `app/mes-profs/`, entrées de `MobileMenu` et `AppShell` | QT4-09, QT4-10, QT4-11 |
 
 Ordre conseillé : **QT4-02 → QT4-01** (les bugs) ; en parallèle **QT4-03 → QT4-04** ; puis 05, 08, 06, 07 ; 09 et 10 à tout moment ; 11 → 12 et 13 ; 14 en dernier ou en parallèle si le portail s'ouvre ; 16 après 09, 10, 11.
 
 ### 12.3 Mise en place (après validation, pas avant)
-1. Commiter ce dossier `docs/design/v4/` sur `v4/00-spec-maquettes`, fusionner dans `feature/V4`.
+1. Commiter ce dossier `docs/design/v4/` sur `feature/v4/00-spec-maquettes`, fusionner dans `feature/v4-integration`.
 2. Créer les branches **au fur et à mesure** (pas toutes d'un coup : elles deviendraient périmées).
-3. Pour chaque ticket, ouvrir une PR vers `feature/V4`. Pas de PR vers `main` avant la vague complète.
+3. Pour chaque ticket, ouvrir une PR vers `feature/v4-integration`. Pas de PR vers `main` avant la vague complète.
 
 ---
 
