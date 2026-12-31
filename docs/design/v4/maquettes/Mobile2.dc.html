@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Planche 2 – Aa, Mes pages, Calendrier (interactif)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Amiri+Quran&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202b}
+button{font-family:inherit;color:inherit}
+.bt{border:0;background:none;cursor:pointer;padding:0;font-size:inherit}
+.ph{position:relative;width:390px;height:800px;border-radius:36px;border:1px solid #cfc9b8;background:#f6f4ef;overflow:hidden;box-shadow:0 8px 30px rgba(20,32,43,.12)}
+.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:#eeebe3}
+.seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:#5f6a77;cursor:pointer}
+.seg button.on{background:#fff;color:#14202b;box-shadow:0 1px 2px rgba(20,32,43,.08)}
+.lbl{font-size:13px;font-weight:700;margin:12px 0 6px}
+.er{width:44px;height:44px;min-height:44px;padding:0;border-radius:8px;border:1px solid #e6e1d6;background:#fff;color:#a31d1d;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.er .ic-e{display:none}
+.er.on{background:#e6f1ec;border-color:#0f4a3a;color:#0f4a3a}
+.er.on .ic-t{display:none}
+.er.on .ic-e{display:inline}
+.ert{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:#fff;box-shadow:inset 0 0 0 1px #f4c9c6;color:#a31d1d;font-size:14px;font-weight:600;cursor:pointer}
+.erw{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #e6e1d6;background:#fff;color:#a31d1d;font-size:14px;font-weight:600;cursor:pointer}
+.nav{position:absolute;left:0;right:0;bottom:0;height:64px;background:#fff;border-top:1px solid #e1ddd3;display:flex;justify-content:space-around;align-items:center;font-size:12px;font-weight:600;color:#5f6a77}
+.nav b{background:#e6f1ec;color:#0f4a3a;padding:6px 12px;border-radius:99px}
+.hd{background:#0f4a3a;color:#fff;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+</style>
+</helmet>
+<div style="width:1400px;height:1000px;box-sizing:border-box;padding:40px 60px;background:#ece9e1;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h1 style="margin:0;font-size:26px">Planche 2 · Affichage, Mes pages, Calendrier · interactif</h1><span style="font-size:14px;color:#4a5562">Mes pages et Calendrier reprennent la structure des écrans de référence.</span></div>
+<div style="display:flex;gap:40px">
+
+<div style="display:flex;flex-direction:column;gap:10px;width:390px">
+<div style="font-weight:700;font-size:16px">A · Panneau « Aa » : zoom, riwaya, tajwid, signes d'arrêt</div>
+<div class="ph">
+<div class="hd"><b>Quran <span style="color:#d9b45f">Tracker</span></b><span style="font-size:13px">mer. 31 déc.</span></div>
+<div style="padding:12px 14px 0;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:22px;font-weight:700">Al-Baqara</div><div style="font-size:13px;color:#5f6a77">Juz 1 · page 2 · {{riwL}}</div></div><div style="display:flex;gap:8px"><button class="bt" onClick="{{togFav}}" aria-label="Favori" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:#fff;border:1px solid #ece8df;color:{{favC}}" aria-pressed="{{fav}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="{{ribFill}}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button><span style="width:44px;height:44px;border-radius:10px;background:#fff;border:1px solid #ece8df;display:flex;align-items:center;justify-content:center;font-weight:700">Aa</span></div></div>
+
+<div style="margin:12px;background:#fff;border:1px solid #e1ddd3;border-radius:16px;height:420px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:'Amiri Quran',serif;direction:rtl;white-space:nowrap;font-size:{{pv}}px"><span style="{{c1}}">الٓمٓ</span>&nbsp;<span style="{{c2}}">ذَٰلِكَ</span>&nbsp;<span style="{{c3}}">ٱلْكِتَٰبُ</span></div>
+<div style="position:absolute;left:12px;right:12px;top:128px;max-height:620px;overflow:auto;background:#fff;border:1px solid #e1ddd3;border-radius:20px;box-shadow:0 10px 30px rgba(20,32,43,.22);padding:12px 16px 14px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><div class="lbl" style="margin:0">Taille du texte</div><b style="font-size:13px;color:#0f4a3a">{{zoomLab}}</b></div>
+<div style="display:flex;align-items:center;gap:6px;margin-top:6px">
+<button class="bt" onClick="{{zoomMinus}}" aria-label="Réduire le texte" style="width:44px;height:44px;border-radius:10px;border:1px solid #ece8df;display:flex;align-items:center;justify-content:center;flex:none;opacity:{{minOp}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0f4a3a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M8 11h6"/></svg></button>
+<div style="flex:1;display:flex;gap:4px" role="group" aria-label="Taille du texte"><sc-for list="{{zoomBars}}" as="b" hint-placeholder-count="5"><button class="bt" onClick="{{b.pick}}" aria-label="{{b.al}}" aria-pressed="{{b.on}}" style="flex:1;min-width:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="height:6px;width:100%;border-radius:3px;background:{{b.bg}}"></span><span style="font-size:10px;color:{{b.fg}};font-weight:{{b.fw}}">{{b.l}}</span></button></sc-for></div>
+<button class="bt" onClick="{{zoomPlus}}" aria-label="Agrandir le texte" style="width:44px;height:44px;border-radius:10px;border:1px solid #ece8df;display:flex;align-items:center;justify-content:center;flex:none;opacity:{{plusOp}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0f4a3a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M8 11h6M11 8v6"/></svg></button></div>
+<div class="lbl">Récitation</div>
+<div class="seg"><sc-for list="{{riwOpts}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+<sc-if value="{{warch}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;color:#8a5a00;background:#fbf3dd;border-radius:8px;padding:6px 8px;margin-top:6px">Warch : pas de couleurs de tajwid ni de signes d'arrêt (la police n'en contient pas).</div></sc-if>
+<sc-if value="{{isHafs}}" hint-placeholder-val="{{true}}"><div class="lbl">Couleurs du tajwid sur la page</div>
+<div class="seg"><sc-for list="{{tajOpts}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+<div class="lbl">Signes d'arrêt</div>
+<div class="seg"><sc-for list="{{wqOpts}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+<div style="font-size:12px;color:#5f6a77;margin-top:4px">{{wqHelp}}</div></sc-if>
+<div class="lbl">Tracés affichés</div>
+<div class="seg"><sc-for list="{{visOpts}}" as="o" hint-placeholder-count="3"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+<sc-if value="{{isHafs}}" hint-placeholder-val="{{true}}"><div>
+<button class="bt" onClick="{{togLegend}}" aria-expanded="{{legend}}" style="width:100%;margin-top:12px;min-height:44px;border-top:1px solid #ece8df;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;color:#0f4a3a"><span>Légende du tajwid</span><span>{{legendI}}</span></button>
+<sc-if value="{{legend}}" hint-placeholder-val="{{false}}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px"><sc-for list="{{rules}}" as="r" hint-placeholder-count="8"><span style="display:flex;align-items:center;gap:6px;min-height:28px"><i style="width:12px;height:12px;border-radius:50%;background:{{r.c}}"></i>{{r.l}}</span></sc-for></div></sc-if>
+</div></sc-if>
+</div>
+<button id="micFab" class="bt" onPointerDown="{{fabDown}}" onPointerMove="{{fabMove}}" onPointerUp="{{fabUp}}" onPointerCancel="{{fabUp}}" onClick="{{fabClick}}" aria-label="Audio de la page (déplaçable)" style="position:absolute;left:{{fx}}px;top:{{fy}}px;z-index:10;width:56px;height:56px;border-radius:50%;background:#0f4a3a;color:#fff;box-shadow:0 6px 16px rgba(20,32,43,.3);display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span style="position:absolute;right:-2px;top:-2px;min-width:20px;height:20px;border-radius:10px;background:#d9b45f;color:#14202b;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">1</span></button>
+<sc-if value="{{mic}}" hint-placeholder-val="{{false}}"><div role="group" aria-label="Audio de la page" style="position:absolute;left:12px;right:12px;bottom:76px;z-index:12;background:#fff;border:1px solid #ece8df;border-radius:20px;box-shadow:0 8px 24px rgba(20,32,43,.2);padding:8px">
+<div style="display:flex;align-items:center;gap:6px"><sc-for list="{{kindOpts}}" as="k" hint-placeholder-count="2"><button class="bt" onClick="{{k.pick}}" style="flex:1;min-height:44px;border-radius:12px;font-size:13px;font-weight:600;background:{{k.bg}};color:{{k.fg}}">{{k.l}}</button></sc-for>
+<button class="bt" onClick="{{togMic}}" aria-label="Fermer l'audio" style="width:44px;height:44px;border-radius:50%;background:#0f4a3a;color:#fff;font-size:20px;flex:none">✕</button></div>
+<div style="display:flex;align-items:center;gap:12px;margin:8px 4px 0"><button class="bt" onClick="{{togRec}}" aria-label="{{recL}}" style="width:52px;height:52px;border-radius:50%;background:{{recBg}};color:#fff;font-size:15px;font-weight:700;flex:none">{{recI}}</button><div style="flex:1"><div style="font-size:20px;font-weight:700">{{recT}} <span style="font-size:13px;color:#5f6a77;font-weight:400">/ 1:00</span></div><div style="height:6px;border-radius:3px;background:#eeebe3;margin-top:4px"><div style="height:6px;width:{{recP}}%;border-radius:3px;background:#a31d1d"></div></div></div><button class="bt" onClick="{{sendRec}}" style="min-height:44px;padding:0 14px;border-radius:12px;background:#e6f1ec;color:#0f4a3a;font-weight:700;{{sendDis}}">Envoyer</button></div>
+<div style="font-size:12px;color:#5f6a77;margin:6px 4px 0;min-height:16px">{{recMsg}}</div></div></sc-if>
+<div class="nav"><span>Aujourd'hui</span><span>Sourates</span><b>Coran</b><span>Programme</span><span>Progrès</span></div>
+</div>
+<div style="font-size:13px;color:#4a5562;line-height:1.45">Les crans suivent la largeur de l'écran. Le texte d'aperçu réagit au zoom et aux couleurs du tajwid.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px;width:390px">
+<div style="font-weight:700;font-size:16px">B · Mes pages : marque-pages (auto) et favoris (sourates)</div>
+<div class="ph">
+<div class="hd"><b>Mes pages</b><span></span></div>
+<div style="padding:16px 14px 0">
+<div class="seg"><sc-for list="{{tabOpts}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+<sc-if value="{{isMarks}}" hint-placeholder-val="{{true}}"><div>
+<div style="font-size:17px;font-weight:700;margin:14px 2px 8px">Dernière lecture</div>
+<div style="background:#fff;border-radius:16px;padding:12px 16px;box-shadow:0 1px 3px rgba(20,32,43,.08)">
+<div style="display:flex;justify-content:space-between;font-size:16px"><span>Sourate : {{last.s}}</span><span>Page : {{last.p}}</span></div>
+<div style="font-size:13px;color:#5f6a77;margin-top:4px">{{last.d}}</div></div>
+<div style="font-size:13px;color:#5f6a77;margin:10px 4px 6px">Enregistrés automatiquement quand vous quittez la lecture. Vous revenez là où vous vous êtes arrêté.</div></div></sc-if>
+<sc-if value="{{isFavs}}" hint-placeholder-val="{{false}}"><div style="font-size:13px;color:#5f6a77;margin:14px 4px 6px">Les sourates que vous relisez régulièrement. Vous les ajoutez vous-même depuis le Coran (icône ruban de l'en-tête).</div></sc-if>
+<div style="max-height:360px;overflow:auto">
+<sc-for list="{{items}}" as="b" hint-placeholder-count="3"><div style="display:flex;background:#fff;border-radius:16px;margin-bottom:10px;overflow:hidden;box-shadow:0 1px 3px rgba(20,32,43,.08);min-height:80px"><div style="width:54px;background:{{b.c}};clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%)"></div><div style="padding:10px 14px;flex:1"><div style="font-size:16px;font-weight:700">{{b.n}}</div><div style="display:flex;justify-content:space-between;font-size:13px;color:#4a5562;margin-top:4px"><span>{{b.s}}</span><span>Page {{b.p}}</span></div><div style="font-size:12px;color:#5f6a77;margin-top:3px">{{b.d}}</div></div><button class="ert" onClick="{{b.del}}" style="align-self:center;margin-right:10px;min-height:40px;padding:0 12px">Effacer</button></div></sc-for>
+<sc-if value="{{emptyList}}" hint-placeholder-val="{{false}}"><div style="font-size:14px;color:#5f6a77;padding:8px 4px">{{emptyMsg}}</div></sc-if>
+</div>
+<sc-if value="{{isMarks}}" hint-placeholder-val="{{true}}"><button class="bt" onClick="{{simStop}}" style="margin-top:4px;min-height:44px;padding:0 4px;font-size:13px;font-weight:600;color:#0f4a3a">Simuler : j'arrête ma lecture à la page 445</button></sc-if>
+</div>
+<div class="nav"><span>Aujourd'hui</span><span>Sourates</span><b>Coran</b><span>Programme</span><span>Progrès</span></div>
+</div>
+<div style="font-size:13px;color:#4a5562;line-height:1.45">Marque-pages : enregistrés tout seuls à l'arrêt de la lecture (bouton de simulation). Favoris : sourates ajoutées à la main depuis l'icône ruban du lecteur. « Effacer » supprime ; en vrai, avec confirmation.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px;width:390px">
+<div style="font-weight:700;font-size:16px">C · Progression : le calendrier s'ajoute à la page existante</div>
+<div class="ph">
+<div class="hd"><b>Progression</b><span></span></div>
+<div style="height:688px;overflow:auto;padding-bottom:70px">
+<div style="margin:12px 12px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<div style="background:#fff;border-radius:16px;padding:10px 12px"><div style="font-size:12px;color:#5f6a77">Pages aujourd'hui</div><b style="font-size:22px">6</b><div style="font-size:11px;color:#5f6a77">≈ 0,6 hizb</div></div>
+<div style="background:#fff;border-radius:16px;padding:10px 12px"><div style="font-size:12px;color:#5f6a77">Moyenne sur 7 jours</div><b style="font-size:22px">4,3</b><div style="font-size:11px;color:#5f6a77">pages / jour</div></div>
+<div style="background:#fff;border-radius:16px;padding:10px 12px"><div style="font-size:12px;color:#5f6a77">Série en cours</div><b style="font-size:22px">5 j</b><div style="font-size:11px;color:#5f6a77">jours consécutifs</div></div>
+<div style="background:#fff;border-radius:16px;padding:10px 12px"><div style="font-size:12px;color:#5f6a77">Régularité (14 j)</div><b style="font-size:22px">79 %</b><div style="font-size:11px;color:#5f6a77">jours avec une révision</div></div>
+</div>
+<div style="margin:12px 14px 0;display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Calendrier</b><button class="bt" onClick="{{cycleFilter}}" style="font-size:13px;font-weight:600;color:#0f4a3a;min-height:44px;padding:0 6px">{{filterL}} ▾</button></div>
+<div style="margin:0 12px;background:#fff;border-radius:20px;padding:14px 12px;box-shadow:0 1px 3px rgba(20,32,43,.08)">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="color:#0f4a3a;font-size:20px;width:36px">‹</span><b style="font-size:17px">Décembre 2026</b><span style="color:#cfcac0;font-size:20px;width:36px;text-align:right">›</span></div>
+<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:12px;color:#5f6a77;font-weight:600;margin-bottom:4px"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div>
+<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px;text-align:center;font-size:14px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="32"><div style="height:42px;display:flex;align-items:center;justify-content:center"><button class="bt" onClick="{{d.pick}}" style="{{d.s}}">{{d.n}}</button></div></sc-for>
+</div>
+<div style="display:flex;border-top:1px solid #ece8df;margin-top:8px;padding-top:10px;text-align:center"><div style="flex:1"><div style="font-size:22px;font-weight:700">{{tMin}}</div><div style="font-size:12px;color:#5f6a77">min</div></div><div style="flex:1;border-left:1px solid #ece8df;border-right:1px solid #ece8df"><div style="font-size:22px;font-weight:700">{{tPages}}</div><div style="font-size:12px;color:#5f6a77">pages</div></div><div style="flex:1"><div style="font-size:22px;font-weight:700">{{tDays}}</div><div style="font-size:12px;color:#5f6a77">jours</div></div></div>
+</div>
+<div style="margin:12px;background:#fff;border-radius:20px;padding:14px;box-shadow:0 1px 3px rgba(20,32,43,.08)">
+<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">{{dayTitle}}</b></div>
+<div style="display:flex;gap:6px;margin:6px 0 10px;font-size:12px;font-weight:600"><span style="background:#e6f1ec;color:#0f4a3a;padding:6px 10px;border-radius:10px">{{dMin}} min</span><span style="background:#e7eef9;color:#2f5b9c;padding:6px 10px;border-radius:10px">{{dPages}} pages</span><span style="background:#efe6fb;color:#6b2fc4;padding:6px 10px;border-radius:10px">{{dCount}} séance(s)</span></div>
+<sc-for list="{{daySessions}}" as="s" hint-placeholder-count="2"><div style="background:#f6f4ef;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;margin-bottom:8px"><div><b style="font-size:15px">{{s.n}}</b><div style="font-size:13px;color:#5f6a77">Pages {{s.p}} · {{s.mode}}</div></div><div style="text-align:right"><b style="color:#0f4a3a">{{s.m}} min</b><div style="font-size:13px;color:#5f6a77">{{s.t}}</div></div></div></sc-for>
+<sc-if value="{{noDay}}" hint-placeholder-val="{{false}}"><div style="font-size:14px;color:#5f6a77">Aucune séance ce jour-là.</div></sc-if>
+</div>
+<div style="margin:0 12px 12px;background:#fff;border-radius:20px;padding:14px"><b style="font-size:17px">Pages révisées par jour</b><div style="display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:10px"><span style="flex:1;height:30%;background:#8fb3a7;border-radius:3px 3px 0 0"></span><span style="flex:1;height:55%;background:#8fb3a7;border-radius:3px 3px 0 0"></span><span style="flex:1;height:20%;background:#8fb3a7;border-radius:3px 3px 0 0"></span><span style="flex:1;height:80%;background:#8fb3a7;border-radius:3px 3px 0 0"></span><span style="flex:1;height:45%;background:#8fb3a7;border-radius:3px 3px 0 0"></span><span style="flex:1;height:65%;background:#8fb3a7;border-radius:3px 3px 0 0"></span><span style="flex:1;height:100%;background:#0f4a3a;border-radius:3px 3px 0 0"></span></div></div>
+<div style="margin:0 12px 12px;background:#fff;border-radius:20px;padding:14px"><b style="font-size:17px">Maîtrise de mes sourates</b><div style="font-size:13px;color:#5f6a77;margin-top:4px">Pages marquées, tableaux « à surveiller » et « difficile » : inchangés.</div></div>
+</div>
+<div class="nav"><span>Aujourd'hui</span><span>Sourates</span><span>Coran</span><span>Programme</span><b>Progrès</b></div>
+</div>
+<div style="font-size:13px;color:#4a5562;line-height:1.45">Touchez un jour. Le filtre (en haut) fait défiler Tout · Révision · Lecture et recalcule les totaux.</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      zoom: 1, riw: 0, taj: 0, wq: 0, vis: 2, legend: false, fav: false, mic: false, fpos: { x: 316, y: 480 }, kind: 0, rec: false, recS: 0, hasRec: false, recMsg: '', tab: 0,
+      marks: [
+        { c: '#b5352f', n: 'Ya-Sin', s: 'Ya-Sin', p: 444, d: 'Arrêté aujourd\u2019hui · 15:47' },
+        { c: '#2f7f8f', n: 'Khatma', s: 'At-Tawba', p: 200, d: 'Arrêté hier · 21:10' },
+        { c: '#3b4854', n: 'Al-Baqara', s: 'Al-Baqara', p: 50, d: 'Arrêté le 28 déc.' }
+      ],
+      favs: [
+        { c: '#c9a227', n: 'Al-Kahf', s: 'Sourate 18 · 110 versets', p: 293, d: 'Chaque vendredi' },
+        { c: '#6b2fc4', n: 'Al-Mulk', s: 'Sourate 67 · 30 versets', p: 562, d: 'Chaque nuit' }
+      ],
+      nextFav: 0,
+      filter: 0, selDay: 31, extra: []
+    };
+  }
+  renderVals() {
+    const st = this.state;
+    const fabDown = (e) => { const r = e.currentTarget.parentElement.getBoundingClientRect(); this.fab = { dx: e.clientX - r.left - st.fpos.x, dy: e.clientY - r.top - st.fpos.y, sx: e.clientX, sy: e.clientY }; this.moved = false; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } };
+    const fabMove = (e) => { const f = this.fab; if (!f) return; if (!this.moved && Math.hypot(e.clientX - f.sx, e.clientY - f.sy) < 6) return; this.moved = true; const r = e.currentTarget.parentElement.getBoundingClientRect(); this.setState({ fpos: { x: Math.max(6, Math.min(390 - 62, e.clientX - r.left - f.dx)), y: Math.max(60, Math.min(800 - 64 - 62, e.clientY - r.top - f.dy)) } }); };
+    const seg = (labels, cur, key) => labels.map((l, i) => ({ l, cls: i === cur ? 'on' : '', pick: () => this.setState({ [key]: i }) }));
+    const zooms = ['100', '125', '150', '200', '250', 'Ajusté'];
+    const zl = zooms[st.zoom] === 'Ajusté' ? 110 : Number(zooms[st.zoom]);
+    const tajOn = st.taj === 0;
+    const palette = ['#c8c8c8'];
+    // B
+    const isMarks = st.tab === 0;
+    const listKey = isMarks ? 'marks' : 'favs';
+    const items = st[listKey].map((b2, i) => ({ ...b2, del: () => this.setState({ [listKey]: st[listKey].filter((_, k) => k !== i) }) }));
+    const presets = [
+      { c: '#2f7f8f', n: 'Ya-Sin', s: 'Sourate 36 · 83 versets', p: 440, d: 'Chaque jour' },
+      { c: '#b5352f', n: 'Ar-Rahman', s: 'Sourate 55 · 78 versets', p: 531, d: 'Le dimanche' },
+      { c: '#3b4854', n: 'Al-Waqia', s: 'Sourate 56 · 96 versets', p: 534, d: 'Le soir' }
+    ];
+    // C
+    const S = {
+      3: [{ n: 'Al-Baqara', p: '2–9', pg: 8, m: 12, t: '20:10', mode: 'Libre', k: 'libre' }],
+      8: [{ n: 'Al-Kahf', p: '293–297', pg: 5, m: 9, t: '07:45', mode: 'Révision', k: 'revision' }],
+      14: [{ n: 'Yusuf', p: '235–240', pg: 6, m: 10, t: '21:05', mode: 'Lecture', k: 'lecture' }],
+      21: [{ n: 'Ya-Sin', p: '441–446', pg: 6, m: 8, t: '19:30', mode: 'Lecture', k: 'lecture' }],
+      29: [{ n: 'Maryam', p: '305–312', pg: 8, m: 14, t: '06:50', mode: 'Révision', k: 'revision' }],
+      31: [{ n: 'Ya-Sin', p: '441–446', pg: 6, m: 5, t: '15:38', mode: 'Lecture', k: 'lecture' }, { n: 'Yusuf', p: '235–240', pg: 6, m: 5, t: '12:00', mode: 'Révision', k: 'revision' }]
+    };
+    const fl = ['Tout', 'Révision', 'Lecture'];
+    const fk = [null, 'revision', 'lecture'][st.filter];
+    const ok = (s) => !fk || s.k === fk;
+    const forDay = (d) => (S[d] || []).concat(d === 31 ? st.extra : []).filter(ok);
+    let tMin = 0, tPages = 0, tDays = 0;
+    const days = [{ n: '', s: 'visibility:hidden;width:36px;height:36px', pick: () => {} }];
+    for (let d = 1; d <= 31; d++) {
+      const ss = forDay(d);
+      ss.forEach((s) => { tMin += s.m; tPages += s.pg; });
+      if (ss.length) tDays++;
+      let s = 'width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#4a5562;font-size:14px;';
+      if (ss.length) s += 'background:#e6f1ec;color:#0f4a3a;font-weight:700;';
+      if (d === st.selDay) s += 'background:#2f6b3a;color:#fff;font-weight:700;';
+      days.push({ n: String(d), s, pick: () => this.setState({ selDay: d }) });
+    }
+    const ds = forDay(st.selDay);
+    return {
+      mic: st.mic, micBg: st.mic ? '#e6f1ec' : '#fff', micC: st.mic ? '#0f4a3a' : '#14202b', togMic: () => this.setState({ mic: !st.mic }),
+      fx: st.fpos.x, fy: st.fpos.y, fabDown, fabMove, fabUp: () => { this.fab = null; }, fabClick: () => { if (this.moved) { this.moved = false; return; } clearInterval(this.rt); this.setState({ mic: !st.mic, kind: 0, rec: false, recS: 0, hasRec: false, recMsg: '' }); },
+      kindOpts: ['Lecture', 'Correctif global'].map((l, i) => ({ l, bg: st.kind === i ? '#e6f1ec' : '#eeebe3', fg: st.kind === i ? '#0f4a3a' : '#5f6a77', pick: () => this.setState({ kind: i }) })),
+      recI: st.rec ? '■' : '●', recL: st.rec ? 'Arrêter' : 'Enregistrer', recBg: st.rec ? '#a31d1d' : '#0f4a3a', recT: Math.floor(st.recS / 60) + ':' + String(st.recS % 60).padStart(2, '0'), recP: Math.round(st.recS / 60 * 100), recMsg: st.recMsg,
+      sendDis: st.hasRec && !st.rec ? '' : 'opacity:.4;pointer-events:none',
+      togRec: () => {
+        if (st.rec) { clearInterval(this.rt); this.setState({ rec: false, hasRec: true, recMsg: 'Audio prêt à envoyer.' }); return; }
+        this.setState({ rec: true, recS: 0, hasRec: false, recMsg: 'Enregistrement… arrêt automatique à 1:00.' });
+        clearInterval(this.rt);
+        this.rt = setInterval(() => { const t = this.state.recS + 1; if (t >= 60) { clearInterval(this.rt); this.setState({ recS: 60, rec: false, hasRec: true, recMsg: 'Limite de 1 min atteinte.' }); } else this.setState({ recS: t }); }, 1000);
+      },
+      sendRec: () => { clearInterval(this.rt); this.setState({ hasRec: false, recS: 0, recMsg: 'Audio envoyé.' }); },
+      riwL: st.riw === 0 ? 'Hafs' : 'Warch', ribFill: st.fav ? 'currentColor' : 'none', favC: st.fav ? '#0f4a3a' : '#14202b', togFav: () => this.setState({ fav: !st.fav }),
+      pv: Math.round(26 * zl / 100), zoomL: zl,
+      zoomLab: zooms[st.zoom] === 'Ajusté' ? 'Ajusté' : zooms[st.zoom] + ' %', minOp: st.zoom === 0 ? 0.35 : 1, plusOp: st.zoom === 5 ? 0.35 : 1,
+      zoomMinus: () => this.setState({ zoom: Math.max(0, st.zoom - 1) }), zoomPlus: () => this.setState({ zoom: Math.min(5, st.zoom + 1) }),
+      zoomBars: zooms.map((l, i) => ({ l, al: l === 'Ajusté' ? 'Ajusté, la page tient à l\u2019écran' : l + ' %', on: i === st.zoom, bg: i <= st.zoom ? '#0f4a3a' : '#e3dfd5', fg: i === st.zoom ? '#0f4a3a' : '#5f6a77', fw: i === st.zoom ? 700 : 500, pick: () => this.setState({ zoom: i }) })),
+
+      c1: 'color:' + (tajOn ? '#9b2c6f' : '#1b2430'), c2: 'color:' + (tajOn ? '#2e9e4f' : '#1b2430'), c3: 'color:' + (tajOn ? '#2a6f9e' : '#1b2430'),
+      riwOpts: seg(['Hafs', 'Warch'], st.riw, 'riw'), warch: st.riw === 1, isHafs: st.riw === 0,
+      wqOpts: seg(['1405 H (défaut)', '1441 H'], st.wq, 'wq'), wqHelp: st.wq === 0 ? 'Signes de pause comme dans le mushaf 1405 H, avec les couleurs du tajwid.' : 'Signes de pause d\'origine de la 1441 H (QPC v4).',
+      tajOpts: seg(['Oui', 'Non'], st.taj, 'taj'), visOpts: seg(['Les miens', 'Prof', 'Tout'], st.vis, 'vis'),
+      legend: st.legend, legendI: st.legend ? '▴' : '?', togLegend: () => this.setState({ legend: !st.legend }),
+      rules: [
+        { l: 'Tafkhim', c: '#2a6f9e' }, { l: 'Qalqala', c: '#4aa8e0' }, { l: 'Ghunna, ikhfa', c: '#2e9e4f' }, { l: 'Idgham', c: '#8a8f94' },
+        { l: 'Madd 6', c: '#9b2c6f' }, { l: 'Madd 2·4·6', c: '#e0522d' }, { l: 'Madd 4·5', c: '#d63a8f' }, { l: 'Madd 2', c: '#e8a02a' }
+      ],
+      tabOpts: seg(['Marque-pages', 'Favoris'], st.tab, 'tab'), isMarks, isFavs: !isMarks, items,
+      emptyList: items.length === 0,
+      emptyMsg: isMarks ? 'Aucun arrêt enregistré. Lisez une page puis quittez la lecture.' : 'Aucune sourate favorite. Ajoutez-en depuis le Coran avec l\u2019icône ruban de l\u2019en-tête.',
+      last: st.marks[0] || { s: '—', p: '—', d: 'Aucune lecture' },
+      simStop: () => this.setState({ marks: [{ ...(st.marks[0] || { c: '#b5352f', n: 'Ya-Sin', s: 'Ya-Sin' }), p: 445, d: 'Arrêté à l\u2019instant' }].concat(st.marks.slice(1)) }),
+      filterL: fl[st.filter], cycleFilter: () => this.setState({ filter: (st.filter + 1) % 3 }),
+      days, tMin, tPages, tDays, dayTitle: st.selDay + ' décembre',
+      dMin: ds.reduce((a, s) => a + s.m, 0), dPages: ds.reduce((a, s) => a + s.pg, 0), dCount: ds.length, daySessions: ds, noDay: ds.length === 0,
+    };
+  }
+}
+</script>
+</body>
+</html>

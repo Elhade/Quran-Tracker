@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Coran Hafs et Warch, rendu réel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:qpc1;src:url(./p1.woff2) format('woff2');font-display:block}
+@font-face{font-family:qpc30;src:url(./p30.woff2) format('woff2');font-display:block}
+@font-face{font-family:waqf0;src:url(./waqf.ttf) format('truetype');font-display:block}
+@font-face{font-family:qpc2;src:url(./p2.woff2) format('woff2');font-display:block}
+@font-face{font-family:QCF4_Warsh_01_W;src:url(./W01.ttf) format('truetype');font-display:block}
+@font-palette-values --nuit1{font-family:qpc1;base-palette:1}
+@font-palette-values --nuit30{font-family:qpc30;base-palette:1}
+@font-palette-values --nuit2{font-family:qpc2;base-palette:1}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202b}
+button,select{font-family:inherit;color:inherit}
+.bt{border:0;background:none;cursor:pointer;padding:0;font-size:inherit;text-align:left}
+.tg{min-height:40px;padding:0 14px;border-radius:20px;display:flex;align-items:center;font-size:13px;font-weight:600}
+.ph{width:396px;border-radius:36px;border:8px solid #14202b;box-sizing:border-box;overflow:hidden;background:#f6f4ef}
+.hd{background:#0f4a3a;color:#fff;padding:14px 14px 12px;display:flex;align-items:center;gap:8px}
+.sel{min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#0b3a2d;color:#fff;font-size:14px;font-weight:600;padding:0 10px}
+.pgbox{margin:12px;border:1px solid #d9d3c2;border-radius:12px;padding:8px 8px 6px;box-sizing:border-box;container-type:inline-size}
+.rw{display:flex;align-items:center;direction:rtl;white-space:nowrap;height:56px;position:relative}
+.rn{position:absolute;left:0;top:2px;font:600 10px Inter,sans-serif;direction:ltr;color:#fff;background:#0f4a3a;border-radius:8px;padding:0 5px}
+.cap{font-size:13px;line-height:1.5;color:#4a5562}
+.box{background:#fff;border:1px solid #e1ddd3;border-radius:16px;padding:12px 16px;font-size:13px;line-height:1.55;color:#4a5562}
+@font-face{font-family:SurahHeader;src:url(./SH.ttf) format('truetype');font-display:block}
+.fl{direction:rtl;text-align:justify;text-align-last:center;font-family:QCF4_Warsh_01_W;font-size:6.2cqw;line-height:2.1}
+</style>
+</helmet>
+<div style="width:1400px;height:1000px;box-sizing:border-box;background:#ebe8e0;padding:24px 28px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:10px"><div style="font-size:20px;font-weight:700">Coran Hafs et Warch : rendu réel (polices et données chargées)</div>
+<div style="margin-left:auto;display:flex;gap:8px"><sc-for list="{{opts}}" as="o" hint-placeholder-count="3"><button class="bt tg" onClick="{{o.go}}" style="{{o.st}}">{{o.l}}</button></sc-for></div></div>
+<div style="display:flex;gap:24px;align-items:flex-start">
+<div class="ph">
+<div class="hd"><select class="sel" onChange="{{chRiwaya}}"><option value="hafs">Hafs</option><option value="warch">Warch</option></select>
+<span style="font-size:14px;font-weight:600;flex:1">{{title}}</span>
+<button class="bt tg" onClick="{{tgAa}}" style="{{aast}}">Aa</button><button class="bt tg" onClick="{{p1}}" style="{{p1st}}">p. 1</button><button class="bt tg" onClick="{{p2}}" style="{{p2st}}">p. 2</button><button class="bt tg" onClick="{{p30}}" style="{{p30st}}">2:193-195</button></div>
+<div style="{{panst}}"><div style="font-size:12px;font-weight:700;color:#0f4a3a;margin-bottom:6px">Signes d'arrêt</div><div style="display:flex;gap:6px"><sc-for list="{{aaEd}}" as="a" hint-placeholder-count="2"><button class="bt tg" onClick="{{a.go}}" style="{{a.st}}">{{a.l}}</button></sc-for></div><div style="font-size:11px;color:#5b6670;margin:5px 0 10px">{{aaNote}}</div><div style="font-size:12px;font-weight:700;color:#0f4a3a;margin-bottom:6px">Fond de page</div><div style="display:flex;gap:6px"><sc-for list="{{aaTh}}" as="a" hint-placeholder-count="2"><button class="bt tg" onClick="{{a.go}}" style="{{a.st}}">{{a.l}}</button></sc-for></div></div>
+<div class="pgbox" style="{{pbg}}">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<div class="rw" style="{{r.st}}">
+<sc-if value="{{grid}}" hint-placeholder-val="{{false}}"><span class="rn">{{r.n}}</span></sc-if>
+<sc-if value="{{r.isImg}}" hint-placeholder-val="{{false}}"><img src="{{r.src}}" style="{{r.ist}}"></sc-if>
+<sc-if value="{{r.isGl}}" hint-placeholder-val="{{true}}"><sc-for list="{{r.w}}" as="w" hint-placeholder-count="5"><span style="{{w.fs}}">{{w.t}}<span style="{{w.wst}}">{{w.wq}}</span></span></sc-for></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{isWarch}}" hint-placeholder-val="{{false}}"><div class="fl" style="{{flst}}">{{flow}}</div></sc-if>
+</div>
+<sc-if value="{{showLeg}}" hint-placeholder-val="{{true}}"><div style="padding:0 12px 14px"><img src="./legend.png" style="width:100%;"></div></sc-if>
+</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">
+<div class="box"><b style="color:#0f4a3a">Ce qui est réel ici</b><br>Hafs : les polices QPC v4 des pages 1 et 2 et les codes de glyphes de l'API quran.com, avec les couleurs du tajwid de la police (palette de la page de référence). Basmala et légende : images découpées de vos pages. Cartouche : glyphe de la police KFGQPC « Surah Header » (114 cartouches, un par sourate), colorée en vert par le style. Basmala Warch : glyphes réels du verset 1:1 de la police Warch. Warch : les polices et codes de glyphes de fonts.quran.ws. Les lignes sont celles de l'API pour Hafs.</div>
+<div class="box"><b style="color:#0f4a3a">Alignement et lignes</b><br>La page est une pile de rangées de même hauteur. Page 1 : cartouche, puis 7 lignes. Page 2 : cartouche, basmala (image), 6 lignes. Les mots d'une ligne sont répartis sur toute la largeur, la dernière ligne est centrée. Numéros de rangées avec le bouton « Numéros de lignes ».</div>
+<div class="box"><b style="color:#0f4a3a">Ponctuation</b><br>Seule la police de la page est utilisée : aucune police de repli. Marques de pause, tanwîn et médaillons de fin de verset sortent de la police, comme sur l'imprimé.</div>
+<div class="box"><b style="color:#0f4a3a">Édition 1405 H + tajwid (par défaut)</b><br>Mise en page et signes d'arrêt issus de l'artefact « Mushaf Madina Tajwid V4 1405H » : mots en police de page v4 (couleurs du tajwid), signes d'arrêt des endroits qui diffèrent de la 1441 H en police dédiée waqf.ttf, lignes coupées comme la 1405 H (page 30, lignes 13 et 14 différentes de l'API). Le bouton « Édition » rebascule vers la 1441 H brute pour comparer.</div>
+<div class="box" style="background:#fbf3dd;border-color:#f3dfae"><b style="color:#8a5a00">Warch : limites vues ici</b><br>La police Warch n'a <b>aucune couleur de tajwid</b> (pas de table COLR/CPAL) : la bande de légende est donc masquée en Warch. Les polices Warch donnent les glyphes verset par verset, <b>sans coupes de ligne</b> : la page Warch est donc un flux justifié, pas encore 15 rangées exactes. La pagination Warch diffère : page 1 = Al-Fatiha ; page 2 = Al-Baqara 1 à 4 seulement (le verset 5 passe en page 3). Licence KFGQPC à confirmer avant diffusion.</div>
+<div class="box"><b style="color:#0f4a3a">Mode Nuit</b><br>Comme en V3 : palette sombre intégrée à la police (Nuit) pour les glyphes, ou page claire (Papier). Aucun filtre d'inversion sur les images.</div>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":1000}}'>
+const HAFS = {"1": {"2": ["ﱁ", "ﱂ", "ﱃ", "ﱄ", "ﱅ"], "3": ["ﱆ", "ﱇ", "ﱈ", "ﱉ", "ﱊ"], "4": ["ﱋ", "ﱌ", "ﱍ", "ﱎ", "ﱏ", "ﱐ", "ﱑ"], "5": ["ﱒ", "ﱓ", "ﱔ", "ﱕ", "ﱖ", "ﱗ"], "6": ["ﱘ", "ﱙ", "ﱚ", "ﱛ", "ﱜ", "ﱝ"], "7": ["ﱞ", "ﱟ", "ﱠ", "ﱡ"], "8": ["ﱢ", "ﱣ", "ﱤ"]}, "2": {"3": ["ﱁ", "ﱂ", "ﱃ", "ﱄ", "ﱅ", "ﱆﱇ", "ﱈﱉ", "ﱊ"], "4": ["ﱋ", "ﱌ", "ﱍ", "ﱎ", "ﱏ", "ﱐ", "ﱑ"], "5": ["ﱒ", "ﱓ", "ﱔ", "ﱕ", "ﱖ", "ﱗ", "ﱘ", "ﱙ"], "6": ["ﱚ", "ﱛ", "ﱜ", "ﱝ", "ﱞ", "ﱟ", "ﱠ", "ﱡ", "ﱢ"], "7": ["ﱣ", "ﱤ", "ﱥ", "ﱦ", "ﱧﱨ", "ﱩ"], "8": ["ﱪ", "ﱫ", "ﱬ"]}};
+const SHCP = [64337,64338,64340,64341,64343,64344,64346,64347,64349,64350,64352,64353,64355,64356,64358,64359,64361,64362,64364,64365,64367,64368,64370,64371,64373,64374,64376,64377,64379,64380,64382,64383,64385,64386,64388,64389,64391,64392,64394,64395,64397,64398,64400,64401,64403,64404,64406,64407,64409,64410,64412,64413,64415,64416,64418,64419,64421,64422,64424,64425,64427,64428,64430,64431,64433,64434,64436,64437,64439,64440,64442,64443,64445,64446,64448,64449,64467,64468,64470,64471,64473,64474,64476,64477,64479,64480,64482,64483,64485,64486,64488,64489,64491,64581,64582,64583,64586,64587,64590,64591,64593,64594,64595,64597,64598,64600,64602,64603,64604,64605,64606,64609,64610,64612];
+const P30 = {"1":["ﱁ","ﱂ","ﱃ","ﱄ","ﱅ","ﱆ","ﱇﱈ","ﱉ"],"2":["ﱊ","ﱋ","ﱌﱍ","ﱎ","ﱏ","ﱐ","ﱑ","ﱒ","ﱓ","ﱔ"],"3":["ﱕﱖ","ﱗ","ﱘ","ﱙﱚ","ﱛ","ﱜ","ﱝ","ﱞ","ﱟ","ﱠ"],"4":["ﱡ","ﱢ","ﱣ","ﱤ","ﱥ","ﱦ","ﱧ","ﱨ","ﱩ","ﱪ","ﱫ"],"5":["ﱬ","ﱭﱮ","ﱯ","ﱰ","ﱱ","ﱲ","ﱳ","ﱴ","ﱵ","ﱶ","ﱷ","ﱸ"],"6":["ﱹ","ﱺ","ﱻ","ﱼﱽ","ﱾ","ﱿ","ﲀ","ﲁ"],"7":["ﲂ","ﲃ","ﲄ","ﲅ","ﲆﲇ","ﲈ","ﲉ","ﲊ","ﲋ","ﲌ","ﲍ"],"8":["ﲎ","ﲏ","ﲐ","ﲑ","ﲒ","ﲓ","ﲔ","ﲕ","ﲖ","ﲗ","ﲘ"],"9":["ﲙﲚ","ﲛ","ﲜ","ﲝ","ﲞ","ﲟ","ﲠ","ﲡ","ﲢ","ﲣﲤ"],"10":["ﲥ","ﲦ","ﲧ","ﲨ","ﲩ","ﲪﲫ","ﲬ","ﲭ","ﲮ","ﲯ","ﲰ"],"11":["ﲱ","ﲲﲳ","ﲴ","ﲵ","ﲶ","ﲷ","ﲸ","ﲹ","ﲺ","ﲻ","ﲼ","ﲽ"],"12":["ﲾ","ﲿ","ﳀ","ﳁ","ﳂ","ﳃﳄ","ﳅ","ﳆ","ﳇ","ﳈ","ﳉ","ﳊ","ﳋ"],"13":["ﳌ","ﳍ","ﳎ","ﳏﳐ","ﳑ","ﳒ","ﳓ","ﳔ","ﳕ","ﳖ","ﳗ","ﳘ"],"14":["ﳙ","ﳚ","ﳛﳜ","ﳝ","ﳞ","ﳟﳠ","ﳡ","ﳢ","ﳣ","ﳤ","ﳥ","ﳦ"],"15":["ﳧ","ﳨﳩ","ﳪ","ﳫ","ﳬ","ﳭ","ﳮ","ﳯ","ﳰ","ﳱ"]};
+const H30 = {"1":[0,0,0,0,0,0,0,0],"2":[0,0,0,0,0,0,0,0,0,0],"3":[0,0,0,0,0,0,0,0,0,0],"4":[0,0,0,0,0,1,1,1,1,1,1],"5":[1,1,1,1,1,1,1,1,1,1,1,1],"6":[1,1,1,1,1,1,1,1],"7":[1,1,1,1,1,1,1,1,1,1,1],"8":[1,1,1,1,1,1,1,1,1,1,1],"9":[1,1,1,1,1,1,0,0,0,0],"10":[0,0,0,0,0,0,0,0,0,0,0],"11":[0,0,0,0,0,0,0,0,0,0,0,0],"12":[0,0,0,0,0,0,0,0,0,0,0,0,0],"13":[0,0,0,0,0,0,0,0,0,0,0,0],"14":[0,0,0,0,0,0,0,0,0,0,0,0],"15":[0,0,0,0,0,0,0,0,0,0]};
+const D5 = {"1":[1,[[1,"ﱁ"],[1,"ﱂ"],[1,"ﱃ"],[1,"ﱄ"],[1,"ﱅ"]],[[1,"ﱆ"],[1,"ﱇ"],[1,"ﱈ"],[1,"ﱉ"],[1,"ﱊ"]],[[1,"ﱋ"],[1,"ﱌ"],[1,"ﱍ"],[1,"ﱎ"],[1,"ﱏ"],[1,"ﱐ"],[1,"ﱑ"]],[[1,"ﱒ"],[1,"ﱓ"],[1,"ﱔ"],[1,"ﱕ"],[1,"ﱖ"],[1,"ﱗ"]],[[1,"ﱘ"],[1,"ﱙ"],[1,"ﱚ"],[1,"ﱛ"],[1,"ﱜ"],[1,"ﱝ"]],[[1,"ﱞ"],[1,"ﱟ"],[1,"ﱠ"],[1,"ﱡ"]],[[1,"ﱢ"],[1,"ﱣ"],[1,"ﱤ"]]],"2":[2,0,[[2,"ﱁ"],[2,"ﱂ"],[2,"ﱃ"],[2,"ﱄ"],[2,"ﱅ"],[2,"ﱆﱇ"],[2,"ﱈﱉ"],[2,"ﱊ"]],[[2,"ﱋ"],[2,"ﱌ"],[2,"ﱍ"],[2,"ﱎ"],[2,"ﱏ"],[2,"ﱐ"],[2,"ﱑ"]],[[2,"ﱒ"],[2,"ﱓ"],[2,"ﱔ"],[2,"ﱕ"],[2,"ﱖ"],[2,"ﱗ"],[2,"ﱘ"],[2,"ﱙ"]],[[2,"ﱚ"],[2,"ﱛ"],[2,"ﱜ"],[2,"ﱝ"],[2,"ﱞ"],[2,"ﱟ"],[2,"ﱠ"],[2,"ﱡ"],[2,"ﱢ"]],[[2,"ﱣ"],[2,"ﱤ"],[2,"ﱥ"],[2,"ﱦ"],[2,"ﱧﱨ"],[2,"ﱩ"]],[[2,"ﱪ"],[2,"ﱫ"],[2,"ﱬ"]]],"30":[[[30,"ﱁ"],[30,"ﱂ"],[30,"ﱃ"],[30,"ﱄ"],[30,"ﱅ"],[30,"ﱆ"],[30,"ﱇﱈ"],[30,"ﱉ"]],[[30,"ﱊ"],[30,"ﱋ"],[30,"ﱌﱍ"],[30,"ﱎ"],[30,"ﱏ"],[30,"ﱐ"],[30,"ﱑ"],[30,"ﱒ"],[30,"ﱓ"],[30,"ﱔ"]],[[30,"ﱕﱖ"],[30,"ﱗ"],[30,"ﱘ"],[30,"ﱙﱚ"],[30,"ﱛ"],[30,"ﱜ"],[30,"ﱝ"],[30,"ﱞ"],[30,"ﱟ"],[30,"ﱠ"]],[[30,"ﱡ"],[30,"ﱢ"],[30,"ﱣ"],[30,"ﱤ"],[30,"ﱥ"],[30,"ﱦ"],[30,"ﱧ"],[30,"ﱨ"],[30,"ﱩ"],[30,"ﱪ"],[30,"ﱫ"]],[[30,"ﱬ"],[30,"ﱭﱮ"],[30,"ﱯ"],[30,"ﱰ"],[30,"ﱱ"],[30,"ﱲ"],[30,"ﱳ"],[30,"ﱴ"],[30,"ﱵ"],[30,"ﱶ"],[30,"ﱷ"],[30,"ﱸ"]],[[30,"ﱹ"],[30,"ﱺ"],[30,"ﱻ"],[30,"ﱼﱽ"],[30,"ﱾ"],[30,"ﱿ"],[30,"ﲀ"],[30,"ﲁ"]],[[30,"ﲂ"],[30,"ﲃ"],[30,"ﲄ"],[30,"ﲅ"],[30,"ﲆﲇ"],[30,"ﲈ"],[30,"ﲉ"],[30,"ﲊ"],[30,"ﲋ"],[30,"ﲌ"],[30,"ﲍ"]],[[30,"ﲎ"],[30,"ﲏ"],[30,"ﲐ"],[30,"ﲑ"],[30,"ﲒ"],[30,"ﲓ"],[30,"ﲔ"],[30,"ﲕ"],[30,"ﲖ"],[30,"ﲗ"],[30,"ﲘ","ﱔ"]],[[30,"ﲙ","ﱕ"],[30,"ﲛ"],[30,"ﲜ"],[30,"ﲝ"],[30,"ﲞ"],[30,"ﲟ"],[30,"ﲠ"],[30,"ﲡ"],[30,"ﲢ"],[30,"ﲣﲤ"]],[[30,"ﲥ"],[30,"ﲦ"],[30,"ﲧ"],[30,"ﲨ"],[30,"ﲩ"],[30,"ﲪﲫ"],[30,"ﲬ"],[30,"ﲭ"],[30,"ﲮ"],[30,"ﲯ"],[30,"ﲰ"]],[[30,"ﲱ"],[30,"ﲲﲳ"],[30,"ﲴ"],[30,"ﲵ"],[30,"ﲶ"],[30,"ﲷ"],[30,"ﲸ"],[30,"ﲹ"],[30,"ﲺ"],[30,"ﲻ"],[30,"ﲼ"],[30,"ﲽ"]],[[30,"ﲾ"],[30,"ﲿ"],[30,"ﳀ"],[30,"ﳁ"],[30,"ﳂ"],[30,"ﳃﳄ"],[30,"ﳅ"],[30,"ﳆ"],[30,"ﳇ"],[30,"ﳈ"],[30,"ﳉ"],[30,"ﳊ"],[30,"ﳋ"]],[[30,"ﳌ"],[30,"ﳍ"],[30,"ﳎ"],[30,"ﳏﳐ"],[30,"ﳑ"],[30,"ﳒ"],[30,"ﳓ"],[30,"ﳔ"],[30,"ﳕ"],[30,"ﳖ"],[30,"ﳗ"],[30,"ﳘ"],[30,"ﳙ"]],[[30,"ﳚ"],[30,"ﳛﳜ"],[30,"ﳝ"],[30,"ﳞ"],[30,"ﳟﳠ"],[30,"ﳡ"],[30,"ﳢ"],[30,"ﳣ"],[30,"ﳤ"],[30,"ﳥ"],[30,"ﳦ"]],[[30,"ﳧ"],[30,"ﳨﳩ"],[30,"ﳪ"],[30,"ﳫ"],[30,"ﳬ"],[30,"ﳭ"],[30,"ﳮ"],[30,"ﳯ"],[30,"ﳰ"],[30,"ﳱ"]]]};
+const WARSH = {"1:1": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 1}, "1:2": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 1}, "1:3": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 1}, "1:4": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 1}, "1:5": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 1}, "1:6": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 1}, "1:7": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 1}, "2:1": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 2}, "2:2": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 2}, "2:3": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 2}, "2:4": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 2}, "2:5": {"g": "", "fam": "QCF4_Warsh_01_W", "page": 3}};
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { rw: 'hafs', ed: '1405', aa: false, pg: 30, night: false, grid: false }; }
+  renderVals() {
+    const st = this.state;
+    const on = 'background:#0f4a3a;color:#fff', off = 'background:#fff;border:1px solid #cfc9bb;color:#14202b';
+    const wh = 'background:#fff;color:#0f4a3a';
+    const pg = st.pg, hafs = st.rw === 'hafs' || st.pg === 30;
+    const o5 = st.ed === '1405';
+    const SZ = pg === 30 ? 6.05 : 7.35;
+    const EMW = { 1: [7.6, 10.11, 13.19, 13.26, 12.56, 9.88, 5.83], 2: [10.33, 12.99, 13.36, 12.79, 9.89, 6.01] };
+    const inv = '';
+    const rows = [];
+    const hd = (n) => String.fromCodePoint(SHCP[n >= 22 ? n - 22 : n + 92]);
+    const cartName = hd(pg === 1 ? 1 : 2);
+    if (pg !== 30) rows.push({ n: '1', isImg: false, isGl: true, w: [{ t: cartName, fs: 'font-family:SurahHeader;font-size:29cqw;line-height:1;white-space:nowrap;color:' + (st.night ? '#e2b878' : '#a8681f') + ';' }], st: 'justify-content:center;height:13cqw;overflow:hidden;' });
+    if (hafs && o5) {
+      let n = pg === 30 ? 1 : 2; let lineNo = 0;
+      const sz = 'font-size:' + SZ + 'cqw;';
+      D5[String(pg)].forEach((e, ei) => {
+        if (typeof e === 'number' && e > 0) return;
+        if (e === 0) { const bw = HAFS['1']['2'].slice(0, -1); rows.push({ n: String(n++), isImg: false, isGl: true, w: bw.map((t) => ({ t, wq: '', wst: '', fs: 'font-family:qpc1;' + sz + (st.night ? 'font-palette:--nuit1;' : '') })), st: 'justify-content:center;gap:2.2cqw;height:46px;' }); return; }
+        if (!Array.isArray(e)) return;
+        const li = lineNo++;
+        const last = e === D5[String(pg)][D5[String(pg)].length - 1];
+        rows.push({ n: String(n++), isImg: false, isGl: true, w: e.map((w, wi) => ({ t: w[1], wq: w[2] || '', wst: 'font-family:waqf0;color:' + (st.night ? '#fff' : '#111') + ';', fs: 'font-family:qpc' + w[0] + ';' + sz + (st.night ? 'font-palette:--nuit' + w[0] + ';' : '') })), st: (EMW[pg] && EMW[pg][li] * 100 / 13.3 < 70) || (last && e.length < 5) ? 'justify-content:center;gap:3cqw;' : 'justify-content:space-between;' });
+      });
+    } else if (hafs) {
+      const L = pg === 30 ? P30 : HAFS[String(pg)];
+      const fam = 'qpc';
+      let n = 2;
+      if (pg === 2) { const bw = HAFS['1']['2'].slice(0, -1); rows.push({ n: String(n++), isImg: false, isGl: true, w: bw.map((t) => ({ t, fs: 'font-family:' + fam + '1;font-size:' + SZ + 'cqw;' + (st.night ? 'font-palette:--nuit1;' : '') })), st: 'justify-content:center;gap:2.2cqw;height:46px;' }); }
+      const keys = Object.keys(L).map(Number).sort((a, b) => a - b);
+      keys.forEach((k, i) => {
+        if (pg === 2 && k < 3) return;
+        const words = L[k];
+        const last = i === keys.length - 1;
+        const fsx = 'font-family:' + fam + pg + ';font-size:' + SZ + 'cqw;' + (st.night ? 'font-palette:--nuit' + pg + ';' : '');
+        rows.push({ n: String(n++), isImg: false, isGl: true, w: words.map((t, wi) => ({ t, fs: fsx + (pg === 30 && H30[k][wi] ? 'background:' + (st.night ? 'rgba(255,214,102,.28)' : 'rgba(255,214,102,.55)') + ';border-radius:4px;' : '') })), st: last && words.length < 5 ? 'justify-content:center;gap:5cqw;' : 'justify-content:space-between;' });
+      });
+    } else if (pg === 2) {
+      rows.push({ n: '2', isImg: false, isGl: true, w: [{ t: Array.from(WARSH['1:1'].g).join(' '), fs: 'font-family:QCF4_Warsh_01_W;font-size:' + SZ + 'cqw;' + (st.night ? 'color:#fff;' : '') }], st: 'justify-content:center;height:46px;' });
+    }
+    rows.forEach((r) => { r.w = (r.w || []).map((x) => Object.assign({ wq: '', wst: '' }, x)); });
+    const keysW = pg === 1 ? ['1:1', '1:2', '1:3', '1:4', '1:5', '1:6', '1:7'] : ['2:1', '2:2', '2:3', '2:4'];
+    const flow = keysW.map((k) => Array.from(WARSH[k].g).join(' ')).join('  ');
+    const opts = [
+      
+      { l: st.grid ? 'Numéros de lignes : visibles' : 'Numéros de lignes : masqués', st: st.grid ? on : off, go: () => this.setState({ grid: !st.grid }) }
+    ];
+    return {
+      aaEd: [{ l: '1405 H (défaut)', st: o5 ? on : off, go: () => this.setState({ ed: '1405' }) }, { l: '1441 H', st: o5 ? off : on, go: () => this.setState({ ed: '1441' }) }],
+      aaTh: [{ l: 'Papier', st: st.night ? off : on, go: () => this.setState({ night: false }) }, { l: 'Nuit', st: st.night ? on : off, go: () => this.setState({ night: true }) }],
+      aaNote: o5 ? 'Signes de pause (obligatoire, interdit, etc.) comme dans le mushaf 1405 H, avec les couleurs du tajwid.' : 'Signes de pause d\'origine de l\'édition 1441 H (QPC v4).',
+      tgAa: () => this.setState({ aa: !st.aa }),
+      aast: st.aa ? 'background:#fff;color:#0f4a3a' : 'background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)',
+      panst: st.aa ? 'padding:12px 14px;background:#fff;border-bottom:1px solid #d9d3c2' : 'display:none',
+      opts, rows, grid: st.grid, showLeg: hafs, isHafs: hafs, isWarch: !hafs, flow,
+      flst: hafs ? '' : 'font-size:6.2cqw;' + (st.night ? 'color:#fff;' : ''),
+      title: pg === 30 ? 'Al-Baqara · p. 30 · versets 193 à 195' : hafs ? (pg === 1 ? 'Al-Fatiha · p. 1' : 'Al-Baqara · p. 2') : (pg === 1 ? 'Al-Fatiha · Warch p. 1' : 'Al-Baqara · Warch p. 2'),
+      chRiwaya: (e) => this.setState({ rw: e.target.value }),
+      p1: () => this.setState({ pg: 1 }), p2: () => this.setState({ pg: 2 }), p30: () => this.setState({ pg: 30, rw: 'hafs' }),
+      p30st: pg === 30 ? wh : 'background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)',
+      p1st: pg === 1 ? wh : 'background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)',
+      p2st: pg === 2 ? wh : 'background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)',
+      pbg: st.night ? 'background:#121b18;border-color:#2a3833;' : 'background:#fffdf7;',
+      lgst: ''
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Planche 1 – Annoter un mot (interactif)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Amiri+Quran&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202b}
+button{font-family:inherit;color:inherit}
+.bt{border:0;background:none;cursor:pointer;padding:0;font-size:inherit}
+.ph{position:relative;width:390px;height:800px;border-radius:36px;border:1px solid #cfc9b8;background:#f6f4ef;overflow:hidden;box-shadow:0 8px 30px rgba(20,32,43,.12)}
+.ln{display:flex;flex-direction:row;justify-content:space-between;direction:rtl;font-family:'Amiri Quran',serif;font-size:23px;line-height:2.15;color:#1b2430}
+.ch{min-height:44px;border-radius:10px;border:0;background:#eeebe3;font-size:13px;font-weight:600;cursor:pointer}
+.ch.on{background:#e6f1ec;color:#0f4a3a;box-shadow:inset 0 0 0 1.5px #0f4a3a}
+.er{width:44px;height:44px;min-height:44px;padding:0;border-radius:8px;border:1px solid #e6e1d6;background:#fff;color:#a31d1d;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.er:disabled{opacity:.4;cursor:default}
+.gm{width:44px;height:44px;min-height:44px;padding:0;border-radius:8px;border:1px solid #e6e1d6;background:#fff;color:#14202b;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.gm.on{background:#e6f1ec;border-color:#0f4a3a;color:#0f4a3a}
+.ert{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:#fff;box-shadow:inset 0 0 0 1px #f4c9c6;color:#a31d1d;font-size:14px;font-weight:600;cursor:pointer}
+.erw{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #e6e1d6;background:#fff;color:#a31d1d;font-size:14px;font-weight:600;cursor:pointer}
+.nav{position:absolute;left:0;right:0;bottom:0;height:64px;background:#fff;border-top:1px solid #e1ddd3;display:flex;justify-content:space-around;align-items:center;font-size:12px;font-weight:600;color:#5f6a77}
+.nav b{background:#e6f1ec;color:#0f4a3a;padding:6px 12px;border-radius:99px}
+.hd{background:#0f4a3a;color:#fff;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+</style>
+</helmet>
+<div style="width:1400px;height:1000px;box-sizing:border-box;padding:40px 60px;background:#ece9e1;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;justify-content:space-between;align-items:baseline">
+<h1 style="margin:0;font-size:26px">Planche 1 · Annoter un mot (mobile 390 px) · interactif</h1>
+<span style="font-size:14px;color:#4a5562">Touchez un mot pour jouer. Texte illustratif en police Amiri Quran.</span>
+</div>
+<div style="display:flex;gap:40px">
+
+<div style="display:flex;flex-direction:column;gap:10px;width:390px">
+<div style="font-weight:700;font-size:16px">A · Sélection : mot, plusieurs mots, verset, lettre</div>
+<div class="ph" id="phA">
+<div class="hd"><b>Quran <span style="color:#d9b45f">Tracker</span></b><span style="font-size:13px">mer. 31 déc.</span></div>
+<div style="padding:12px 14px 0;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:22px;font-weight:700">Al-Fatiha</div><div style="font-size:13px;color:#5f6a77">Juz 1 · Hizb 1 · page 1 · <b>{{countA}}</b> annotation(s)</div></div><span style="font-size:13px;font-weight:600;background:#e6f1ec;color:#0f4a3a;padding:8px 12px;border-radius:99px">Hafs ▾</span></div>
+<div id="pageA" onPointerMove="{{moveA}}" onPointerUp="{{upA}}" onPointerCancel="{{upA}}" style="position:relative;isolation:isolate;margin:10px 12px 0;background:#fff;border:1px solid #e1ddd3;border-radius:16px;padding:8px 10px;touch-action:none;user-select:none;-webkit-user-select:none">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;z-index:0;pointer-events:none"><sc-for list="{{ovA}}" as="h" hint-placeholder-count="2"><div style="{{h}}"></div></sc-for></div>
+<sc-for list="{{pageA}}" as="ln" hint-placeholder-count="7"><div class="ln" style="{{ln.style}};position:relative;z-index:1"><sc-for list="{{ln.words}}" as="w" hint-placeholder-count="4"><sc-if value="{{w.num}}" hint-placeholder-val="{{false}}"><span style="{{w.s}}">{{w.t}}</span></sc-if><sc-if value="{{w.word}}" hint-placeholder-val="{{true}}"><button class="bt" data-w="{{w.i}}" data-l="{{w.ln}}" onPointerDown="{{w.down}}" onClick="{{w.key}}" onContextMenu="{{noCtx}}" style="{{w.s}}">{{w.t}}</button></sc-if></sc-for></div></sc-for>
+</div>
+<div style="font-size:12px;color:#5f6a77;margin:6px 16px 0">Touchez un mot, ou maintenez puis glissez pour en sélectionner plusieurs.</div>
+<sc-if value="{{menuA}}" hint-placeholder-val="{{true}}">
+<button class="bt" onClick="{{closeA}}" aria-label="Fermer le menu" style="position:absolute;left:0;right:0;top:52px;bottom:0;z-index:5"></button>
+<div role="dialog" aria-label="Annoter la sélection" style="position:absolute;left:{{popX}}px;top:{{popY}}px;width:366px;z-index:6;background:#fff;border:1px solid #e1ddd3;border-radius:16px;box-shadow:0 8px 24px rgba(20,32,43,.22);padding:10px;box-sizing:border-box"><sc-if value="{{popBelow}}" hint-placeholder-val="{{false}}"><span style="position:absolute;top:-7px;left:{{caretX}}px;width:12px;height:12px;background:#fff;border-left:1px solid #e1ddd3;border-top:1px solid #e1ddd3;transform:rotate(45deg)"></span></sc-if><sc-if value="{{popAbove}}" hint-placeholder-val="{{true}}"><span style="position:absolute;bottom:-7px;left:{{caretX}}px;width:12px;height:12px;background:#fff;border-right:1px solid #e1ddd3;border-bottom:1px solid #e1ddd3;transform:rotate(45deg)"></span></sc-if><div style="display:flex;gap:4px"><sc-for list="{{usages}}" as="u" hint-placeholder-count="4"><button class="bt" onClick="{{u.pick}}" aria-label="{{u.l}}" style="flex:1;min-height:72px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="width:36px;height:36px;border-radius:50%;background:{{u.c}}"></span><span style="font-size:12px;font-weight:600;color:#14202b">{{u.s}}</span></button></sc-for></div><div style="height:1px;background:#ece8df;margin:8px 0 10px"></div><div style="display:flex;align-items:center;gap:6px"><div style="display:flex;gap:2px;padding:3px;background:#eeebe3;border-radius:12px;flex:none"><sc-for list="{{shapesA}}" as="f" hint-placeholder-count="4"><button class="ch {{f.on}}" onClick="{{f.pick}}" aria-label="{{f.al}}" title="{{f.al}}" style="min-height:42px;width:42px;padding:0;border-radius:9px;display:flex;align-items:center;justify-content:center"><sc-if value="{{f.r}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></sc-if><sc-if value="{{f.c}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></sc-if><sc-if value="{{f.u}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/></svg></sc-if><sc-if value="{{f.h}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></sc-if></button></sc-for></div><span style="width:1px;height:28px;background:#ece8df;flex:none"></span><button class="ch" onClick="{{hintNote}}" aria-label="Ajouter une note" title="Ajouter une note" style="width:46px;padding:0;display:flex;align-items:center;justify-content:center;color:#0f4a3a"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button><button class="ch {{gomA}}" onClick="{{togGommeA}}" aria-label="Gomme" title="Gomme" style="width:46px;padding:0;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button><button class="ch" onClick="{{openTrashA}}" aria-label="Effacer des traits" title="Effacer des traits" style="width:46px;padding:0;display:flex;align-items:center;justify-content:center;color:#a31d1d;{{noMarksA}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6M14 11v6"/></svg></button></div><sc-if value="{{noteHint}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;color:#5f6a77;margin-top:6px">La note (audio 1 min max + transcription) s'écrit dans l'écran C.</div></sc-if></div>
+</sc-if>
+<sc-if value="{{eraserA}}" hint-placeholder-val="{{false}}"><div style="position:absolute;left:12px;bottom:76px;z-index:6;background:#14202b;color:#fff;border-radius:12px;padding:4px 6px 4px 14px;font-size:14px;display:flex;gap:10px;align-items:center">Gomme active <button class="bt" onClick="{{togGommeA}}" style="color:#7fcaa8;font-weight:700;min-height:44px;padding:0 8px">Terminer</button></div></sc-if>
+<sc-if value="{{modalA}}" hint-placeholder-val="{{false}}"><div style="position:absolute;left:0;top:0;right:0;bottom:0;z-index:20;background:rgba(11,20,17,.5);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box"><div role="dialog" aria-label="Effacer des traits" style="background:#fff;border-radius:20px;padding:18px;width:100%; box-sizing:border-box"><div style="font-size:17px;font-weight:700">Effacer des traits ?</div><div style="font-size:14px;color:#4a5562;margin:6px 0 14px">Choisissez ce qu'il faut effacer. Cette action est définitive.</div><button class="erw" onClick="{{eraseAllA}}" style="width:100%;margin-bottom:8px;{{noMarksA}}">{{pageLblA}}</button><button class="erw" onClick="{{eraseSourateA}}" style="width:100%;margin-bottom:8px">{{sourateLblA}}</button><button class="ch" onClick="{{cancelModalA}}" style="width:100%">Annuler</button></div></div></sc-if>
+<div class="nav"><span>Aujourd'hui</span><span>Sourates</span><b>Coran</b><span>Programme</span><span>Progrès</span></div>
+</div>
+<div style="font-size:13px;color:#4a5562;line-height:1.45">Toucher un mot ouvre le menu ; choisir un usage l'annote. Chaque usage a une lettre : la couleur ne porte pas le sens seule.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px;width:390px">
+<div style="font-weight:700;font-size:16px">B · Stylet : tracé reconnu (rond, carré, souligné, surligné)</div>
+<div class="ph">
+<div class="hd"><b>Quran <span style="color:#d9b45f">Tracker</span></b><span style="font-size:13px">mer. 31 déc.</span></div>
+<div style="padding:12px 14px 0"><div style="font-size:22px;font-weight:700">Al-Fatiha</div><div style="font-size:13px;color:#5f6a77">Juz 1 · Hizb 1 · page 1 · <b>{{countB}}</b> faute(s) sur 29 mots · {{rateB}} %</div></div>
+<div id="pageB" onPointerDown="{{downB}}" onPointerMove="{{moveB}}" onPointerUp="{{upB}}" onPointerCancel="{{upB}}" style="position:relative;isolation:isolate;margin:10px 12px 0;background:#fff;border:1px solid #e1ddd3;border-radius:16px;padding:8px 10px;user-select:none;-webkit-user-select:none;{{touchB}}">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;z-index:0;pointer-events:none"><sc-for list="{{ovB}}" as="h" hint-placeholder-count="2"><div style="{{h}}"></div></sc-for></div>
+<sc-for list="{{pageB}}" as="ln" hint-placeholder-count="7"><div class="ln" style="{{ln.style}};position:relative;z-index:1"><sc-for list="{{ln.words}}" as="w" hint-placeholder-count="4"><sc-if value="{{w.num}}" hint-placeholder-val="{{false}}"><span style="{{w.s}}">{{w.t}}</span></sc-if><sc-if value="{{w.word}}" hint-placeholder-val="{{true}}"><span data-wb="{{w.i}}" data-lb="{{w.ln}}" style="{{w.s}}">{{w.t}}</span></sc-if></sc-for></div></sc-for>
+<svg style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2" aria-hidden="true"><path d="{{liveD}}" fill="none" stroke="{{liveC}}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"></path></svg>
+</div>
+<div style="font-size:12px;color:#5f6a77;margin:6px 16px 0">Dessinez : cercle = rond ou carré ; trait ou gribouillis = souligné ou surligné, selon le bouton. Effacer : une annotation ou toute la page.</div>
+<sc-if value="{{toastB}}" hint-placeholder-val="{{false}}"><div style="position:absolute;left:50%;transform:translateX(-50%);top:480px;background:#14202b;color:#fff;border-radius:12px;padding:6px 8px 6px 14px;font-size:14px;display:flex;gap:10px;align-items:center;white-space:nowrap">{{toastB}} <button class="bt" onClick="{{undoB}}" style="color:#7fcaa8;font-weight:700;min-height:44px;padding:0 8px">Annuler</button></div></sc-if>
+<sc-if value="{{openB}}" hint-placeholder-val="{{true}}">
+<div style="position:absolute;left:12px;right:12px;bottom:76px;background:#fff;border:1px solid #ece8df;border-radius:20px;box-shadow:0 8px 24px rgba(20,32,43,.2);padding:8px">
+<sc-if value="{{step1}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:6px;margin-bottom:8px"><sc-for list="{{inks}}" as="k" hint-placeholder-count="4"><button class="ch {{k.on}}" onClick="{{k.pick}}" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 0"><span style="width:22px;height:22px;border-radius:50%;background:{{k.c}}"></span><span style="font-size:11px">{{k.l}}</span></button></sc-for></div></sc-if>
+<div style="display:flex;align-items:center;gap:6px">
+<button class="ch on" onClick="{{toggleStep}}" style="padding:0 10px;display:flex;align-items:center;gap:6px;border-radius:12px;font-size:13px"><span style="width:20px;height:20px;border-radius:50%;background:{{inkC}}"></span>{{inkL}}</button>
+<button class="ch" onClick="{{togShapeB}}" aria-label="{{shapeLabelB}}" title="{{shapeLabelB}}" style="display:flex;align-items:center;justify-content:center;min-width:44px;padding:0 10px"><sc-if value="{{isU}}" hint-placeholder-val="{{true}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/></svg></sc-if><sc-if value="{{isH}}" hint-placeholder-val="{{false}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></sc-if></button>
+<button class="gm {{eraserOn}}" onClick="{{togEraser}}" aria-pressed="{{eraserB}}" aria-label="Gomme" title="Gomme"><svg class="ic-g" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+<button class="er" onClick="{{openTrash}}" style="{{noMarks}}" aria-label="Effacer des traits" title="Effacer des traits"><svg class="ic-t" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6M14 11v6"/></svg></button>
+<button class="bt" onClick="{{closeB}}" aria-label="Fermer le stylet" style="margin-left:auto;width:44px;height:44px;border-radius:50%;background:#0f4a3a;color:#fff;font-size:20px;flex:none">✕</button>
+</div>
+<div style="font-size:13px;color:#5f6a77;margin:6px 4px 2px">{{helpB}}</div>
+</div>
+</sc-if>
+<sc-if value="{{modalB}}" hint-placeholder-val="{{false}}"><div style="position:absolute;left:0;top:0;right:0;bottom:0;z-index:20;background:rgba(11,20,17,.5);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box"><div role="dialog" aria-label="Effacer des traits" style="background:#fff;border-radius:20px;padding:18px;width:100%;box-sizing:border-box"><div style="font-size:17px;font-weight:700">Effacer des traits ?</div><div style="font-size:14px;color:#4a5562;margin:6px 0 14px">Choisissez ce qu'il faut effacer. Cette action est définitive.</div><button class="erw" onClick="{{eraseAll}}" style="width:100%;margin-bottom:8px;{{allDis}}">{{pageLbl}}</button><button class="erw" onClick="{{eraseSourate}}" style="width:100%;margin-bottom:8px">{{sourateLbl}}</button><button class="ch" onClick="{{cancelModal}}" style="width:100%;font-size:14px">Annuler</button></div></div></sc-if>
+<sc-if value="{{closedB}}" hint-placeholder-val="{{false}}"><button class="bt" onClick="{{openPen}}" aria-label="Annoter la page" style="position:absolute;right:18px;bottom:82px;width:56px;height:56px;border-radius:50%;background:#0f4a3a;color:#fff;font-size:22px;box-shadow:0 6px 16px rgba(20,32,43,.3)">✎</button></sc-if>
+<div class="nav"><span>Aujourd'hui</span><span>Sourates</span><b>Coran</b><span>Programme</span><span>Progrès</span></div>
+</div>
+<div style="font-size:13px;color:#4a5562;line-height:1.45">Le taux se recalcule à chaque mot marqué (mots distincts ÷ 29). Violet : ne compte pas.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px;width:390px">
+<div style="font-weight:700;font-size:16px">C · Note sur un mot : audio puis transcription</div>
+<div class="ph">
+<div class="hd"><b>Quran <span style="color:#d9b45f">Tracker</span></b><span style="font-size:13px">mer. 31 déc.</span></div>
+<div style="padding:12px 14px 0"><div style="font-size:22px;font-weight:700">Al-Fatiha</div><div style="font-size:13px;color:#5f6a77">Juz 1 · Hizb 1 · page 1</div></div>
+<div style="margin:10px 12px 0;background:#fff;border:1px solid #e1ddd3;border-radius:16px;padding:8px 10px">
+<sc-for list="{{pageC}}" as="ln" hint-placeholder-count="7"><div class="ln" style="{{ln.style}}"><sc-for list="{{ln.words}}" as="w" hint-placeholder-count="4"><span style="{{w.s}}">{{w.t}}</span></sc-for></div></sc-for>
+</div>
+<div style="position:absolute;left:14px;right:14px;top:300px;background:#fff;border:1px solid #e1ddd3;border-radius:16px;box-shadow:0 8px 24px rgba(20,32,43,.18);padding:14px">
+<div style="font-size:13px;color:#5f6a77">Note sur le mot · <span style="font-family:'Amiri Quran',serif;font-size:16px">ٱلضَّآلِّينَ</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 4px"><span style="font-size:13px;font-weight:700">Audio</span><button class="bt" onClick="{{togVocal}}" aria-label="{{vocalL}}" aria-pressed="{{vocalOn}}" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:{{vocalBg}};color:{{vocalFg}};box-shadow:inset 0 0 0 1.5px #0f4a3a"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"></path></svg></button></div>
+<div style="display:flex;align-items:center;gap:12px;background:#f6f4ef;border-radius:12px;padding:10px">
+<button class="bt" onClick="{{togRec}}" aria-label="{{recL}}" style="width:52px;height:52px;border-radius:50%;background:{{recBg}};color:#fff;font-size:16px;font-weight:700;flex:none">{{recI}}</button>
+<div style="flex:1"><div style="font-size:20px;font-weight:700">{{recT}} <span style="font-size:13px;color:#5f6a77;font-weight:400">/ 1:00</span></div><div style="height:6px;border-radius:3px;background:#e1ddd3;margin-top:4px"><div style="height:6px;width:{{recP}}%;border-radius:3px;background:{{recBar}}"></div></div></div>
+<sc-if value="{{hasAudio}}" hint-placeholder-val="{{true}}"><button class="bt" onClick="{{togPlay}}" aria-label="{{playL}}" style="width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #0f4a3a;color:#0f4a3a;font-size:14px;flex:none">{{playI}}</button></sc-if>
+</div>
+<div style="font-size:12px;color:#5f6a77;margin-top:6px;min-height:16px">{{recMsg}}</div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 6px"><span style="font-size:13px;font-weight:700">Transcription vocale</span><span style="font-size:13px;color:{{cntColor}}">{{len}} / 280</span></div>
+<div style="position:relative"><textarea value="{{note}}" onInput="{{onNote}}" maxlength="280" aria-label="Transcription vocale" style="width:100%;box-sizing:border-box;border:1.5px solid #0f4a3a;border-radius:12px;padding:10px 56px 10px 12px;font:15px/1.4 Inter,sans-serif;min-height:84px;resize:none;color:#14202b"></textarea><button class="bt" onClick="{{togMic}}" aria-label="Dicter dans la transcription" style="position:absolute;right:6px;bottom:6px;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#dff3e8;color:#0f4a3a"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div>
+<div style="font-size:12px;color:#5f6a77;margin-top:4px">{{transHelp}}</div>
+<div style="display:flex;gap:8px;margin-top:10px"><button class="bt" onClick="{{saveNote}}" style="flex:1;min-height:44px;border-radius:12px;background:#0f4a3a;color:#fff;font-weight:700;text-align:center">Enregistrer</button><button class="ert" onClick="{{delNote}}">Effacer</button></div>
+<div style="font-size:12px;color:#0f4a3a;margin-top:6px;min-height:16px">{{noteMsg}}</div>
+</div>
+<div class="nav"><span>Aujourd'hui</span><span>Sourates</span><b>Coran</b><span>Programme</span><span>Progrès</span></div>
+</div>
+<div style="font-size:13px;color:#4a5562;line-height:1.45">Audio de 1 min au plus, transcription de 280 caractères au plus. Privée par défaut ; ne compte pas dans le taux de fautes.</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      selA: null, menuA: false, scopeA: 'auto', atA: 0.5, marksA: [{ a: 19, b: 19, c: 'rouge', k: 'souligne', scope: 'mot', at: 0.5 }], shapeA: 'souligne', noteHint: false, popA: { x: 20, y: 200 }, eraserA: false, modalA: false, pvB: [],
+      openB: true, step1: false, inkB: 'rouge', shapeB: 'souligne', marksB: [{ a: 28, b: 28, c: 'rouge', k: 'rond', scope: 'mot', at: 0.5 }], liveB: null, toastB: '', prevB: null, eraserB: false, modalB: false, ovA: [], ovB: [],
+      note: 'Mad lazim : tenir 6 temps, réécouter le prof.', noteMsg: '',
+      vocal: true, rec: false, recS: 0, hasAudio: true, audioS: 18, play: false, playS: 0, recMsg: ''
+    };
+    this.rt = null; this.pt = null; this.lp = null; this.press = null; this.sig = ''; this.erasing = false;
+  }
+  componentWillUnmount() { clearInterval(this.rt); clearInterval(this.pt); }
+  componentDidMount() {
+    this.measure();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => this.measure());
+  }
+  componentDidUpdate() { this.measure(); }
+  eraseAt(e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const b = el && el.closest ? el.closest('[data-wb]') : null;
+    if (!b) return;
+    const wi = Number(b.getAttribute('data-wb'));
+    const cur = this.state.marksB;
+    const keep = cur.filter((m) => wi < m.a || wi > m.b);
+    if (keep.length !== cur.length) this.setState({ marksB: keep, toastB: 'Annotation effacée', prevB: this.eraseSnap || cur });
+  }
+  measure() {
+    const INK = { rouge: '#d42020', orange: '#c26a00', jaune: '#b58100', violet: '#7c3aed' };
+    const shape = (m, x1, x2, y1, y2) => {
+      const c = INK[m.c], h = y2 - y1, pos = 'position:absolute;box-sizing:border-box;';
+      if (m.scope === 'lettre') { const w = x2 - x1, lw = w * 0.3; const left = x1 + Math.max(0, Math.min(w - lw, (1 - m.at) * w - lw / 2)); return pos + 'left:' + left + 'px;top:' + (y2 - 3) + 'px;width:' + lw + 'px;height:3px;background:' + c + ';'; }
+      if (m.k === 'souligne') return pos + 'left:' + x1 + 'px;top:' + (y2 - 3) + 'px;width:' + (x2 - x1) + 'px;height:3px;background:' + c + ';';
+      if (m.k === 'surligne') return pos + 'left:' + (x1 - 2) + 'px;top:' + (y1 + 6) + 'px;width:' + (x2 - x1 + 4) + 'px;height:' + (h - 12) + 'px;background:' + c + '4D;border-radius:4px;';
+      return pos + 'left:' + (x1 - 6) + 'px;top:' + (y1 + 5) + 'px;width:' + (x2 - x1 + 12) + 'px;height:' + (h - 10) + 'px;border:2px solid ' + c + ';border-radius:' + (m.k === 'rond' ? '999px' : '4px') + ';';
+    };
+    const out = {};
+    [['pageA', 'marksA', 'w', 'l'], ['pageB', 'marksB', 'wb', 'lb']].forEach((cfg) => {
+      const box = document.getElementById(cfg[0]);
+      if (!box) { out[cfg[0]] = []; return; }
+      const br = box.getBoundingClientRect();
+      const W = this.wordsOf(box, cfg[2], cfg[3], this.state[cfg[1]].some((m) => m.lt));
+      const list = [];
+      this.state[cfg[1]].forEach((m) => {
+        const by = {};
+        W.filter((q) => q.wi >= m.a && q.wi <= m.b).forEach((q) => { (by[q.ln] = by[q.ln] || []).push(q); });
+        Object.keys(by).forEach((l) => {
+          const ws = by[l];
+          let X1 = Math.min(...ws.map((q) => q.x1)), X2 = Math.max(...ws.map((q) => q.x2));
+          if (m.lt && ws.length === 1 && ws[0].cl.length) { const c = ws[0].cl.slice(m.lt[0], m.lt[1] + 1); if (c.length) { X1 = Math.min(...c.map((z) => z.x1)); X2 = Math.max(...c.map((z) => z.x2)); } }
+          list.push(shape(m, X1, X2, Math.min(...ws.map((q) => q.y1)), Math.max(...ws.map((q) => q.y2))));
+        });
+      });
+      out[cfg[0]] = list;
+    });
+    const sig = JSON.stringify(out);
+    if (sig !== this.sig) { this.sig = sig; this.setState({ ovA: out.pageA, ovB: out.pageB }); }
+  }
+  shapeCss(m, x1, x2, y1, y2) {
+    const INK = { rouge: '#d42020', orange: '#c26a00', jaune: '#b58100', violet: '#7c3aed' };
+    const c = INK[m.c], h = y2 - y1, pos = 'position:absolute;box-sizing:border-box;opacity:.75;';
+    if (m.k === 'souligne') return pos + 'left:' + x1 + 'px;top:' + (y2 - 3) + 'px;width:' + (x2 - x1) + 'px;height:3px;background:' + c + ';';
+    return pos + 'left:' + (x1 - 2) + 'px;top:' + (y1 + 6) + 'px;width:' + (x2 - x1 + 4) + 'px;height:' + (h - 12) + 'px;background:' + c + '4D;border-radius:4px;';
+  }
+  place(boxId, rootId, a, b, W, H, bottomLimit) {
+    const root = document.getElementById(rootId);
+    if (!root) return { x: 20, y: 200, above: false, below: false, cx: 20 };
+    const ra = root.getBoundingClientRect();
+    const els = Array.from(document.querySelectorAll('#' + boxId + ' [data-w]')).filter((el) => { const i = Number(el.getAttribute('data-w')); return i >= a && i <= b; });
+    if (!els.length) return { x: 20, y: 200, above: false, below: false, cx: 20 };
+    let L = 1e9, R = -1e9, T = 1e9, B = -1e9;
+    els.forEach((el) => { const r = el.getBoundingClientRect(); L = Math.min(L, r.left); R = Math.max(R, r.right); T = Math.min(T, r.top); B = Math.max(B, r.bottom); });
+    const cxSel = (L + R) / 2 - ra.left;
+    const x = Math.max(10, Math.min(ra.width - W - 10, cxSel - W / 2));
+    const caret = Math.max(16, Math.min(W - 28, cxSel - x - 6));
+    const top = T - ra.top, bot = B - ra.top, limit = ra.height - bottomLimit - 8;
+    if (top - H - 12 >= 60) return { x, y: top - H - 12, above: true, below: false, cx: caret };
+    if (bot + H + 12 <= limit) return { x, y: bot + 12, above: false, below: true, cx: caret };
+    return { x, y: limit - H, above: false, below: false, cx: caret };
+  }
+  cl(el, box) {
+    const tn = el.firstChild;
+    if (!tn || tn.nodeType !== 3) return [];
+    const br = box.getBoundingClientRect(), t = tn.data, out = [];
+    const isMark = (c) => /[\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/.test(c);
+    let i = 0;
+    while (i < t.length) {
+      let j = i + 1;
+      while (j < t.length && isMark(t[j])) j++;
+      const r = document.createRange();
+      r.setStart(tn, i); r.setEnd(tn, j);
+      const rc = r.getBoundingClientRect();
+      if (rc.width > 0.5) out.push({ x1: rc.left - br.left - box.clientLeft, x2: rc.right - br.left - box.clientLeft });
+      i = j;
+    }
+    return out;
+  }
+  wordsOf(box, a, l, needCl) {
+    const br = box.getBoundingClientRect();
+    return Array.from(box.querySelectorAll('[data-' + a + ']')).map((el) => {
+      const r = el.getBoundingClientRect();
+      const q = { wi: Number(el.getAttribute('data-' + a)), ln: Number(el.getAttribute('data-' + l)), x1: r.left - br.left - box.clientLeft, x2: r.right - br.left - box.clientLeft, y1: r.top - br.top - box.clientTop, y2: r.bottom - br.top - box.clientTop, cl: [] };
+      if (needCl) { try { q.cl = this.cl(el, box); } catch (e) { q.cl = []; } }
+      if (!q.cl.length) q.cl = [{ x1: q.x1, x2: q.x2 }];
+      return q;
+    });
+  }
+  /* letters touched by a horizontal range on each line: precise to the letter (2 letters of one word, 1 of the next...) */
+  cover(W, ranges) {
+    const out = [];
+    W.forEach((q) => {
+      const r = ranges[q.ln];
+      if (!r || !q.cl.length) return;
+      const cov = [];
+      q.cl.forEach((c, i) => { const mid = (c.x1 + c.x2) / 2; if (mid >= r[0] - 1 && mid <= r[1] + 1) cov.push(i); });
+      if (cov.length) out.push({ wi: q.wi, full: cov.length === q.cl.length, lt: [Math.min(...cov), Math.max(...cov)], n: cov.length });
+    });
+    return out;
+  }
+  /* square or circle: resample the loop, compare to the bounding box (edge distance + corner occupancy) */
+  isSquare(pts, x1, x2, y1, y2) {
+    const w = Math.max(1, x2 - x1), h = Math.max(1, y2 - y1);
+    const seg = []; let tot = 0;
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
+    if (!tot) return false;
+    const N = 72, step = tot / N; let acc = 0, k = 0, edge = 0, corner = 0;
+    for (let n = 0; n < N; n++) {
+      const target = n * step;
+      while (k < seg.length - 1 && acc + seg[k] < target) { acc += seg[k]; k++; }
+      const f = seg[k] ? (target - acc) / seg[k] : 0;
+      const px = (pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f - x1) / w, py = (pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f - y1) / h;
+      edge += Math.min(px, 1 - px, py, 1 - py);
+      if ((px < 0.22 || px > 0.78) && (py < 0.22 || py > 0.78)) corner++;
+    }
+    return corner / N >= 0.28 || edge / N < 0.03;
+  }
+  /* live preview while drawing a straight-ish stroke: which letters it will mark */
+  preview(pts, W, K) {
+    if (pts.length < 4) return [];
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const minx = Math.min(...xs), maxx = Math.max(...xs), first = pts[0], last = pts[pts.length - 1];
+    const chord = Math.hypot(last[0] - first[0], last[1] - first[1]);
+    if (chord < 10) return [];
+    let dev = 0;
+    pts.forEach((p) => { dev = Math.max(dev, Math.abs((last[0] - first[0]) * (first[1] - p[1]) - (first[0] - p[0]) * (last[1] - first[1])) / chord); });
+    if (dev / chord > 0.2) return [];
+    const ym = ys.reduce((a, b) => a + b, 0) / ys.length, lines = {};
+    W.forEach((q) => { (lines[q.ln] = lines[q.ln] || []).push(q); });
+    let best = null;
+    Object.keys(lines).forEach((k2) => { const bot = Math.max(...lines[k2].map((q) => q.y2)); const d = Math.abs(ym - bot); if (!best || d < best.d) best = { d, k: k2 }; });
+    if (!best || best.d > 40) return [];
+    return this.cover(W, { [best.k]: [minx, maxx] }).map((p) => {
+      const q = W.find((z) => z.wi === p.wi), c = q.cl.slice(p.lt[0], p.lt[1] + 1);
+      return { x1: Math.min(...c.map((z) => z.x1)), x2: Math.max(...c.map((z) => z.x2)), y1: q.y1, y2: q.y2 };
+    });
+  }
+  letterMarks(parts, k) {
+    const vo = this.verseOf;
+    const vFirst = (x) => vo.indexOf(vo[x]), vLast = (x) => vo.lastIndexOf(vo[x]);
+    const scopeOf = (a, b) => (a === b ? 'mot' : (vFirst(a) === a && vLast(b) === b ? 'verset' : 'mots'));
+    const label = { rond: 'Rond', carre: 'Carré', souligne: 'Souligné', surligne: 'Surligné' };
+    parts.sort((p, q) => p.wi - q.wi);
+    const marks = []; let run = null, letters = 0, words = 0;
+    parts.forEach((p) => {
+      if (p.full) { words++; if (run && p.wi === run.b + 1) run.b = p.wi; else { run = { a: p.wi, b: p.wi }; marks.push(run); } }
+      else { run = null; letters += p.n; marks.push({ a: p.wi, b: p.wi, lt: p.lt }); }
+    });
+    marks.forEach((m) => { m.k = k; m.at = 0.5; m.scope = m.lt ? 'lettres' : scopeOf(m.a, m.b); });
+    let msg;
+    if (!letters) { const m = marks[0]; const sc = marks.length === 1 ? m.scope : 'mots'; msg = label[k] + ' · ' + (sc === 'verset' ? 'verset ' + vo[m.a] : sc === 'mot' ? '1 mot' : words + ' mots'); }
+    else msg = label[k] + ' · ' + letters + ' lettre' + (letters > 1 ? 's' : '') + (words ? ' + ' + words + ' mot' + (words > 1 ? 's' : '') : '');
+    return { marks, msg };
+  }
+  recognizeB(pts) {
+    const box = document.getElementById('pageB');
+    if (!box) return null;
+    const W = this.wordsOf(box, 'wb', 'lb', true);
+    const K = this.state.shapeB;
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const minx = Math.min(...xs), maxx = Math.max(...xs);
+    const bw = maxx - minx, bh = Math.max(...ys) - Math.min(...ys);
+    let plen = 0;
+    for (let i = 1; i < pts.length; i++) plen += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const first = pts[0], last = pts[pts.length - 1];
+    const chord = Math.hypot(last[0] - first[0], last[1] - first[1]);
+    if (plen < 8) {
+      const w = W.find((q) => first[0] >= q.x1 && first[0] <= q.x2 && first[1] >= q.y1 && first[1] <= q.y2);
+      if (!w) return null;
+      const r = this.letterMarks([{ wi: w.wi, full: true, lt: [0, 0], n: 1 }], K);
+      return { marks: r.marks, msg: r.msg, tap: true, a: w.wi };
+    }
+    const diag = Math.hypot(bw, bh);
+    if (chord < 0.3 * diag && bw > 20 && bh > 14) {
+      const inside = (px, py) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
+      const parts = [];
+      W.forEach((q) => {
+        const cy = (q.y1 + q.y2) / 2, cov = [];
+        q.cl.forEach((c, i) => { if (inside((c.x1 + c.x2) / 2, cy)) cov.push(i); });
+        if (cov.length) parts.push({ wi: q.wi, full: cov.length === q.cl.length, lt: [Math.min(...cov), Math.max(...cov)], n: cov.length });
+      });
+      if (!parts.length) return null;
+      return this.letterMarks(parts, this.isSquare(pts, minx, maxx, Math.min(...ys), Math.max(...ys)) ? 'carre' : 'rond');
+    }
+    let dev = 0;
+    if (chord > 0) pts.forEach((p) => { dev = Math.max(dev, Math.abs((last[0] - first[0]) * (first[1] - p[1]) - (first[0] - p[0]) * (last[1] - first[1])) / chord); });
+    const lines = {};
+    W.forEach((q) => { (lines[q.ln] = lines[q.ln] || []).push(q); });
+    if (chord > 10 && dev / chord < 0.15 && Math.abs(last[1] - first[1]) < 0.35 * Math.abs(last[0] - first[0])) {
+      const ym = ys.reduce((a, b) => a + b, 0) / ys.length;
+      let best = null;
+      Object.keys(lines).forEach((k) => { const bot = Math.max(...lines[k].map((q) => q.y2)); const d = Math.abs(ym - bot); if (!best || d < best.d) best = { d, k }; });
+      if (!best || best.d > 40) return null;
+      const parts = this.cover(W, { [best.k]: [minx, maxx] });
+      return parts.length ? this.letterMarks(parts, K) : null;
+    }
+    if (plen > 2 * chord) {
+      const ranges = {};
+      Object.keys(lines).forEach((k) => {
+        const yt = Math.min(...lines[k].map((q) => q.y1)) - 2, yb = Math.max(...lines[k].map((q) => q.y2)) + 2;
+        const px = pts.filter((p) => p[1] >= yt && p[1] <= yb).map((p) => p[0]);
+        if (px.length) ranges[k] = [Math.min(...px), Math.max(...px)];
+      });
+      const parts = this.cover(W, ranges);
+      return parts.length ? this.letterMarks(parts, K) : null;
+    }
+    return null;
+  }
+  renderVals() {
+    const st = this.state;
+    const L = [
+      ['بِسْمِ','ٱللَّهِ','ٱلرَّحْمَٰنِ','ٱلرَّحِيمِ','١'],
+      ['ٱلْحَمْدُ','لِلَّهِ','رَبِّ','ٱلْعَٰلَمِينَ','٢','ٱلرَّحْمَٰنِ'],
+      ['ٱلرَّحِيمِ','٣','مَٰلِكِ','يَوْمِ','ٱلدِّينِ','٤'],
+      ['إِيَّاكَ','نَعْبُدُ','وَإِيَّاكَ','نَسْتَعِينُ','٥'],
+      ['ٱهْدِنَا','ٱلصِّرَٰطَ','ٱلْمُسْتَقِيمَ','٦','صِرَٰطَ'],
+      ['ٱلَّذِينَ','أَنْعَمْتَ','عَلَيْهِمْ','غَيْرِ','ٱلْمَغْضُوبِ'],
+      ['عَلَيْهِمْ','وَلَا','ٱلضَّآلِّينَ','٧']
+    ];
+    const ink = { rouge: '#d42020', orange: '#c26a00', jaune: '#b58100', violet: '#7c3aed' };
+    const lab = { rouge: 'Oublié', orange: 'Prononc.', jaune: 'Harakat', violet: 'Tajwid' };
+    const num = (t) => /^[١-٧]$/.test(t);
+    const deco = (m, sel) => {
+      let s = 'display:inline-block;padding:0 3px;font-family:inherit;font-size:inherit;line-height:inherit;';
+      if (m) {
+        const c = ink[m.c];
+        if (m.k === 'souligne') s += 'border-bottom:' + m.w + 'px solid ' + c + ';';
+        if (m.k === 'surligne') s += 'background:' + c + '4D;border-radius:4px;';
+        if (m.k === 'rond') s += 'border:2px solid ' + c + ';border-radius:999px;padding:0 8px;';
+        if (m.k === 'carre') s += 'border:2px solid ' + c + ';border-radius:3px;padding:0 6px;';
+        if (m.k === 'note') s += 'border-bottom:3px solid ' + c + ';';
+      }
+      if (sel) s += 'outline:2px solid #0f4a3a;outline-offset:2px;border-radius:4px;';
+      return s;
+    };
+    const medal = 'display:inline-block;width:25px;height:25px;line-height:25px;border-radius:50%;background:#cfe6f5;border:2px solid #b8923a;text-align:center;font-size:12px;font-family:Inter,sans-serif;align-self:center';
+    const build = (marks, sel, pick) => L.map((ws, i) => ({
+      style: i === 6 ? 'justify-content:center;gap:14px' : '',
+      words: ws.map((t, j) => {
+        const key = i + '-' + j;
+        if (num(t)) return { t, num: true, word: false, s: medal };
+        return { t, num: false, word: true, s: deco(marks[key], sel === key), pick: () => pick(key, t) };
+      })
+    }));
+
+    // A : sélection par appui long (plusieurs mots), portée détectée (lettre, mot, verset)
+    const flat = [];
+    const verseOf = [];
+    let v = 1;
+    L.forEach((ws, i) => ws.forEach((t, j) => {
+      if (num(t)) { flat.push({ i, j, t, num: true, wi: -1 }); v++; }
+      else { flat.push({ i, j, t, num: false, wi: verseOf.length }); verseOf.push(v); }
+    }));
+    const nW = verseOf.length;
+    const vFirst = (x) => verseOf.indexOf(verseOf[x]);
+    const vLast = (x) => verseOf.lastIndexOf(verseOf[x]);
+    const sel = st.selA;
+    const detect = (a, b) => (a === b ? 'mot' : (vFirst(a) === a && vLast(b) === b ? 'verset' : 'mots'));
+    const scopeEff = sel ? (st.scopeA === 'auto' ? detect(sel[0], sel[1]) : st.scopeA) : 'mot';
+    const markOf = (w) => { for (let k = st.marksA.length - 1; k >= 0; k--) { const m = st.marksA[k]; if (w >= m.a && w <= m.b) return k; } return -1; };
+    const gradPos = (at, size) => { const u = 1 - at; return Math.max(0, Math.min(1, (u - size / 2) / (1 - size))) * 100; };
+    const groupStyle = (m) => {
+      let g = 'display:inline-flex;gap:14px;direction:rtl;align-items:center;';
+      if (!m) return g;
+      const c = ink[m.c];
+      if (m.k === 'souligne') g += 'border-bottom:3px solid ' + c + ';padding:0 2px;';
+      if (m.k === 'surligne') g += 'background:' + c + '4D;border-radius:4px;padding:0 2px;';
+      if (m.k === 'rond') g += 'border:2px solid ' + c + ';border-radius:999px;padding:0 8px;';
+      if (m.k === 'carre') g += 'border:2px solid ' + c + ';border-radius:3px;padding:0 6px;';
+      return g;
+    };
+    const press = { t: null };
+    const selectOne = (x, open) => this.setState({ selA: [x, x], menuA: open, scopeA: 'auto', noteHint: false });
+    const pageA = L.map((ws, i) => ({
+      style: i === 6 ? 'justify-content:center;gap:14px' : '',
+      words: flat.filter((f) => f.i === i).map((f) => {
+        if (f.num) return { t: f.t, num: true, word: false, s: medal };
+        const inSel = sel && f.wi >= sel[0] && f.wi <= sel[1];
+        return {
+          t: f.t, num: false, word: true, i: f.wi, ln: i,
+          s: 'display:inline-block;padding:0 3px;font-family:inherit;font-size:inherit;line-height:inherit;' + (inSel ? 'background:#bcd7fb;border-radius:4px;' : ''),
+          down: (e) => {
+            if (e.currentTarget.releasePointerCapture) { try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (x) { /* ignore */ } }
+            const r = e.currentTarget.getBoundingClientRect();
+            this.press = { wi: f.wi, at: Math.max(0, Math.min(1, (r.right - e.clientX) / r.width)), long: false, x: e.clientX, y: e.clientY };
+            clearTimeout(this.lp);
+            this.lp = setTimeout(() => { if (this.press && !this.state.eraserA) { this.press.long = true; this.setState({ selA: [f.wi, f.wi], menuA: false, scopeA: 'auto', atA: this.press.at }); } }, 450);
+          },
+          key: (e) => { if (e.detail === 0) selectOne(f.wi, true); }
+        };
+      })
+    }));
+    const nsel = sel ? sel[1] - sel[0] + 1 : 0;
+    const single = nsel === 1;
+    const setScope = (k) => {
+      if (!sel) return;
+      if (k === 'verset') this.setState({ scopeA: 'verset', selA: [vFirst(sel[0]), vLast(sel[1])] });
+      else if (k === 'lettre') { if (single) this.setState({ scopeA: 'lettre' }); }
+      else this.setState({ scopeA: k });
+    };
+    const apply = (c) => {
+      if (!sel) return;
+      const letter = scopeEff === 'lettre' && single;
+      const m = { a: sel[0], b: sel[1], c, k: letter ? 'souligne' : st.shapeA, scope: letter ? 'lettre' : scopeEff, at: st.atA };
+      this.setState({ marksA: st.marksA.concat([m]), selA: null, menuA: false });
+    };
+    const usages = [
+      { l: 'Oublié', s: 'Oublié', c: 'rouge', bg: '#fff' },
+      { l: 'Prononciation', s: 'Prononc.', c: 'orange', bg: '#fff' },
+      { l: 'Harakat', s: 'Harakat', c: 'jaune', bg: '#fff' },
+      { l: 'Tajwid', s: 'Tajwid', c: 'violet', bg: '#fff' }
+    ].map((u) => ({ ...u, c: ink[u.c], pick: () => apply(u.c) }));
+    const detectedL = sel ? { mot: 'mot', mots: nsel + ' mots', verset: 'verset' }[detect(sel[0], sel[1])] : '';
+    const scopeList = [['lettre', 'Lettre'], ['mot', nsel > 1 ? 'Mots' : 'Mot'], ['verset', 'Verset']];
+
+    // B : tracé à main levée reconnu, appliqué au style de la page
+    this.verseOf = verseOf;
+    const covered = new Set();
+    st.marksB.forEach((m) => { if (m.c !== 'violet') for (let x = m.a; x <= m.b; x++) covered.add(x); });
+    const countB = covered.size;
+    const pageB = L.map((ws, i) => ({
+      style: i === 6 ? 'justify-content:center;gap:14px' : '',
+      words: flat.filter((f) => f.i === i).map((f) => (f.num ? { t: f.t, num: true, word: false, s: medal } : { t: f.t, num: false, word: true, i: f.wi, ln: i, s: 'display:inline-block;padding:0 3px;' }))
+    }));
+    const inks = Object.keys(ink).map((k) => ({ c: ink[k], l: lab[k], on: st.inkB === k ? 'on' : '', pick: () => this.setState({ inkB: k, step1: false }) }));
+    const liveD = st.liveB ? st.liveB.map((p, k) => (k ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ') : '';
+
+    // C
+    const pageC = L.map((ws, i) => ({
+      style: i === 6 ? 'justify-content:center;gap:14px' : '',
+      words: ws.map((t, j) => ({ t, s: num(t) ? medal : deco(i + '-' + j === '6-2' ? { c: 'violet', k: 'note', w: 3 } : null, false) }))
+    }));
+    const len = st.note.length;
+    const fmt = (x) => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
+
+    return {
+      pageA, ovA: st.ovA, ovB: st.ovB.concat(st.pvB || []), countA: st.marksA.length, menuA: st.menuA && !!sel, usages, noteHint: st.noteHint, noCtx: (e) => e.preventDefault(),
+      selLabel: nsel + (nsel > 1 ? ' mots sélectionnés' : ' mot sélectionné'), detected: detectedL,
+      scopes: scopeList.map((o) => ({ l: o[1], on: scopeEff === o[0] || (o[0] === 'mot' && scopeEff === 'mots') ? 'on' : '', dis: o[0] === 'lettre' && !single ? 'opacity:.4' : '', pick: () => setScope(o[0] === 'mot' ? 'mot' : o[0]) })),
+      scopeHelp: scopeEff === 'lettre' ? 'Lettre : repère sous la lettre touchée, soulignement seulement.' : scopeEff === 'verset' ? 'Verset : la sélection s\u2019étend au verset entier.' : 'La forme s\u2019adapte à la sélection : ' + (single ? 'un mot' : 'plusieurs mots') + '.',
+      closeA: () => this.setState({ selA: null, menuA: false, noteHint: false }),
+      popX: st.popA.x, popY: st.popA.y, popAbove: !!st.popA.above, popBelow: !!st.popA.below, caretX: st.popA.cx, eraserA: st.eraserA, gomA: st.eraserA ? 'on' : '', modalA: st.modalA,
+      togGommeA: () => this.setState({ eraserA: !st.eraserA, menuA: false, selA: null }),
+      openTrashA: () => this.setState({ modalA: true, menuA: false, selA: null, eraserA: false }),
+      noMarksA: st.marksA.length ? '' : 'opacity:.4;pointer-events:none',
+      pageLblA: 'La page 1 (' + st.marksA.length + ' trait' + (st.marksA.length > 1 ? 's' : '') + ')', sourateLblA: 'Toute la sourate Al-Fatiha (' + (st.marksA.length + 5) + ' traits, 2 pages)',
+      eraseAllA: () => this.setState({ marksA: [], modalA: false }), eraseSourateA: () => this.setState({ marksA: [], modalA: false }), cancelModalA: () => this.setState({ modalA: false }),
+      shapesA: [['rond', 'Rond', 'r'], ['carre', 'Carré', 'c'], ['souligne', 'Souligner', 'u'], ['surligne', 'Surligner', 'h']].map((f) => ({ al: f[1], r: f[2] === 'r', c: f[2] === 'c', u: f[2] === 'u', h: f[2] === 'h', on: (scopeEff === 'lettre' && single ? f[0] === 'souligne' : st.shapeA === f[0]) ? 'on' : '', dis: scopeEff === 'lettre' && single && f[0] !== 'souligne' ? 'opacity:.4' : '', pick: () => this.setState({ shapeA: f[0] }) })),
+      hintNote: () => this.setState({ noteHint: true }),
+      moveA: (e) => {
+        const p = this.press;
+        if (!p) return;
+        if (!p.long) { if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) { clearTimeout(this.lp); this.press = null; } return; }
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const b = el && el.closest ? el.closest('[data-w]') : null;
+        if (b) { const k = Number(b.getAttribute('data-w')); this.setState({ selA: [Math.min(p.wi, k), Math.max(p.wi, k)] }); }
+      },
+      upA: () => {
+        clearTimeout(this.lp);
+        const p = this.press;
+        this.press = null;
+        if (!p) return;
+        if (this.state.eraserA) { this.setState({ marksA: this.state.marksA.filter((m) => p.wi < m.a || p.wi > m.b), selA: null }); return; }
+        const rg = p.long && this.state.selA ? this.state.selA : [p.wi, p.wi];
+        const pos = this.place('pageA', 'phA', rg[0], rg[1], 366, 176, 64);
+        if (p.long) this.setState({ menuA: true, popA: pos });
+        else this.setState({ selA: [p.wi, p.wi], menuA: true, scopeA: 'auto', atA: p.at, noteHint: false, popA: pos });
+      },
+      pageB, countB, rateB: (countB / 29 * 100).toFixed(1).replace('.', ','), liveD, liveC: ink[st.inkB], touchB: st.openB ? 'touch-action:none;cursor:' + (st.eraserB ? 'cell' : 'crosshair') + ';' : '',
+      openB: st.openB, closedB: !st.openB, step1: st.step1, inks, toastB: st.toastB,
+      undoB: () => this.setState({ marksB: st.prevB || st.marksB, toastB: '', prevB: null }),
+      toggleStep: () => this.setState({ step1: !st.step1 }),
+      eraserB: st.eraserB, eraserOn: st.eraserB ? 'on' : '', togEraser: () => this.setState({ eraserB: !st.eraserB, liveB: null }), openTrash: () => this.setState({ modalB: true, liveB: null, eraserB: false }), noMarks: st.marksB.length === 0 ? 'opacity:.4;pointer-events:none' : '',
+      pageLbl: 'La page 1 (' + st.marksB.length + ' trait' + (st.marksB.length > 1 ? 's' : '') + ')', sourateLbl: 'Toute la sourate Al-Fatiha (' + (st.marksB.length + 5) + ' traits, 2 pages)',
+      eraseSourate: () => this.setState({ marksB: [], prevB: st.marksB, modalB: false, eraserB: false, toastB: 'Sourate effacée' }),
+      modalB: st.modalB, nMarks: st.marksB.length, allDis: st.marksB.length ? '' : 'opacity:.4;pointer-events:none',
+            eraseAll: () => this.setState({ marksB: [], prevB: st.marksB, modalB: false, eraserB: false, toastB: 'Page effacée' }),
+      cancelModal: () => this.setState({ modalB: false }),
+      helpB: st.eraserB ? 'Gomme : touchez ou glissez sur une annotation pour l\u2019effacer. Rappuyez sur la gomme pour finir.' : 'Dessinez autour, sous ou sur les mots. Toucher la couleur change d\u2019étape.',
+      shapeLabelB: st.shapeB === 'souligne' ? 'Souligné' : 'Surligné', isU: st.shapeB === 'souligne', isH: st.shapeB !== 'souligne', togShapeB: () => this.setState({ shapeB: st.shapeB === 'souligne' ? 'surligne' : 'souligne' }),
+      closeB: () => this.setState({ openB: false, step1: false, liveB: null, eraserB: false }), openPen: () => this.setState({ openB: true }),
+      inkC: ink[st.inkB], inkL: lab[st.inkB],
+      downB: (e) => {
+        if (!st.openB) return;
+        if (st.eraserB) { this.erasing = true; this.eraseSnap = st.marksB; this.eraseAt(e); return; }
+        const box = document.getElementById('pageB');
+        if (!box) return;
+        const r = box.getBoundingClientRect();
+        this.pts = [[e.clientX - r.left, e.clientY - r.top]];
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+        this.wc = this.wordsOf(box, 'wb', 'lb', true);
+        this.setState({ liveB: this.pts.slice(), toastB: '' });
+      },
+      moveB: (e) => {
+        if (this.erasing) { this.eraseAt(e); return; }
+        if (!this.pts) return;
+        const box = document.getElementById('pageB');
+        const r = box.getBoundingClientRect();
+        this.pts.push([e.clientX - r.left, e.clientY - r.top]);
+        let pv = [];
+        try { pv = this.preview(this.pts, this.wc || [], this.state.shapeB).map((q) => this.shapeCss({ c: this.state.inkB, k: this.state.shapeB }, q.x1, q.x2, q.y1, q.y2)); } catch (er) { pv = []; }
+        this.setState({ liveB: this.pts.slice(), pvB: pv });
+      },
+      upB: () => {
+        if (this.erasing) { this.erasing = false; return; }
+        const pts = this.pts;
+        this.pts = null;
+        if (!pts) return;
+        this.setState({ pvB: [] });
+        let rec = null;
+        try { rec = this.recognizeB(pts); } catch (err) { this.setState({ liveB: null, toastB: 'Erreur de reconnaissance : ' + err.message, prevB: null }); return; }
+        if (!rec) { this.setState({ liveB: null, toastB: 'Tracé non reconnu', prevB: null }); return; }
+        const prev = this.state.marksB;
+        if (rec.tap) {
+          const same = prev.filter((m) => rec.a >= m.a && rec.a <= m.b && m.c === this.state.inkB);
+          if (same.length) { this.setState({ marksB: prev.filter((m) => same.indexOf(m) < 0), prevB: prev, liveB: null, toastB: 'Annotation retirée' }); return; }
+        }
+        const add = rec.marks.map((m) => ({ ...m, c: this.state.inkB }));
+        this.setState({ marksB: prev.concat(add), prevB: prev, liveB: null, toastB: rec.msg });
+      },
+      pageC, note: st.note, len, cntColor: len > 260 ? '#a31d1d' : '#5f6a77', noteMsg: st.noteMsg, recMsg: st.recMsg,
+      onNote: (e) => this.setState({ note: e.target.value, noteMsg: '' }),
+      saveNote: () => this.setState({ noteMsg: st.note.trim() || st.hasAudio ? 'Note enregistrée.' : 'Enregistrez un audio ou écrivez avant d\u2019enregistrer.' }),
+      delNote: () => { clearInterval(this.rt); clearInterval(this.pt); this.setState({ note: '', hasAudio: false, audioS: 0, recS: 0, rec: false, play: false, noteMsg: 'Note supprimée.', recMsg: '' }); },
+      hasAudio: st.hasAudio, recI: st.rec ? '■' : '●', recL: st.rec ? 'Arrêter' : 'Enregistrer', recBg: st.rec ? '#a31d1d' : '#0f4a3a',
+      recT: fmt(st.rec ? st.recS : st.audioS), recP: Math.round((st.rec ? st.recS : st.play ? st.playS : st.audioS) / 60 * 100), recBar: st.rec ? '#a31d1d' : '#0f4a3a',
+      playI: st.play ? '❚❚' : '▶', playL: st.play ? 'Pause' : 'Écouter',
+      vocalOn: st.vocal, vocalBg: st.vocal ? '#0f4a3a' : '#fff', vocalFg: st.vocal ? '#fff' : '#0f4a3a',
+      vocalL: st.vocal ? 'Vocal : transcription automatique activée' : 'Vocal : transcription automatique désactivée',
+      togVocal: () => this.setState({ vocal: !st.vocal, recMsg: st.vocal ? 'Transcription automatique désactivée.' : 'Transcription automatique activée.' }),
+      transHelp: st.vocal ? 'Générée à partir de l\u2019audio : relisez-la, elle peut contenir des erreurs.' : 'Transcription automatique désactivée : écrivez ou dictez avec le micro.',
+      togMic: () => { const add = (st.note && !/\s$/.test(st.note) ? ' ' : '') + 'Ghunna à revoir.'; this.setState({ note: (st.note + add).slice(0, 280), noteMsg: 'Dictée ajoutée.' }); },
+      togRec: () => {
+        clearInterval(this.pt);
+        if (st.rec) {
+          clearInterval(this.rt);
+          this.setState(st.vocal ? { rec: false, hasAudio: true, audioS: st.recS, play: false, note: 'Mad lazim : tenir 6 temps, réécouter le prof.', recMsg: 'Audio enregistré. Transcription générée ci-dessous.', noteMsg: '' } : { rec: false, hasAudio: true, audioS: st.recS, play: false, recMsg: 'Audio enregistré, sans transcription.', noteMsg: '' });
+          return;
+        }
+        this.setState({ rec: true, recS: 0, play: false, recMsg: 'Enregistrement… arrêt automatique à 1:00.' });
+        clearInterval(this.rt);
+        this.rt = setInterval(() => {
+          const t = this.state.recS + 1;
+          if (t >= 60) { clearInterval(this.rt); this.setState({ recS: 60, rec: false, hasAudio: true, audioS: 60, note: 'Mad lazim : tenir 6 temps, réécouter le prof.', recMsg: 'Limite de 1 min atteinte. Transcription générée ci-dessous.' }); } else this.setState({ recS: t });
+        }, 1000);
+      },
+      togPlay: () => {
+        if (st.play) { clearInterval(this.pt); this.setState({ play: false }); return; }
+        this.setState({ play: true, playS: 0 });
+        clearInterval(this.pt);
+        this.pt = setInterval(() => {
+          const t = this.state.playS + 1;
+          if (t >= this.state.audioS) { clearInterval(this.pt); this.setState({ play: false, playS: 0 }); } else this.setState({ playS: t });
+        }, 1000);
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
