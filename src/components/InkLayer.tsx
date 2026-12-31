@@ -5,6 +5,9 @@ import { useInkPrefs } from '@/store/useInkPrefs';
 import { todayISO } from '@/lib/revision/schedule';
 import { rectDistance, strokeWords, type WordRect } from '@/lib/coran/stroke-words';
 import { pieces, recognize, SHAPES, type Piece } from '@/lib/coran/recognize';
+import NoteSheet from './NoteSheet';
+import { useNotesStore } from '@/store/useNotesStore';
+import { notesOf } from '@/lib/coran/notes';
 import AnnotateBubble, { SHAPE_ICON } from './AnnotateBubble';
 
 export type Tool = MarkColor | 'gomme';
@@ -75,6 +78,8 @@ export default function InkLayer({ page, tool, hidden, selectable = true, childr
   const pointer = useRef<number | null>(null);
   const penSeen = useRef(false); // once a stylus is used, a resting palm must not draw
   const press = useRef<{ x: number; y: number; id: number; timer: number; idx: number } | null>(null);
+  const [noteWord, setNoteWord] = useState<string | null>(null);
+  const notes = useNotesStore((s) => notesOf(s.notes, undefined, page));
   const rectMap = useMemo(() => new Map(rects.map((r) => [r.id, r])), [rects]);
 
   const remeasure = useCallback(() => { if (wrap.current) setRects(measure(wrap.current)); }, []);
@@ -248,6 +253,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, childr
         <AnnotateBubble
           box={selBox}
           onClose={() => setSel(null)}
+          onNote={() => { setNoteWord(selIds[0]); setSel(null); }}
           onColor={(c) => { commit(c, prefs.shape, selIds, `${SHAPE_ICON[prefs.shape].label} · ${selIds.length} mot${selIds.length > 1 ? 's' : ''}`); setSel(null); }}
           onRemove={() => {
             const ids = new Set(selIds);
@@ -257,6 +263,20 @@ export default function InkLayer({ page, tool, hidden, selectable = true, childr
           }}
         />
       )}
+      {/* a dot on every noted word; a tap opens its note */}
+      {!hidden && !tool && notes.map((n) => {
+        const r = rectMap.get(n.word);
+        if (!r || !wrap.current) return null;
+        const w = 1000;
+        return (
+          <button key={n.id} onClick={() => setNoteWord(n.word)} aria-label="Ouvrir la note du mot"
+            className="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center"
+            style={{ left: `${((r.left + r.width / 2) / w) * 100}%`, top: `${(r.top / (height || 1000)) * 100}%` }}>
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'rgb(var(--qt-mk-bleu))', boxShadow: '0 0 0 2px rgb(var(--qt-page))' }} />
+          </button>
+        );
+      })}
+      <NoteSheet page={page} word={noteWord} onClose={() => setNoteWord(null)} />
       {notice && (
         <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-28 z-[58] rounded-full bg-ink text-canvas pl-4 pr-1 py-1 flex items-center gap-2 text-[14px] shadow-card-lg">
           {notice.text}
