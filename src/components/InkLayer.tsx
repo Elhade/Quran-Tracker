@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMarksStore, markColor, type MarkColor } from '@/store/useMarksStore';
 import { todayISO } from '@/lib/revision/schedule';
+import { strokeWords, type WordRect } from '@/lib/coran/stroke-words';
 
 export type Tool = MarkColor | 'gomme';
 
@@ -37,6 +38,17 @@ function surahAt(page: HTMLElement, points: number[]): number | undefined {
   return best?.surah;
 }
 
+/** Rectangles of the words of the page, in thousandths of the page width. */
+function wordRects(page: HTMLElement): WordRect[] {
+  const box = page.getBoundingClientRect();
+  if (!box.width) return [];
+  const k = 1000 / box.width;
+  return Array.from(page.querySelectorAll<HTMLElement>('[data-w]')).map((el) => {
+    const r = el.getBoundingClientRect();
+    return { id: el.dataset.w!, left: (r.left - box.left) * k, top: (r.top - box.top) * k, width: r.width * k, height: r.height * k };
+  });
+}
+
 /** Drawing surface laid over a mushaf page. Lets every touch through when `tool` is null. */
 export default function InkLayer({ page, tool, hidden, children }: { page: number; tool: Tool | null; hidden: boolean; children: React.ReactNode }) {
   const strokes = useMarksStore((s) => s.marks[page]);
@@ -55,6 +67,19 @@ export default function InkLayer({ page, tool, hidden, children }: { page: numbe
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // one-off anchoring of strokes to words, once the page text is laid out (idempotent, the points are kept)
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || !strokes?.some((m) => !m.words)) return;
+    const t = window.setTimeout(() => {
+      const rects = wordRects(el);
+      if (!rects.length) return;
+      const found: Record<string, string[]> = {};
+      strokes.filter((m) => !m.words).forEach((m) => { found[m.id] = strokeWords(m.points, rects); });
+      useMarksStore.getState().setWords(page, found);
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [page, strokes]);
   useEffect(() => { points.current = null; pointer.current = null; setLive(null); }, [page, tool]);
 
   const at = (e: React.PointerEvent): [number, number] => {
