@@ -6,6 +6,7 @@ import AccountCard from '@/components/AccountCard';
 import NumberField from '@/components/NumberField';
 import MarksCard from '@/components/MarksCard';
 import InkPrefsCard from '@/components/InkPrefsCard';
+import TeachersCard from '@/components/TeachersCard';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRevisionStore } from '@/store/useRevisionStore';
@@ -49,6 +50,17 @@ function DisplayCard({ className }: { className: string }) {
       <p className="text-[13px] text-ink-3 mt-2.5 leading-snug">
         « Système » suit le réglage du téléphone. En sombre, la page du Coran peut rester en papier : choix sur la page Coran.
       </p>
+    </section>
+  );
+}
+
+/** Sources of the text and fonts (moved here from the removed Profil page). */
+function AboutCard({ className }: { className: string }) {
+  return (
+    <section className={className}>
+      <h2 className="text-[17px] font-bold mb-2">À propos</h2>
+      <p className="text-[13px] text-ink-2">Texte et polices de page : King Fahd Glorious Quran Printing Complex (polices QPC v4, mushaf de Médine), servies par Quran Foundation ; versets et données : API quran.com ; cartouches de sourate : police « Surah Header » du Complexe. Application gratuite et non commerciale.</p>
+      <p className="text-[12px] text-ink-3 mt-1">Les droits d’utilisation des polices du Complexe sont en cours de confirmation.</p>
     </section>
   );
 }
@@ -204,6 +216,8 @@ export default function ParametresPage() {
 
           <InkPrefsCard className={card} />
           <MarksCard className={card} />
+          <TeachersCard className={card} />
+          <AboutCard className={card} />
         </div>
       )}
     </AppShell>

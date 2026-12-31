@@ -1,6 +1,6 @@
 'use client';
 import { Circle, Eraser, Highlighter, Square, StickyNote, Underline } from 'lucide-react';
-import { markColor, MARK_COLORS, type MarkColor } from '@/store/useMarksStore';
+import { markColor, markLabel, type MarkColor } from '@/store/useMarksStore';
 import { useInkPrefs } from '@/store/useInkPrefs';
 import { paletteFor } from '@/lib/coran/ink-usage';
 import { SHAPES, type Shape } from '@/lib/coran/recognize';
@@ -39,8 +39,8 @@ interface Props {
 
 /** « Annoter » bubble: above the selection (else below), never covering it. A tap outside closes it. */
 export default function AnnotateBubble({ box, onColor, onRemove, onNote, onClose }: Props) {
-  const { mode, usage, shape } = useInkPrefs();
-  const palette = paletteFor(mode, usage, MARK_COLORS.map((c) => c.key));
+  const { mode, usage, shape, free } = useInkPrefs();
+  const palette = paletteFor(mode, usage, free);
   const H = 175, W = Math.min(366, window.innerWidth - 16);
   const above = box.top - H - 10 >= 8;
   const top = above ? box.top - H - 10 : Math.min(box.bottom + 10, window.innerHeight - H - 72);
@@ -51,7 +51,7 @@ export default function AnnotateBubble({ box, onColor, onRemove, onNote, onClose
       <div role="dialog" aria-label="Annoter" className="fixed z-[56] rounded-2xl border border-line bg-surface p-3 shadow-card-lg space-y-3" style={{ top, left, width: W }}>
         <div className="flex gap-2">
           {palette.map(({ color, label }) => (
-            <button key={color} onClick={() => onColor(color)} aria-label={label ?? MARK_COLORS.find((c) => c.key === color)?.label} className="flex-1 min-w-0 flex flex-col items-center gap-1 min-h-[56px]">
+            <button key={color} onClick={() => onColor(color)} aria-label={label ?? markLabel(color)} className="flex-1 min-w-0 flex flex-col items-center gap-1 min-h-[56px]">
               <span className="w-9 h-9 rounded-full border border-line-soft" style={{ background: markColor(color) }} />
               {label && <span className="text-[11px] text-ink-2 truncate max-w-full">{label}</span>}
             </button>

@@ -4,17 +4,48 @@ import { persist } from 'zustand/middleware';
 import type { Riwaya } from '@/lib/quran/riwaya';
 import { SURAHS } from '@/data/quran/surahs';
 
-export type MarkColor = 'rouge' | 'orange' | 'vert' | 'bleu' | 'violet' | 'noir' | 'jaune';
+/** The 32 colours of the palette (spec V4 § 3.1): 8 hues in vif / foncé / clair, then 8 neutrals and earthy tones. Old strokes keep their key (rouge … jaune = the vif shade). */
+export type MarkColor =
+  | 'rouge' | 'orange' | 'jaune' | 'vert' | 'turquoise' | 'bleu' | 'violet' | 'rose' | 'rouge-fonce' | 'orange-fonce' | 'jaune-fonce' | 'vert-fonce' | 'turquoise-fonce' | 'bleu-fonce' | 'violet-fonce' | 'rose-fonce' | 'rouge-clair' | 'orange-clair' | 'jaune-clair' | 'vert-clair' | 'turquoise-clair' | 'bleu-clair' | 'violet-clair' | 'rose-clair' | 'noir' | 'anthracite' | 'gris' | 'gris-clair' | 'brun' | 'sable' | 'olive' | 'lime';
 /** No imposed meaning: each user decides what a colour stands for. The shade itself is a theme token (--qt-mk-<key>), set by the page it is drawn on. */
 export const MARK_COLORS: { key: MarkColor; label: string }[] = [
-  { key: 'rouge', label: 'Rouge' },
-  { key: 'orange', label: 'Orange' },
-  { key: 'vert', label: 'Vert' },
-  { key: 'bleu', label: 'Bleu' },
-  { key: 'violet', label: 'Violet' },
-  { key: 'noir', label: 'Encre' },
-  { key: 'jaune', label: 'Jaune' },
+  { key: 'rouge', label: 'Rouge vif' },
+  { key: 'orange', label: 'Orange vif' },
+  { key: 'jaune', label: 'Jaune vif' },
+  { key: 'vert', label: 'Vert vif' },
+  { key: 'turquoise', label: 'Turquoise vif' },
+  { key: 'bleu', label: 'Bleu vif' },
+  { key: 'violet', label: 'Violet vif' },
+  { key: 'rose', label: 'Rose vif' },
+  { key: 'rouge-fonce', label: 'Rouge foncé' },
+  { key: 'orange-fonce', label: 'Orange foncé' },
+  { key: 'jaune-fonce', label: 'Jaune foncé' },
+  { key: 'vert-fonce', label: 'Vert foncé' },
+  { key: 'turquoise-fonce', label: 'Turquoise foncé' },
+  { key: 'bleu-fonce', label: 'Bleu foncé' },
+  { key: 'violet-fonce', label: 'Violet foncé' },
+  { key: 'rose-fonce', label: 'Rose foncé' },
+  { key: 'rouge-clair', label: 'Rouge clair' },
+  { key: 'orange-clair', label: 'Orange clair' },
+  { key: 'jaune-clair', label: 'Jaune clair' },
+  { key: 'vert-clair', label: 'Vert clair' },
+  { key: 'turquoise-clair', label: 'Turquoise clair' },
+  { key: 'bleu-clair', label: 'Bleu clair' },
+  { key: 'violet-clair', label: 'Violet clair' },
+  { key: 'rose-clair', label: 'Rose clair' },
+  { key: 'noir', label: 'Noir' },
+  { key: 'anthracite', label: 'Anthracite' },
+  { key: 'gris', label: 'Gris' },
+  { key: 'gris-clair', label: 'Gris clair' },
+  { key: 'brun', label: 'Brun' },
+  { key: 'sable', label: 'Sable' },
+  { key: 'olive', label: 'Olive' },
+  { key: 'lime', label: 'Lime' },
 ];
+
+/** Colour keys of the palette in display order (8 per row). */
+export const MARK_KEYS: MarkColor[] = MARK_COLORS.map((c) => c.key);
+export const markLabel = (key: MarkColor) => MARK_COLORS.find((c) => c.key === key)?.label ?? key;
 
 /** CSS colour of an ink, for the page (or the panel) it appears on. */
 export const markColor = (key: MarkColor) => `rgb(var(--qt-mk-${key}))`;

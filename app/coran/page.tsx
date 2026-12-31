@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Bookmark, BookOpen, Mic, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
+import { Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
 import AppShell, { BRAND, BRAND_INK } from '@/components/AppShell';
 import BottomSheet from '@/components/BottomSheet';
 import ReadingPlanSheet from '@/components/ReadingPlanSheet';
@@ -415,11 +415,6 @@ export default function CoranPage() {
               </button>
             );
           })()}
-          {peers.length > 0 && (
-            <button type="button" onClick={() => setAudioOpen(true)} aria-label="Audio de la page" className="w-11 h-11 rounded-lg bg-surface border border-line-soft flex items-center justify-center" style={{ color: BRAND_INK }}>
-              <Mic size={18} />
-            </button>
-          )}
           {strokeCount > 0 && <MarksToggle hidden={marksHidden} setHidden={setMarksHidden} />}
           <div ref={aaRef} className="relative">
             <button
@@ -611,6 +606,7 @@ export default function CoranPage() {
       {page != null && (
         <>
           <InkFab count={strokeCount} hidden={!!tool} lift={barVisible ? 132 : 0} onOpen={openInk} />
+          {!studentLink && <InkFab variant="mic" count={0} hidden={!!tool} lift={barVisible ? 132 : 0} onOpen={() => setAudioOpen(true)} />}
           {tool && <div className={`${pageClass} contents`}><InkToolbar page={inkPage ?? page} tool={tool} setTool={changeTool} /></div>}
         </>
       )}

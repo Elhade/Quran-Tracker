@@ -50,8 +50,8 @@ function dueText(due: string | null, late: number, today: string): string {
 export default function ProgressionPage() {
   const items = useRevisionStore((s) => s.items);
     const marks = useMarksStore((s) => s.marks);
-  const { mode, usage } = useInkPrefs();
-  const counts = useMemo(() => (color: string | undefined) => countsAsFault(color as MarkColor, mode, usage), [mode, usage]);
+  const { mode, usage, tajwidCounts } = useInkPrefs();
+  const counts = useMemo(() => (color: string | undefined) => countsAsFault(color as MarkColor, mode, usage, tajwidCounts), [mode, usage, tajwidCounts]);
   const [mounted, setMounted] = useState(false);
   const [unit, setUnit] = useState<'pages' | 'hizb'>('pages');
   const [range, setRange] = useState<7 | 14 | 30>(14);

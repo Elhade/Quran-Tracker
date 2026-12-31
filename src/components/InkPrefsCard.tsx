@@ -1,17 +1,38 @@
 'use client';
-import { AlertTriangle } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useInkPrefs } from '@/store/useInkPrefs';
-import { markColor, MARK_COLORS } from '@/store/useMarksStore';
-import { INK_USAGES, duplicateUses } from '@/lib/coran/ink-usage';
+import { markColor, markLabel, MARK_COLORS, type MarkColor } from '@/store/useMarksStore';
+import { INK_USAGES, duplicateUses, FREE_SLOTS } from '@/lib/coran/ink-usage';
 import { BRAND, BRAND_INK } from './AppShell';
 
-/** Settings › Annotations: free colours or colours tied to a use (spec V4 § 3.1). Changing mode never alters strokes already drawn. */
+/** Switch (role="switch") of the settings, as drawn in the planche 3. */
+function Switch({ on, label, onChange, className = '' }: { on: boolean; label: string; onChange: (v: boolean) => void; className?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className={`w-full min-h-[44px] flex items-center gap-3 text-left text-[14px] ${className}`}>
+      <span className="flex-1">{label}</span>
+      <span className="relative shrink-0 w-[46px] h-7 rounded-full transition-colors" style={{ background: on ? BRAND : 'rgb(var(--qt-line))' }}>
+        <i className="absolute top-[3px] w-[22px] h-[22px] rounded-full bg-white transition-all" style={on ? { right: 3 } : { left: 3 }} />
+      </span>
+    </button>
+  );
+}
+
+/** Settings › Annotations: free colours or colours tied to a use, picked in the 32-colour palette (spec V4 § 3.1). Changing mode never alters strokes already drawn. */
 export default function InkPrefsCard({ className }: { className: string }) {
-  const { mode, usage, setMode, setUsageColor, straighten, setStraighten } = useInkPrefs();
+  const { mode, usage, free, tajwidCounts, longPress, straighten, setMode, setUsageColor, setFreeColor, setTajwidCounts, setLongPress, setStraighten } = useInkPrefs();
+  const [open, setOpen] = useState(-1);
   const dup = duplicateUses(usage);
+  const rows: { key: string; label: string; hint: string; color: MarkColor; set: (c: MarkColor) => void }[] =
+    mode === 'usage'
+      ? INK_USAGES.map((u) => ({
+          key: u.key, label: u.label, color: usage[u.key], set: (c) => setUsageColor(u.key, c),
+          hint: u.key === 'tajwid' ? (tajwidCounts ? 'compte comme faute' : 'ne compte pas') : u.key === 'oublie' ? 'mot oublié · faute' : 'faute',
+        }))
+      : Array.from({ length: FREE_SLOTS }, (_, i) => ({ key: `libre${i}`, label: `Couleur ${i + 1}`, hint: 'sans sens', color: free[i], set: (c: MarkColor) => setFreeColor(i, c) }));
   const seg = (m: 'libre' | 'usage', label: string) => (
     <button
-      key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
+      key={m} onClick={() => { setMode(m); setOpen(-1); }} aria-pressed={mode === m}
       className="flex-1 h-11 rounded-lg border text-[13px] font-semibold"
       style={mode === m ? { background: 'rgb(var(--qt-brand-tint))', borderColor: BRAND, color: BRAND_INK } : { borderColor: 'rgb(var(--qt-line-soft))' }}
     >
@@ -19,47 +40,58 @@ export default function InkPrefsCard({ className }: { className: string }) {
     </button>
   );
   return (
-    <section className={className}>
-      <h2 className="text-[17px] font-bold mb-1">Annotations</h2>
-      <p className="text-[13px] text-ink-3 mb-3">
-        « Couleurs libres » : sept encres sans sens imposé. « Couleurs d’usage » : une couleur par fonction (oublié, prononciation, harakat, tajwid). Changer de mode ne modifie aucun trait déjà tracé.
-      </p>
-      <div className="flex gap-2 mb-3" role="group" aria-label="Mode des couleurs">
-        {seg('libre', 'Couleurs libres')}
-        {seg('usage', 'Couleurs d’usage')}
-      </div>
-      {mode === 'usage' && (
-        <>
-          <ul className="divide-y divide-line-soft">
-            {INK_USAGES.map((u) => (
-              <li key={u.key} className="py-2.5 flex items-center gap-3">
-                <span className="flex-1 text-[14px] font-semibold">{u.label}</span>
-                <div className="flex gap-1" role="radiogroup" aria-label={`Couleur : ${u.label}`}>
-                  {MARK_COLORS.map((c) => (
-                    <button
-                      key={c.key} role="radio" aria-checked={usage[u.key] === c.key} aria-label={c.label} onClick={() => setUsageColor(u.key, c.key)}
-                      className="w-9 h-9 rounded-full flex items-center justify-center border"
-                      style={{ borderColor: usage[u.key] === c.key ? markColor(c.key) : 'transparent', borderWidth: 2 }}
-                    >
-                      <span className="w-5 h-5 rounded-full" style={{ background: markColor(c.key) }} />
-                    </button>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {dup.length > 0 && (
-            <p className="mt-2 flex items-start gap-2 text-[13px] text-danger" role="alert">
-              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-              Deux fonctions ont la même couleur : {dup.map((k) => INK_USAGES.find((u) => u.key === k)!.short).join(', ')}.
-            </p>
-          )}
-        </>
-      )}
-      <label className="mt-3 flex items-start gap-3 min-h-[44px] text-[14px]">
-        <input type="checkbox" className="mt-0.5 w-5 h-5" checked={straighten} onChange={(e) => setStraighten(e.target.checked)} />
-        <span><b>Redresser mes tracés</b><span className="block text-[13px] text-ink-3">Un cercle, un trait ou un gribouillis sur le texte devient une annotation nette sur les mots. Désactivé : le tracé brut est conservé.</span></span>
-      </label>
-    </section>
+    <>
+      <section className={className}>
+        <h2 className="text-[17px] font-bold mb-2">Annotations · couleurs</h2>
+        <div className="flex gap-2" role="group" aria-label="Mode des couleurs">
+          {seg('libre', 'Libres')}
+          {seg('usage', 'D’usage')}
+        </div>
+        <p className="text-[13px] text-ink-3 mt-2 mb-1">
+          {mode === 'libre'
+            ? 'Vous choisissez vous-même vos 5 couleurs, sans sens imposé. Touchez une ligne pour changer sa couleur.'
+            : 'Vous choisissez la couleur de chaque fonction. Touchez la ligne Tajwid pour décider si le tajwid compte comme faute.'}
+        </p>
+        {rows.map((r, i) => (
+          <div key={r.key} className="border-t border-line-soft">
+            <button
+              type="button" onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i}
+              aria-label={`${r.label} : ${markLabel(r.color)}, changer`}
+              className="w-full min-h-[48px] flex items-center gap-3 text-left"
+            >
+              <span className="w-[30px] h-[30px] rounded-full shrink-0 border border-line-soft" style={{ background: markColor(r.color) }} />
+              <b className="text-[14px]">{r.label}</b>
+              <span className="ml-auto text-[12px] text-ink-3">{r.hint}</span>
+              {open === i ? <ChevronUp size={16} className="text-ink-3" aria-hidden /> : <ChevronDown size={16} className="text-ink-3" aria-hidden />}
+            </button>
+            {mode === 'usage' && r.key === 'tajwid' && open === i && (
+              <div className="rounded-[10px] bg-canvas px-3 mb-1.5"><Switch on={tajwidCounts} label="Compter le tajwid comme faute" onChange={setTajwidCounts} /></div>
+            )}
+            {open === i && (
+              <div className="grid grid-cols-8 gap-1.5 pt-0.5 pb-2.5" role="radiogroup" aria-label={`Couleur : ${r.label}`}>
+                {MARK_COLORS.map((c) => (
+                  <button
+                    key={c.key} role="radio" aria-checked={r.color === c.key} aria-label={c.label} title={c.label}
+                    onClick={() => { r.set(c.key); setOpen(-1); }}
+                    className="w-full aspect-square min-h-8 rounded-lg"
+                    style={{ background: markColor(c.key), boxShadow: r.color === c.key ? `0 0 0 2px rgb(var(--qt-surface)), 0 0 0 4px ${BRAND}` : undefined }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        {mode === 'usage' && dup.length > 0 && (
+          <p className="mt-2 text-[12px] rounded-lg px-2 py-1.5" role="alert" style={{ background: 'rgb(var(--qt-gold-tint))', color: 'rgb(var(--qt-gold-ink))' }}>
+            Deux fonctions ont la même couleur : elles seront difficiles à distinguer ({dup.map((k) => INK_USAGES.find((u) => u.key === k)!.short).join(', ')}).
+          </p>
+        )}
+      </section>
+      <section className={className}>
+        <Switch on={straighten} label="Redresser mes tracés" onChange={setStraighten} />
+        <Switch on={longPress} label="Appui long pour annoter un mot" onChange={setLongPress} className="border-t border-line-soft" />
+        <p className="text-[12px] text-ink-3 pt-1.5">Une annotation est dessinée sous le texte : elle ne change jamais la couleur des lettres.</p>
+      </section>
+    </>
   );
 }

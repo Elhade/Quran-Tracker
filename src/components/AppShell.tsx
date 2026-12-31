@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, BookOpen, CalendarRange, BarChart3, Settings, UserRound, Plus, CalendarDays, FileText, Menu, type LucideIcon } from 'lucide-react';
+import { Home, BookOpen, CalendarRange, BarChart3, Settings, Bookmark, Mail, Plus, CalendarDays, FileText, Menu, type LucideIcon } from 'lucide-react';
 import { formatCompact, todayISO } from '@/lib/revision/schedule';
 import MobileMenu from '@/components/MobileMenu';
 
@@ -31,8 +31,9 @@ export const NAV: NavEntry[] = [
   { href: '/coran', label: 'Coran', icon: BookOpen, mobile: true },
   { href: '/programme', label: 'Programme', hint: 'Révision et lecture', icon: CalendarRange, mobile: true },
   { href: '/progression', label: 'Progression', hint: 'Pages lues, maîtrise des sourates', icon: BarChart3, mobile: false },
-  { href: '/profil', label: 'Profil', hint: 'Mes pages, mes profs, annotations, contact', icon: UserRound, mobile: false },
-  { href: '/parametres', label: 'Paramètres', hint: 'Affichage, cycles, données', icon: Settings, mobile: false, separated: true },
+  { href: '/pages', label: 'Favoris', hint: 'Mes pages : marque-pages et sourates favorites', icon: Bookmark, mobile: true },
+  { href: '/contact', label: 'Nous écrire', hint: 'Question, bug, suggestion', icon: Mail, mobile: false },
+  { href: '/parametres', label: 'Paramètres', hint: 'Cycles, annotations, profs, données', icon: Settings, mobile: false, separated: true },
 ];
 
 export function Brand({ className = '', onSurface = false }: { className?: string; onSurface?: boolean }) {

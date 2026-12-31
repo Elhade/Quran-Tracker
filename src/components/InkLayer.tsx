@@ -176,7 +176,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
   };
   const cancelPress = () => { if (press.current) window.clearTimeout(press.current.timer); press.current = null; };
   const wrapDown = (e: React.PointerEvent) => {
-    if (tool || !selectable || sel?.done) return;
+    if (tool || !selectable || !prefs.longPress || sel?.done) return;
     const idx = wordIndexAt(e.clientX, e.clientY);
     if (idx < 0) return;
     cancelPress();
@@ -212,6 +212,9 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
 
   const selIds = sel ? rects.slice(Math.min(sel.a, sel.b), Math.max(sel.a, sel.b) + 1).map((r) => r.id) : [];
   const selPieces = sel ? pieces('surligne', selIds, rectMap) : [];
+  // preview: the words the stroke being drawn touches are highlighted before the finger is lifted
+  const liveWords = live && tool && tool !== 'gomme' && live.length > 3 ? strokeWords(live, rects) : [];
+  const livePieces = liveWords.length ? pieces('surligne', liveWords, rectMap) : [];
   const selBox = (() => {
     if (!sel?.done || !wrap.current || !selPieces.length) return null;
     const b = wrap.current.getBoundingClientRect(), k = b.width / 1000;
@@ -257,6 +260,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
           ? pieces(s.shape!, s.words!, rectMap).map((q, i) => <g key={`${s.id}-${i}`} strokeDasharray={s.role === 'prof' ? '10 7' : undefined}>{shapeEl(s, q, i)}{s.role === 'prof' && i === 0 && <g><circle cx={q.x} cy={q.y + 8} r={13} style={{ fill: markColor(s.color) }} /><text x={q.x} y={q.y + 8} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={700} style={{ fill: 'rgb(var(--qt-on-brand))' }}>P</text></g>}</g>)
           : s.points.length ? <g key={s.id} strokeDasharray={s.role === 'prof' ? '10 7' : undefined}>{free(s.points, markColor(s.color), s.id)}</g> : null))}
         {live && tool && tool !== 'gomme' && free(live, markColor(tool), 'live')}
+        {livePieces.map((q, i) => <rect key={`lv${i}`} x={q.x - 2} y={q.y + q.h * 0.1} width={q.w + 4} height={q.h * 0.8} rx={6} style={{ fill: 'rgb(var(--qt-mk-bleu))' }} opacity={0.22} />)}
         {selPieces.map((q, i) => <rect key={`sel${i}`} x={q.x - 2} y={q.y + q.h * 0.1} width={q.w + 4} height={q.h * 0.8} rx={6} style={{ fill: 'rgb(var(--qt-mk-bleu))' }} opacity={0.28} />)}
       </svg>
       {selBox && sel?.done && (
