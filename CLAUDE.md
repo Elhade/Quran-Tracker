@@ -31,6 +31,8 @@ Next.js 13 App Router PWA (French UI, name shown: **Quran Tracker**) for plannin
 
 **Accounts / cloud save** (`src/lib/supabase.ts`, `src/lib/cloud/sync.ts`, `AuthProvider`, `AuthModal`): optional Supabase email auth in a modal (`useAuthStore().openAuth()`); a JSON snapshot (items, levelDays, plan, read log, `qt:*` extras) is upserted in `user_state` and restored when localStorage is empty. Schema in `supabase/migrations/`.
 
+**Riwaya and words** (`src/lib/quran/riwaya.ts`, tested): `Riwaya` (`hafs` default / `warsh`, key `qt:riwaya`, hook `useRiwaya` in `src/lib/coran/riwaya-pref.ts`), `pageKey(riwaya, page)` (`riwaya:page`, absent = hafs) and word ids `surah:verse:position` (`wordId`/`parseWordId`), specific to each riwaya. `QpcWord` carries `position` and `id`; the page cache key is `qt:qpc-v4:<riwaya>:<page>:v2` (old `qt:qpc-v4:<N>` entries are purged).
+
 **Quran text** (`src/lib/quran/qpc.ts`): QPC v4 colour-tajweed glyph fonts loaded per page from `verses.quran.foundation`, with verses fetched from the quran.com API (`verses/by_page`). Text needs network; it is the only online dependency. `src/components/QuranPage.tsx` renders a page; `app/coran/page.tsx` is the reader (opened from the daily programme with `?item=<id>`: « Page suivante » through the block, then « Valider la révision » on its last page calls `markRevised`; or with `?lecture=<planId>` for the reading programme). The header is one « Sourate · juz · page » line plus an « Aa » panel (zoom, hide verses, Nuit/Papier). In dark mode the page uses the font's built-in dark palette (« Nuit »), or stays light (« Papier »).
 
 **Static Quran structure** (`src/data/quran/`):

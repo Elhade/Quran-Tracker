@@ -6,7 +6,10 @@ export const TOTAL_PAGES = 604;
 const FONT_BASE = 'https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/woff2';
 const API = 'https://api.quran.com/api/v4/verses/by_page';
 
-export interface QpcWord { glyph: string; verseKey: string; isEnd: boolean }
+import { DEFAULT_RIWAYA, wordId, type Riwaya } from './riwaya';
+
+/** `position` = rank of the word in its verse (1-based); `id` = « surah:verse:position », specific to the riwaya. */
+export interface QpcWord { glyph: string; verseKey: string; isEnd: boolean; position: number; id: string }
 export interface QpcLine { line: number; words: QpcWord[] }
 export interface QpcPage {
   page: number;
@@ -69,10 +72,21 @@ function loadExtraFont(family: string, url: string): Promise<void> {
 export const loadWaqfFont = () => loadExtraFont(WAQF_FAMILY, WAQF_URL);
 export const loadSurahHeaderFont = () => loadExtraFont(SURAH_HEADER_FAMILY, SURAH_HEADER_URL);
 
-const pagePromises = new Map<number, Promise<QpcPage>>();
-const LS_KEY = (n: number) => `qt:qpc-v4:${n}`;
+const pagePromises = new Map<string, Promise<QpcPage>>();
+/** Cache key: versioned and per riwaya. Entries written by older versions (`qt:qpc-v4:<N>`) are ignored and purged. */
+export const CACHE_VERSION = 2;
+export const cacheKey = (riwaya: Riwaya, n: number) => `qt:qpc-v4:${riwaya}:${n}:v${CACHE_VERSION}`;
+const LEGACY_KEY = /^qt:qpc-v4:\d+$/;
+let purged = false;
+function purgeLegacy() {
+  if (purged) return;
+  purged = true;
+  try {
+    Object.keys(localStorage).filter((k) => LEGACY_KEY.test(k)).forEach((k) => localStorage.removeItem(k));
+  } catch { /* ignore */ }
+}
 
-interface ApiWord { code_v2: string; line_number: number; char_type_name: string }
+interface ApiWord { code_v2: string; line_number: number; char_type_name: string; position: number }
 interface ApiVerse { verse_key: string; verse_number: number; juz_number: number; hizb_number: number; words: ApiWord[] }
 
 function build(page: number, verses: ApiVerse[]): QpcPage {
@@ -81,7 +95,9 @@ function build(page: number, verses: ApiVerse[]): QpcPage {
   for (const v of verses) {
     v.words.forEach((w, i) => {
       const arr = byLine.get(w.line_number) ?? [];
-      arr.push({ glyph: w.code_v2, verseKey: v.verse_key, isEnd: w.char_type_name === 'end' });
+      const position = w.position ?? i + 1;
+      const [sn, vn] = v.verse_key.split(':').map(Number);
+      arr.push({ glyph: w.code_v2, verseKey: v.verse_key, isEnd: w.char_type_name === 'end', position, id: wordId(sn, vn, position) });
       byLine.set(w.line_number, arr);
       if (i === 0 && v.verse_number === 1) surahStarts.push({ surah: Number(v.verse_key.split(':')[0]), line: w.line_number });
     });
@@ -97,23 +113,25 @@ function build(page: number, verses: ApiVerse[]): QpcPage {
   };
 }
 
-export function loadPage(page: number): Promise<QpcPage> {
-  let p = pagePromises.get(page);
+export function loadPage(page: number, riwaya: Riwaya = DEFAULT_RIWAYA): Promise<QpcPage> {
+  purgeLegacy();
+  const key = cacheKey(riwaya, page);
+  let p = pagePromises.get(key);
   if (p) return p;
   p = (async () => {
     try {
-      const cached = localStorage.getItem(LS_KEY(page));
+      const cached = localStorage.getItem(key);
       if (cached) return JSON.parse(cached) as QpcPage;
     } catch { /* ignore */ }
-    const res = await fetch(`${API}/${page}?words=true&word_fields=code_v2,line_number&per_page=300`);
+    const res = await fetch(`${API}/${page}?words=true&word_fields=code_v2,line_number,position&per_page=300`);
     if (!res.ok) throw new Error(`API ${res.status}`);
     const data = await res.json();
     const result = build(page, data.verses as ApiVerse[]);
-    try { localStorage.setItem(LS_KEY(page), JSON.stringify(result)); } catch { /* quota */ }
+    try { localStorage.setItem(key, JSON.stringify(result)); } catch { /* quota */ }
     return result;
   })();
-  p.catch(() => pagePromises.delete(page));
-  pagePromises.set(page, p);
+  p.catch(() => pagePromises.delete(key));
+  pagePromises.set(key, p);
   return p;
 }
 
