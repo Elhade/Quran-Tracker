@@ -8,6 +8,7 @@ import { pieces, recognize, SHAPES, type Piece } from '@/lib/coran/recognize';
 import NoteSheet from './NoteSheet';
 import { useNotesStore } from '@/store/useNotesStore';
 import { notesOf } from '@/lib/coran/notes';
+import { Volume2 } from 'lucide-react';
 import AnnotateBubble from './AnnotateBubble';
 
 export type Tool = MarkColor | 'gomme';
@@ -264,6 +265,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
         <AnnotateBubble
           box={selBox}
           onClose={() => setSel(null)}
+          canNote={selIds.some((w) => strokes?.some((s) => s.words?.includes(w)))}
           onNote={() => { setNoteWord(selIds[0]); setSel(null); }}
           onColor={(c) => { commit(c, prefs.shape, selIds); setSel(null); }}
           onRemove={() => {
@@ -283,7 +285,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
           <button key={n.id} onClick={() => setNoteWord(n.word)} aria-label="Ouvrir la note du mot"
             className="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center"
             style={{ left: `${((r.left + r.width / 2) / w) * 100}%`, top: `${(r.top / (height || 1000)) * 100}%` }}>
-            <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'rgb(var(--qt-mk-bleu))', boxShadow: '0 0 0 2px rgb(var(--qt-page))' }} />
+            <span className="w-[18px] h-[18px] rounded-full bg-brand text-on-brand flex items-center justify-center" style={{ boxShadow: '0 0 0 2px rgb(var(--qt-page))' }}><Volume2 size={11} aria-hidden /></span>
           </button>
         );
       })}
