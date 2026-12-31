@@ -14,6 +14,9 @@ const FILTERS: { key: Filter; label: string }[] = [{ key: 'tout', label: 'Tout' 
 const MODE_LABEL = { libre: 'Libre', revision: 'Révision', lecture: 'Lecture' } as const;
 
 /** Month calendar of the reading sessions (spec V4 § 5 bis). Never changes the revision load or the reading programme. */
+/** Sessions listed for a day: the rest is summed up in one line. */
+const MAX_SOURATES = 7;
+
 export default function ReadingCalendar({ className }: { className: string }) {
   const sessions = useSessionsStore((s) => s.sessions);
   const log = useReadLogStore((s) => s.log);
@@ -34,7 +37,7 @@ export default function ReadingCalendar({ className }: { className: string }) {
   );
 
   return (
-    <section className={`${className} lg:max-w-[440px]`}>
+    <section className={`${className} lg:max-w-[520px]`}>
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <h2 className="text-[17px] font-bold mr-auto">Calendrier</h2>
         <div className="flex gap-1" role="group" aria-label="Filtre">
@@ -58,7 +61,7 @@ export default function ReadingCalendar({ className }: { className: string }) {
           const s = daySummary(sessions, legacy[d] ?? [], d, filter);
           const on = d === sel;
           return (
-            <button key={d} onClick={() => setSel(d)} aria-pressed={on} aria-label={`${Number(d.slice(8))} ${MONTHS[month]}${s.read ? ', lu' : ''}`} className="mx-auto w-9 h-9 rounded-full flex flex-col items-center justify-center text-[13px] tabular-nums"
+            <button key={d} onClick={() => setSel(d)} aria-pressed={on} aria-label={`${Number(d.slice(8))} ${MONTHS[month]}${s.read ? ', lu' : ''}`} className="mx-auto w-10 h-10 rounded-full flex flex-col items-center justify-center text-[14px] tabular-nums"
               style={on ? { background: BRAND, color: 'rgb(var(--qt-on-brand))' } : s.read ? { background: 'rgb(var(--qt-brand-tint))', color: BRAND_INK } : undefined}>
               {Number(d.slice(8))}
               {s.read && !on && <span className="w-1 h-1 rounded-full -mt-0.5" style={{ background: BRAND }} />}
@@ -72,13 +75,14 @@ export default function ReadingCalendar({ className }: { className: string }) {
       <div className="mt-3 flex gap-2">{pill('minutes', String(Math.round(day.minutes)))}{pill('pages', String(day.pages))}{pill('séances', String(day.sessions.length))}</div>
       {day.sessions.length > 0 ? (
         <ul className="mt-2 divide-y divide-line-soft">
-          {day.sessions.map((s) => (
+          {day.sessions.slice(0, MAX_SOURATES).map((s) => (
             <li key={s.id} className="py-2 flex items-center gap-2 text-[14px]">
               <span className="font-semibold">{SURAHS.find((x) => x.number === s.surah)?.name ?? `Sourate ${s.surah}`}</span>
               <span className="text-ink-3">p. {s.pageFrom === s.pageTo ? s.pageFrom : `${s.pageFrom}–${s.pageTo}`}</span>
               <span className="ml-auto text-[12px] text-ink-3 tabular-nums">{MODE_LABEL[s.mode]} · {minutesLabel(s.minutes)}{s.start ? ` · ${new Date(s.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</span>
             </li>
           ))}
+          {day.sessions.length > MAX_SOURATES && <li className="py-2 text-[13px] text-ink-3">+ {day.sessions.length - MAX_SOURATES} autre{day.sessions.length - MAX_SOURATES > 1 ? 's' : ''} séance{day.sessions.length - MAX_SOURATES > 1 ? 's' : ''}</li>}
         </ul>
       ) : day.legacyPages.length > 0 ? (
         <p className="mt-2 text-[13px] text-ink-3">{day.legacyPages.length} page{day.legacyPages.length > 1 ? 's' : ''} lue{day.legacyPages.length > 1 ? 's' : ''} · — min (ancien suivi, sans durée).</p>
