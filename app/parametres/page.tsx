@@ -7,7 +7,7 @@ import NumberField from '@/components/NumberField';
 import MarksCard from '@/components/MarksCard';
 import InkPrefsCard from '@/components/InkPrefsCard';
 import TeachersCard from '@/components/TeachersCard';
-import { HeaderColorPicker } from '@/components/HeaderColorCard';
+import HeaderColorCard from '@/components/HeaderColorCard';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRevisionStore } from '@/store/useRevisionStore';
@@ -51,10 +51,7 @@ function DisplayCard({ className }: { className: string }) {
       <p className="text-[13px] text-ink-3 mt-2.5 leading-snug">
         « Système » suit le réglage du téléphone. En sombre, la page du Coran peut rester en papier : choix sur la page Coran.
       </p>
-      <div className="mt-4">
-        <p className="text-[13px] text-ink-3 mb-1">Couleur du cartouche des sourates (avant la basmala)</p>
-        <HeaderColorPicker />
-      </div>
+
     </section>
   );
 }
@@ -220,6 +217,7 @@ export default function ParametresPage() {
           </section>
 
           <InkPrefsCard className={card} />
+          <HeaderColorCard className="bg-surface rounded-2xl border border-line-soft px-5 py-3 shadow-card" />
           <MarksCard className={card} />
           <TeachersCard className={card} />
           <AboutCard className={card} />
