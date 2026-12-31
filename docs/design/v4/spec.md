@@ -655,4 +655,4 @@ Ordre conseillé : **QT4-02 → QT4-01** (les bugs) ; en parallèle **QT4-03 →
 - Stylet : ✕ « Fermer le stylet » à la place de « OK » ; seuil de contact des mots 25 % de la hauteur de ligne (au lieu de 40 %) ; aperçu bleu des mots touchés pendant le tracé. Non fait : précision à la lettre.
 - Micro : bouton rond flottant déplaçable, toujours visible dans le Coran.
 - Navigation : la page Profil disparaît ; onglet Favoris, entrée Nous écrire ; Paramètres › carte « Profs et élèves » (Mes profs en fenêtre, Devenir prof / Mes élèves en page).
-
+- QT4-18 : nuances de la palette plus espacées (foncé plus sombre, clair pastel, neutres écartés) ; plus de pastille « Annuler » après une annotation (l'annulation passe par la barre du stylet ou la gomme) ; calendrier de Progression compact (grille 340 px à gauche, détail du jour à droite sur grand écran) ; panneau « Aa » plus large et plus aéré, le cran « ajusté » du zoom est une icône.

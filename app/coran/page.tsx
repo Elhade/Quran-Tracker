@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
+import { Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Maximize2, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
 import AppShell, { BRAND, BRAND_INK } from '@/components/AppShell';
 import BottomSheet from '@/components/BottomSheet';
 import ReadingPlanSheet from '@/components/ReadingPlanSheet';
@@ -427,19 +427,19 @@ export default function CoranPage() {
             {aa && (
               <div
                 role="dialog" aria-label="Affichage de la page"
-                className={`absolute right-0 top-full mt-2 z-30 w-[288px] max-w-[calc(100vw-2.5rem)] rounded-2xl bg-surface border border-line shadow-float p-4 origin-top-right transition duration-150 motion-reduce:transition-none ${aaShown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}
+                className={`absolute right-0 top-full mt-2 z-30 w-[320px] max-w-[calc(100vw-2.5rem)] rounded-2xl bg-surface border border-line shadow-float p-5 origin-top-right transition duration-150 motion-reduce:transition-none ${aaShown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}
               >
-                <div className="flex items-baseline justify-between mb-2">
+                <div className="flex items-baseline justify-between mb-3">
                   <div className="text-[13px] font-bold text-ink">Taille du texte</div>
                   <b className="text-[13px]" style={{ color: BRAND_INK }}>{fit != null && stepIdx === 0 ? 'Ajusté' : stepLabel(zoom)}</b>
                 </div>
-                <div className="flex items-start gap-2">
+                <div className="flex items-center gap-3">
                   <button aria-label="Réduire le texte" disabled={stepIdx === 0} onClick={() => changeZoom(-1)} className={panelBtn}><ZoomOut size={18} style={{ color: BRAND_INK }} aria-hidden /></button>
-                  <div className="flex-1 flex gap-1" role="group" aria-label="Taille du texte">
+                  <div className="flex-1 flex gap-2" role="group" aria-label="Taille du texte">
                     {steps.map((z, k) => (
                       <button key={k} type="button" aria-pressed={k === stepIdx} aria-label={fit != null && k === 0 ? 'Page ajustée à la fenêtre' : stepLabel(z)} onClick={() => setZoom(z)} className="flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-1">
                         <span className={`h-1.5 w-full rounded-full ${k <= stepIdx ? 'bg-brand' : 'bg-sunken'}`} />
-                        <span className={`text-[10px] tabular-nums ${k === stepIdx ? 'font-bold text-ink' : 'text-ink-3'}`}>{fit != null && k === 0 ? 'Ajusté' : Math.round(z * 100)}</span>
+                        <span className={`h-3.5 flex items-center text-[10px] tabular-nums ${k === stepIdx ? 'font-bold text-ink' : 'text-ink-3'}`}>{fit != null && k === 0 ? <Maximize2 size={11} aria-hidden /> : Math.round(z * 100)}</span>
                       </button>
                     ))}
                   </div>
@@ -447,7 +447,7 @@ export default function CoranPage() {
                 </div>
 
                 {!reading && !lecture && !studentLink && (
-                  <div className="mt-4">
+                  <div className="mt-5">
                     <div className="text-[13px] font-bold text-ink mb-2">Riwaya</div>
                     <div role="group" aria-label="Riwaya" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-sunken">
                       {([['hafs', 'Hafs'], ['warsh', 'Warch']] as const).map(([key, label]) => (
@@ -458,7 +458,7 @@ export default function CoranPage() {
                   </div>
                 )}
 
-                {!warsh && <div className="mt-4">
+                {!warsh && <div className="mt-5">
                   <div className="text-[13px] font-bold text-ink mb-2">Signes d’arrêt</div>
                   <div role="group" aria-label="Signes d’arrêt" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-sunken">
                     {([['1405', '1405 H (défaut)'], ['1441', '1441 H']] as const).map(([key, label]) => (
@@ -476,7 +476,7 @@ export default function CoranPage() {
                 </div>}
 
                 {!studentLink && studentShared.length > 0 && (
-                  <div className="mt-4">
+                  <div className="mt-5">
                     <div className="text-[13px] font-bold text-ink mb-2">Tracés affichés</div>
                     <div role="group" aria-label="Tracés affichés" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-sunken">
                       {([['mes', 'Les miens'], ['prof', 'Prof'], ['tout', 'Tout']] as const).map(([key, label]) => (
@@ -487,14 +487,14 @@ export default function CoranPage() {
                 )}
 
                 {reading && (
-                  <button type="button" aria-pressed={hidden} onClick={toggleHidden} className="mt-4 w-full min-h-[44px] px-3 rounded-lg border border-line flex items-center gap-2 text-[14px] font-semibold text-ink">
+                  <button type="button" aria-pressed={hidden} onClick={toggleHidden} className="mt-5 w-full min-h-[44px] px-3 rounded-lg border border-line flex items-center gap-2 text-[14px] font-semibold text-ink">
                     {hidden ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
                     {hidden ? 'Afficher les versets' : 'Masquer les versets'}
                   </button>
                 )}
 
                 {dark && (
-                  <div className="mt-4">
+                  <div className="mt-5">
                     <div className="text-[13px] font-bold text-ink mb-2">Page en thème sombre</div>
                     <div role="group" aria-label="Page en thème sombre" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-sunken">
                       {([['nuit', 'Nuit', Moon], ['papier', 'Papier', FileText]] as const).map(([key, label, Icon]) => {
@@ -515,7 +515,7 @@ export default function CoranPage() {
                   </div>
                 )}
 
-                <div className="mt-4 pt-3 border-t border-line-soft">
+                <div className="mt-5 pt-3 border-t border-line-soft">
                   {lecture ? (
                     <Link href="/programme#lecture" className="min-h-[44px] flex items-center justify-between text-[14px] font-semibold" style={{ color: BRAND_INK }}>
                       <span className="flex items-center gap-2"><BookOpen size={16} aria-hidden /> Programme de lecture</span>
