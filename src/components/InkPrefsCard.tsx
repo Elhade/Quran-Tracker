@@ -20,7 +20,7 @@ function Switch({ on, label, onChange, className = '' }: { on: boolean; label: s
 
 /** Settings › Annotations: free colours or colours tied to a use, picked in the 32-colour palette (spec V4 § 3.1). Changing mode never alters strokes already drawn. */
 export default function InkPrefsCard({ className }: { className: string }) {
-  const { mode, usage, free, tajwidCounts, longPress, straighten, setMode, setUsageColor, setFreeColor, setTajwidCounts, setLongPress, setStraighten } = useInkPrefs();
+  const { mode, usage, free, tajwidCounts, longPress, livePreview, setLivePreview, straighten, setMode, setUsageColor, setFreeColor, setTajwidCounts, setLongPress, setStraighten } = useInkPrefs();
   const [open, setOpen] = useState(-1);
   const dup = duplicateUses(usage);
   const rows: { key: string; label: string; hint: string; color: MarkColor; set: (c: MarkColor) => void }[] =
@@ -88,6 +88,7 @@ export default function InkPrefsCard({ className }: { className: string }) {
         <div className="mt-3 pt-1 border-t border-line-soft">
           <Switch on={straighten} label="Redresser mes tracés" onChange={setStraighten} />
           <Switch on={longPress} label="Appui long pour annoter un mot" onChange={setLongPress} className="border-t border-line-soft" />
+          <Switch on={livePreview} label="Aperçu des mots pendant la sélection" onChange={setLivePreview} className="border-t border-line-soft" />
           <p className="text-[12px] text-ink-3 pt-1.5">Une annotation est dessinée sous le texte : elle ne change jamais la couleur des lettres.</p>
         </div>
       </section>

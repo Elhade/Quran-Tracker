@@ -18,7 +18,7 @@ export function ShapePicker({ className = '' }: { className?: string }) {
         const { icon: Icon, label } = SHAPE_ICON[s];
         return (
           <button key={s} role="radio" aria-checked={shape === s} aria-label={label} title={label} onClick={() => setShape(s)}
-            className={`w-11 h-11 rounded-lg border flex items-center justify-center transition-colors ${shape === s ? '' : 'hover:bg-brand-tint hover:border-brand'}`}
+            className={`w-11 h-11 rounded-lg border flex items-center justify-center transition-colors text-ink ${shape === s ? '' : 'hover:bg-brand-tint hover:border-brand'}`}
             style={shape === s ? { background: 'rgb(var(--qt-brand))', borderColor: 'rgb(var(--qt-brand))', color: 'rgb(var(--qt-on-brand))' } : { borderColor: 'rgb(var(--qt-line))' }}>
             <Icon size={18} />
           </button>
@@ -34,13 +34,11 @@ interface Props {
   onColor: (c: MarkColor) => void;
   onRemove: () => void;
   onNote: () => void;
-  /** a note needs a mark on the word: false until a stroke covers the selection */
-  canNote: boolean;
   onClose: () => void;
 }
 
 /** « Annoter » bubble: above the selection (else below), never covering it. A tap outside closes it. */
-export default function AnnotateBubble({ box, onColor, onRemove, onNote, canNote, onClose }: Props) {
+export default function AnnotateBubble({ box, onColor, onRemove, onNote, onClose }: Props) {
   const { mode, usage, shape, free } = useInkPrefs();
   const palette = paletteFor(mode, usage, free);
   const H = 175, W = Math.min(366, window.innerWidth - 16);
@@ -62,10 +60,9 @@ export default function AnnotateBubble({ box, onColor, onRemove, onNote, canNote
         <div className="flex items-center gap-2">
           <ShapePicker />
           <span className="ml-auto" />
-          <button onClick={onNote} disabled={!canNote} aria-label="Note" title={canNote ? 'Note' : 'Applique d’abord un tracé sur le mot'} className="w-11 h-11 rounded-lg border border-line-soft flex items-center justify-center disabled:opacity-40"><StickyNote size={18} /></button>
-          <button onClick={onRemove} aria-label="Retirer les annotations" title="Retirer" className="w-11 h-11 rounded-lg border border-line-soft flex items-center justify-center text-danger"><Eraser size={18} /></button>
+          <button onClick={onNote} aria-label="Note" title="Note" className="w-11 h-11 rounded-lg border border-line text-ink flex items-center justify-center hover:bg-brand-tint hover:border-brand"><StickyNote size={18} /></button>
+          <button onClick={onRemove} aria-label="Retirer les annotations" title="Retirer" className="w-11 h-11 rounded-lg border border-line flex items-center justify-center text-danger"><Eraser size={18} /></button>
         </div>
-        {!canNote && <p className="text-[12px] text-ink-3">Pour laisser une note, applique d’abord un tracé sur le mot.</p>}
         <p className="sr-only">Forme actuelle : {SHAPE_ICON[shape].label}</p>
       </div>
     </>

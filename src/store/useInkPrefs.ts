@@ -14,6 +14,8 @@ interface InkPrefs {
   tajwidCounts: boolean;
   /** long press (450 ms) on a word opens the annotation bubble */
   longPress: boolean;
+  /** highlight the words a stroke touches while it is being drawn */
+  livePreview: boolean;
   /** form given to straight strokes and scribbles (loops are always round or square) */
   shape: Shape;
   /** replace a recognised stroke by a clean annotation; off = the raw stroke is kept */
@@ -24,6 +26,7 @@ interface InkPrefs {
   setFreeColor: (slot: number, c: MarkColor) => void;
   setTajwidCounts: (v: boolean) => void;
   setLongPress: (v: boolean) => void;
+  setLivePreview: (v: boolean) => void;
   setUsageColor: (u: InkUsage, c: MarkColor) => void;
 }
 
@@ -36,6 +39,7 @@ export const useInkPrefs = create<InkPrefs>()(
       free: DEFAULT_FREE,
       tajwidCounts: false,
       longPress: true,
+      livePreview: true,
       shape: DEFAULT_SHAPE,
       straighten: true,
       setShape: (shape) => set({ shape }),
@@ -44,6 +48,7 @@ export const useInkPrefs = create<InkPrefs>()(
       setFreeColor: (slot, c) => set((s) => ({ free: s.free.map((x, i) => (i === slot ? c : x)) })),
       setTajwidCounts: (tajwidCounts) => set({ tajwidCounts }),
       setLongPress: (longPress) => set({ longPress }),
+      setLivePreview: (livePreview) => set({ livePreview }),
       setUsageColor: (u, c) => set((s) => ({ usage: { ...s.usage, [u]: c } })),
     }),
     { name: 'qt:ink-mode', version: 1 }
