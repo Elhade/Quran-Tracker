@@ -7,7 +7,7 @@ import { useReadingStore } from '@/store/useReadingStore';
 import { useAuthStore } from '@/store/useAuthStore';
 
 /** Other localStorage keys saved along with the revision store. */
-const EXTRA_KEYS = ['qt:read-session', 'qt:coran-zoom', 'qt:coran-last-page', 'qt:coran-hide'];
+const EXTRA_KEYS = ['qt:read-session', 'qt:coran-zoom-v4', 'qt:coran-last-page', 'qt:coran-hide'];
 const META_KEY = 'qt:sync-meta'; // { userId, at } — last time local and cloud were identical
 const PUSH_DELAY = 1500;
 
