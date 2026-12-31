@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useInkPrefs } from '@/store/useInkPrefs';
 import { markColor, markLabel, MARK_COLORS } from '@/store/useMarksStore';
-import { SURAHS } from '@/data/quran/surahs';
 import { BRAND } from './AppShell';
 
 /** Picker of the surah-banner colour (the page's own gold by default): used by Settings and by the reader's « Aa » panel. */
@@ -34,18 +33,5 @@ export function HeaderColorPicker({ borderTop = true }: { borderTop?: boolean })
         </div>
       )}
     </div>
-  );
-}
-
-/** Settings › « Cartouche des sourates »: colour of the banner above the basmala. */
-export default function HeaderColorCard({ className }: { className: string }) {
-  const headerColor = useInkPrefs((s) => s.headerColor);
-  return (
-    <section className={className}>
-      <h2 className="text-[17px] font-bold mb-1">Cartouche des sourates</h2>
-      <p className="text-[13px] text-ink-3 mb-2">Couleur de l’en-tête de sourate, avant la basmala. Réglable aussi dans le bouton « Aa » du Coran.</p>
-      <HeaderColorPicker />
-      <p className="text-[12px] text-ink-3 mt-1">Aperçu : <span className="font-bold" style={{ color: headerColor ? markColor(headerColor) : 'rgb(var(--qt-page-cartouche))' }}>سورة {SURAHS[0].arabicName}</span></p>
-    </section>
   );
 }
