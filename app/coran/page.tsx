@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
+import { Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
 import AppShell, { BRAND, BRAND_INK } from '@/components/AppShell';
 import BottomSheet from '@/components/BottomSheet';
 import ReadingPlanSheet from '@/components/ReadingPlanSheet';
@@ -15,6 +15,8 @@ import InkLayer, { type Tool } from '@/components/InkLayer';
 import InkToolbar, { MarksToggle } from '@/components/InkToolbar';
 import InkFab from '@/components/InkFab';
 import { useMarksStore } from '@/store/useMarksStore';
+import { useBookmarksStore } from '@/store/useBookmarksStore';
+import { isFavorite } from '@/lib/coran/bookmarks';
 import { clampPage, TOTAL_PAGES, supportsNightPalette, type QpcPage } from '@/lib/quran/qpc';
 import { useIsDark } from '@/lib/useIsDark';
 import { SURAHS, RUBS } from '@/data/quran/quran-structure';
@@ -64,6 +66,7 @@ export default function CoranPage() {
   const [tool, setTool] = useState<Tool | null>(null);
   const lastTool = useRef<Tool>('rouge');
   const [marksHidden, setMarksHidden] = useState(false);
+  const favorites = useBookmarksStore((st) => st.favorites);
   const strokeCount = useMarksStore((s) => (page != null ? s.marks[page]?.length ?? 0 : 0));
   const changeTool = (t: Tool | null) => { if (t) lastTool.current = t; setTool(t); };
   const openInk = () => { setMarksHidden(false); setTool(lastTool.current); };
@@ -208,6 +211,13 @@ export default function CoranPage() {
     // the URL follows the page and the mode, not every change of the plan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, itemId, lectureId]);
+
+  // automatic bookmark: where the reader stops in this surah, saved once the page has been looked at for a moment
+  useEffect(() => {
+    if (page == null || !meta) return;
+    const t = window.setTimeout(() => useBookmarksStore.getState().stop(meta.firstSurah, page), 2500);
+    return () => window.clearTimeout(t);
+  }, [page, meta]);
 
   const go = (n: number) => { setMeta(null); setPage(clampPage(n)); };
   // mushaf order (right → left): « next » opens the following page, as the arrow on the left does
@@ -361,6 +371,18 @@ export default function CoranPage() {
             <span className="truncate">Sourate, juz, page</span>
             <ChevronDown size={15} aria-hidden className="text-ink-3" />
           </button>
+          {meta && (() => {
+            const fav = isFavorite(favorites, undefined, meta.firstSurah);
+            return (
+              <button
+                type="button" onClick={() => useBookmarksStore.getState().toggleFavorite(meta.firstSurah)} aria-pressed={fav}
+                aria-label={fav ? `Retirer ${surah?.name ?? 'la sourate'} des favoris` : `Ajouter ${surah?.name ?? 'la sourate'} aux favoris`}
+                className="w-11 h-11 rounded-lg bg-surface border border-line-soft flex items-center justify-center" style={{ color: BRAND_INK }}
+              >
+                <Bookmark size={18} fill={fav ? 'currentColor' : 'none'} />
+              </button>
+            );
+          })()}
           {strokeCount > 0 && <MarksToggle hidden={marksHidden} setHidden={setMarksHidden} />}
           <div ref={aaRef} className="relative">
             <button
