@@ -206,7 +206,7 @@ export default function ProgressionPage() {
 
         {/* Mémorisation */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:gap-5">
-          {memo('Sourates suivies', String(d.cov.surahs), '114', (d.cov.surahs / 114) * 100, `${d.cov.percent} % du Coran couvert`)}
+          {memo('Sourates suivies', String(d.cov.surahs), '114', (d.cov.surahs / 114) * 100, 'sourates présentes dans tes tableaux de révision')}
           {memo('Hizb', fmtQty(d.cov.hizb), '60', (d.cov.hizb / 60) * 100, `${d.cov.pages} pages sur 604`)}
           {memo('Juz', fmtQty(d.cov.juz), '30', (d.cov.juz / 30) * 100, 'dans tes tableaux de révision')}
         </div>

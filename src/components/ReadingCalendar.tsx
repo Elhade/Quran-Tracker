@@ -30,11 +30,11 @@ export default function ReadingCalendar({ className }: { className: string }) {
   const atCurrent = year === Number(today.slice(0, 4)) && month === Number(today.slice(5, 7)) - 1;
   const move = (d: number) => { const t = new Date(year, month + d, 1); setYear(t.getFullYear()); setMonth(t.getMonth()); };
   const pill = (label: string, value: string) => (
-    <div className="flex-1 rounded-xl bg-sunken px-3 py-2 text-center"><p className="text-[18px] font-bold tabular-nums">{value}</p><p className="text-[11px] text-ink-3">{label}</p></div>
+    <div className="flex-1 rounded-xl bg-sunken px-3 py-1.5 text-center"><p className="text-[16px] font-bold tabular-nums">{value}</p><p className="text-[11px] text-ink-3">{label}</p></div>
   );
 
   return (
-    <section className={className}>
+    <section className={`${className} lg:max-w-[440px]`}>
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <h2 className="text-[17px] font-bold mr-auto">Calendrier</h2>
         <div className="flex gap-1" role="group" aria-label="Filtre">
@@ -45,16 +45,14 @@ export default function ReadingCalendar({ className }: { className: string }) {
         </div>
       </div>
 
-      <div className="lg:flex lg:gap-8 lg:items-start">
-      <div className="w-full max-w-[340px] mx-auto lg:mx-0 lg:shrink-0">
       <div className="flex items-center justify-between mb-1">
-        <button onClick={() => move(-1)} aria-label="Mois précédent" className="w-11 h-11 flex items-center justify-center rounded-lg"><ChevronLeft size={20} /></button>
+        <button onClick={() => move(-1)} aria-label="Mois précédent" className="w-10 h-10 flex items-center justify-center rounded-lg"><ChevronLeft size={20} /></button>
         <p className="text-[15px] font-bold capitalize">{MONTHS[month]} {year}</p>
-        <button onClick={() => move(1)} disabled={atCurrent} aria-label="Mois suivant" className="w-11 h-11 flex items-center justify-center rounded-lg disabled:opacity-30"><ChevronRight size={20} /></button>
+        <button onClick={() => move(1)} disabled={atCurrent} aria-label="Mois suivant" className="w-10 h-10 flex items-center justify-center rounded-lg disabled:opacity-30"><ChevronRight size={20} /></button>
       </div>
 
       <div className="grid grid-cols-7 text-center text-[11px] text-ink-3 mb-1" aria-hidden>{DAYS.map((d, i) => <span key={i}>{d}</span>)}</div>
-      <div className="grid grid-cols-7 gap-y-1">
+      <div className="grid grid-cols-7 gap-y-0.5">
         {grid.flat().map((d, i) => {
           if (!d) return <span key={i} />;
           const s = daySummary(sessions, legacy[d] ?? [], d, filter);
@@ -71,10 +69,7 @@ export default function ReadingCalendar({ className }: { className: string }) {
 
       <p className="mt-3 text-[13px] text-ink-3 tabular-nums">Ce mois : {totals.minutes} min · {totals.pages} pages · {totals.days} jour{totals.days > 1 ? 's' : ''} lu{totals.days > 1 ? 's' : ''}</p>
 
-      </div>
-      <div className="mt-4 lg:mt-0 lg:flex-1 min-w-0">
-      <p className="text-[15px] font-bold mb-2">{Number(sel.slice(8))} {MONTHS[Number(sel.slice(5, 7)) - 1]}</p>
-      <div className="flex gap-2">{pill('minutes', String(Math.round(day.minutes)))}{pill('pages', String(day.pages))}{pill('séances', String(day.sessions.length))}</div>
+      <div className="mt-3 flex gap-2">{pill('minutes', String(Math.round(day.minutes)))}{pill('pages', String(day.pages))}{pill('séances', String(day.sessions.length))}</div>
       {day.sessions.length > 0 ? (
         <ul className="mt-2 divide-y divide-line-soft">
           {day.sessions.map((s) => (
@@ -90,8 +85,6 @@ export default function ReadingCalendar({ className }: { className: string }) {
       ) : (
         <p className="mt-2 text-[13px] text-ink-3">Aucune lecture ce jour-là.</p>
       )}
-      </div>
-      </div>
     </section>
   );
 }
