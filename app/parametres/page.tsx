@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { ChevronDown, ChevronUp, Monitor, Moon, Sun } from 'lucide-react';
 import AppShell, { PageTitle, BRAND, BRAND_INK } from '@/components/AppShell';
 import AccountCard from '@/components/AccountCard';
 import NumberField from '@/components/NumberField';
@@ -29,8 +29,8 @@ function DisplayCard({ className }: { className: string }) {
   const { theme, setTheme } = useThemeStore();
   return (
     <section className={className} aria-labelledby="affichage-titre">
-      <h2 id="affichage-titre" className="text-[17px] font-bold">Affichage</h2>
-      <p className="text-[13px] text-ink-3 mt-1 mb-3">Thème de l’application</p>
+      <h2 id="affichage-titre" className="text-[17px] font-bold">Thème</h2>
+      <p className="text-[13px] text-ink-3 mt-1 mb-3">Apparence de l’application</p>
       <div role="radiogroup" aria-label="Thème" className="grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-sunken">
         {THEME_CHOICES.map(({ key, label, icon: Icon }) => {
           const on = theme === key;
@@ -63,6 +63,21 @@ function AboutCard({ className }: { className: string }) {
       <h2 className="text-[17px] font-bold mb-2">À propos</h2>
       <p className="text-[13px] text-ink-2">Texte et polices de page : King Fahd Glorious Quran Printing Complex (polices QPC v4, mushaf de Médine), servies par Quran Foundation ; versets et données : API quran.com ; cartouches de sourate : police « Surah Header » du Complexe. Application gratuite et non commerciale.</p>
       <p className="text-[12px] text-ink-3 mt-1">Les droits d’utilisation des polices du Complexe sont en cours de confirmation.</p>
+    </section>
+  );
+}
+
+/** A titled, collapsible group of cards (all open by default); the cards keep their own design. */
+function Group({ id, title, summary, children }: { id: string; title: string; summary: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section aria-labelledby={`g-${id}`}>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full min-h-[44px] flex items-center gap-3 text-left mb-3">
+        <h2 id={`g-${id}`} className="text-[20px] font-bold">{title}</h2>
+        <span className="text-[13px] text-ink-3 truncate">{summary}</span>
+        <span className="ml-auto text-ink-3">{open ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />}</span>
+      </button>
+      {open && children}
     </section>
   );
 }
@@ -100,10 +115,34 @@ export default function ParametresPage() {
     <AppShell>
       <PageTitle>Paramètres</PageTitle>
       {mounted && (
-        <div className="grid gap-5 lg:grid-cols-2 items-stretch">
-          <DisplayCard className={`${card} lg:col-span-2`} />
+        <div className="space-y-6">
+        <Group id="compte" title="Compte et données" summary={user ? 'Connecté' : 'Non connecté'}>
+          <div className="grid gap-5 lg:grid-cols-2 items-stretch">
+          <AccountCard />
 
-          {/* Ligne 1 : les deux réglages qui se complètent */}
+          <MarksCard className={card} />
+          <TeachersCard className={card} />
+          <section className={card}>
+            <h2 className="text-[17px] font-bold mb-1">Données</h2>
+            <p className="text-[13px] text-ink-3 mb-4">{user ? 'Sauvegardées sur cet appareil et sur ton compte.' : 'Stockées uniquement sur cet appareil.'} {items.length} sourate{items.length > 1 ? 's' : ''} suivie{items.length > 1 ? 's' : ''}.</p>
+            <button
+              disabled={items.length === 0}
+              onClick={() => setWipe(true)}
+              className="px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-danger-line text-danger disabled:opacity-40"
+            >
+              Tout supprimer
+            </button>
+            {wipe && (
+              <ConfirmModal title="Tout supprimer ?" onClose={() => setWipe(false)} actions={[{ label: 'Supprimer les sourates', onConfirm: () => items.forEach((i) => removeItem(i.id)) }]}>
+                Les sourates suivies et leur historique de révision seront supprimés. Les traits du stylet sont conservés.
+              </ConfirmModal>
+            )}
+          </section>
+
+          </div>
+        </Group>
+        <Group id="planification" title="Planification" summary={auto ? 'Semi-auto' : 'Manuel'}>
+          <div className="grid gap-5 lg:grid-cols-2 items-stretch">
           <section className={card}>
             <h2 className="text-[17px] font-bold mb-1">Cycle des tableaux</h2>
             <p className="text-[13px] text-ink-3 mb-4">
@@ -197,30 +236,26 @@ export default function ParametresPage() {
           </section>
 
           {/* Ligne 2 : compte et données */}
-          <AccountCard />
+          </div>
+        </Group>
+        <Group id="affichage" title="Affichage" summary={'Thème et cartouche'}>
+          <div className="grid gap-5 lg:grid-cols-2 items-start">
+          <DisplayCard className={`${card}`} />
 
-          <section className={card}>
-            <h2 className="text-[17px] font-bold mb-1">Données</h2>
-            <p className="text-[13px] text-ink-3 mb-4">{user ? 'Sauvegardées sur cet appareil et sur ton compte.' : 'Stockées uniquement sur cet appareil.'} {items.length} sourate{items.length > 1 ? 's' : ''} suivie{items.length > 1 ? 's' : ''}.</p>
-            <button
-              disabled={items.length === 0}
-              onClick={() => setWipe(true)}
-              className="px-4 py-2.5 rounded-xl text-[14px] font-semibold border border-danger-line text-danger disabled:opacity-40"
-            >
-              Tout supprimer
-            </button>
-            {wipe && (
-              <ConfirmModal title="Tout supprimer ?" onClose={() => setWipe(false)} actions={[{ label: 'Supprimer les sourates', onConfirm: () => items.forEach((i) => removeItem(i.id)) }]}>
-                Les sourates suivies et leur historique de révision seront supprimés. Les traits du stylet sont conservés.
-              </ConfirmModal>
-            )}
-          </section>
-
-          <InkPrefsCard className={card} />
+          {/* Ligne 1 : les deux réglages qui se complètent */}
           <HeaderColorCard className="bg-surface rounded-2xl border border-line-soft px-5 py-3 shadow-card" />
-          <MarksCard className={card} />
-          <TeachersCard className={card} />
+          </div>
+        </Group>
+        <Group id="annotations" title="Annotations" summary={'Couleurs et gestes du stylet'}>
+          <div className="grid gap-5 lg:grid-cols-2 items-start">
+          <InkPrefsCard className={card} />
+          </div>
+        </Group>
+        <Group id="apropos" title="À propos" summary={'Sources du texte et des polices'}>
+          <div className="grid gap-5 lg:grid-cols-2 items-start">
           <AboutCard className={card} />
+          </div>
+        </Group>
         </div>
       )}
     </AppShell>

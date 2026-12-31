@@ -41,7 +41,7 @@ export default function InkPrefsCard({ className }: { className: string }) {
   );
   return (
       <section className={className}>
-        <h2 className="text-[17px] font-bold mb-2">Annotations · couleurs</h2>
+        <h2 className="text-[17px] font-bold mb-2">Couleurs et gestes</h2>
         <div className="flex gap-2" role="group" aria-label="Mode des couleurs">
           {seg('libre', 'Libres')}
           {seg('usage', 'D’usage')}
