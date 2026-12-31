@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Copy, UserPlus } from 'lucide-react';
 import AppShell, { PageTitle, BRAND } from '@/components/AppShell';
 import AuthGate from '@/components/AuthGate';
@@ -45,6 +46,7 @@ function Students() {
                 </>
               )}
             </div>
+            {l.status === 'active' && <Link href={`/mes-eleves/eleve/?l=${encodeURIComponent(l.link_id)}`} className="min-h-[44px] px-3 rounded-lg border border-line text-[13px] font-semibold flex items-center">Fiche</Link>}
             {l.code && (
               <button aria-label="Copier le code" onClick={() => { navigator.clipboard?.writeText(l.code!); setCopied(l.link_id); }} className="w-11 h-11 rounded-lg border border-line-soft flex items-center justify-center">
                 <Copy size={17} />{copied === l.link_id && <span className="sr-only">Copié</span>}

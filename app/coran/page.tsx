@@ -18,6 +18,7 @@ import { useMarksStore } from '@/store/useMarksStore';
 import { useBookmarksStore } from '@/store/useBookmarksStore';
 import { isFavorite } from '@/lib/coran/bookmarks';
 import PageAudioSheet, { usePeers } from '@/components/PageAudioSheet';
+import { useStudentSharing, useTeacherView } from '@/lib/coran/use-shared';
 import { useSessionTracker } from '@/lib/coran/use-session-tracker';
 import { clampPage, TOTAL_PAGES, supportsNightPalette, type QpcPage } from '@/lib/quran/qpc';
 import { useIsDark } from '@/lib/useIsDark';
@@ -126,6 +127,10 @@ export default function CoranPage() {
   const [picker, setPicker] = useState(false);
   const [aa, setAa] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
+  // teacher opening a student's page: ?eleve=<link> (read-only book, annotations written to the student's book)
+  const [studentLink, setStudentLink] = useState<string | null>(null);
+  useEffect(() => { setStudentLink(new URLSearchParams(window.location.search).get('eleve')); }, []);
+  const [authors, setAuthors] = useState<'tout' | 'mes' | 'prof'>('tout');
   const peers = usePeers();
   const [planSheet, setPlanSheet] = useState(false);
   const aaRef = useRef<HTMLDivElement>(null);
@@ -216,14 +221,16 @@ export default function CoranPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, itemId, lectureId]);
 
-  useSessionTracker(page, meta?.firstSurah ?? null, lecture ? 'lecture' : reading ? 'revision' : 'libre');
+  const studentShared = useStudentSharing(page, !studentLink);
+  const teacher = useTeacherView(studentLink, page);
+  useSessionTracker(studentLink ? null : page, meta?.firstSurah ?? null, lecture ? 'lecture' : reading ? 'revision' : 'libre');
 
   // automatic bookmark: where the reader stops in this surah, saved once the page has been looked at for a moment
   useEffect(() => {
-    if (page == null || !meta) return;
+    if (page == null || !meta || studentLink) return;
     const t = window.setTimeout(() => useBookmarksStore.getState().stop(meta.firstSurah, page), 2500);
     return () => window.clearTimeout(t);
-  }, [page, meta]);
+  }, [page, meta, studentLink]);
 
   const go = (n: number) => { setMeta(null); setPage(clampPage(n)); };
   // mushaf order (right → left): « next » opens the following page, as the arrow on the left does
@@ -350,6 +357,13 @@ export default function CoranPage() {
   return (
     <AppShell>
       <div ref={columnRef} className={`mx-auto w-full ${tool ? 'pb-44' : ''}`} style={{ maxWidth: COLUMN }}>
+        {studentLink && (
+          <div className="mb-3 rounded-xl border border-line bg-sunken px-3 py-2 text-[14px] text-ink-2">
+            <b>Page de ton élève</b> · ses tracés en traits pleins, les tiens en pointillés avec un « P ».
+            {!teacher.ready && ' Chargement…'}
+            <Link href={`/mes-eleves/eleve/?l=${encodeURIComponent(studentLink)}`} className="ml-2 font-semibold underline">Retour à la fiche</Link>
+          </div>
+        )}
         {modeBanner}
         <div className="flex items-start justify-between gap-3 mb-3 min-h-[52px]">
           <div>
@@ -442,6 +456,17 @@ export default function CoranPage() {
                   </p>
                 </div>
 
+                {!studentLink && studentShared.length > 0 && (
+                  <div className="mt-4">
+                    <div className="text-[13px] font-bold text-ink mb-2">Tracés affichés</div>
+                    <div role="group" aria-label="Tracés affichés" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-sunken">
+                      {([['mes', 'Les miens'], ['prof', 'Prof'], ['tout', 'Tout']] as const).map(([key, label]) => (
+                        <button key={key} type="button" aria-pressed={authors === key} onClick={() => setAuthors(key)} className={`min-h-[44px] px-2 rounded-lg text-[13px] font-semibold ${authors === key ? 'bg-surface text-ink dark:bg-line' : 'text-ink-3'}`}>{label}</button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {reading && (
                   <button type="button" aria-pressed={hidden} onClick={toggleHidden} className="mt-4 w-full min-h-[44px] px-3 rounded-lg border border-line flex items-center gap-2 text-[14px] font-semibold text-ink">
                     {hidden ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
@@ -495,7 +520,12 @@ export default function CoranPage() {
         <ZoomFrame zoom={zoom} minZoom={minZoom} setZoom={setZoom} gestures={!tool} onSwipe={turn}>
           <div className={`${pageClass} bg-page text-page-ink rounded-2xl border border-page-frame px-1.5 sm:px-4 py-4 select-none`}>
             {page != null && (
-              <InkLayer page={page} tool={tool} hidden={marksHidden} selectable={!(reading && hidden)}>
+              <InkLayer
+                page={page} tool={tool} selectable={!(reading && hidden)}
+                hidden={marksHidden || (!studentLink && authors === 'prof')}
+                foreign={studentLink ? teacher.foreign : authors === 'mes' ? [] : studentShared}
+                sink={studentLink ? teacher.sink : undefined}
+              >
                 <QuranPage page={page} onLoaded={setMeta} hideText={reading && hidden} night={night} />
               </InkLayer>
             )}
