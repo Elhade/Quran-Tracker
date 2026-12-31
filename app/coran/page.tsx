@@ -17,6 +17,7 @@ import InkFab from '@/components/InkFab';
 import { useMarksStore } from '@/store/useMarksStore';
 import { useBookmarksStore } from '@/store/useBookmarksStore';
 import { isFavorite } from '@/lib/coran/bookmarks';
+import { useSessionTracker } from '@/lib/coran/use-session-tracker';
 import { clampPage, TOTAL_PAGES, supportsNightPalette, type QpcPage } from '@/lib/quran/qpc';
 import { useIsDark } from '@/lib/useIsDark';
 import { SURAHS, RUBS } from '@/data/quran/quran-structure';
@@ -211,6 +212,8 @@ export default function CoranPage() {
     // the URL follows the page and the mode, not every change of the plan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, itemId, lectureId]);
+
+  useSessionTracker(page, meta?.firstSurah ?? null, lecture ? 'lecture' : reading ? 'revision' : 'libre');
 
   // automatic bookmark: where the reader stops in this surah, saved once the page has been looked at for a moment
   useEffect(() => {

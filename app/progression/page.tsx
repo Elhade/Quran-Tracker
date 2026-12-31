@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, BookOpen, Check, ChevronDown, ChevronUp, Flame, Target } from 'lucide-react';
 import AppShell, { PageTitle, BRAND, BRAND_INK } from '@/components/AppShell';
 import MarkedPages from '@/components/MarkedPages';
+import ReadingCalendar from '@/components/ReadingCalendar';
 import { useRevisionStore } from '@/store/useRevisionStore';
 import { useMarksStore, type MarkColor } from '@/store/useMarksStore';
 import { useInkPrefs } from '@/store/useInkPrefs';
@@ -200,6 +201,8 @@ export default function ProgressionPage() {
           {kpi(<Flame size={15} />, 'Série en cours', `${d.streak} j`, d.streak > 0 ? 'jours consécutifs' : 'Révise aujourd’hui pour la lancer')}
           {kpi(<Target size={15} />, 'Régularité (14 j)', `${d.reg} %`, 'jours avec au moins une révision')}
         </div>
+
+        <ReadingCalendar className={card} />
 
         {/* Mémorisation */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:gap-5">
