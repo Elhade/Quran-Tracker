@@ -5,6 +5,7 @@ import AppShell, { PageTitle, BRAND, BRAND_INK } from '@/components/AppShell';
 import AccountCard from '@/components/AccountCard';
 import NumberField from '@/components/NumberField';
 import MarksCard from '@/components/MarksCard';
+import InkPrefsCard from '@/components/InkPrefsCard';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRevisionStore } from '@/store/useRevisionStore';
@@ -201,6 +202,7 @@ export default function ParametresPage() {
             )}
           </section>
 
+          <InkPrefsCard className={card} />
           <MarksCard className={card} />
         </div>
       )}

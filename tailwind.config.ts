@@ -71,6 +71,7 @@ const config: Config = {
           bleu: 'rgb(var(--qt-mk-bleu) / <alpha-value>)',
           violet: 'rgb(var(--qt-mk-violet) / <alpha-value>)',
           noir: 'rgb(var(--qt-mk-noir) / <alpha-value>)',
+          jaune: 'rgb(var(--qt-mk-jaune) / <alpha-value>)',
         },
       },
       boxShadow: {

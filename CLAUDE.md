@@ -35,6 +35,8 @@ Next.js 13 App Router PWA (French UI, name shown: **Quran Tracker**) for plannin
 
 **Word anchoring**: `QuranPage` puts `data-w="surah:verse:position"` on each word; `InkLayer` anchors every stroke to the words it touches (`Stroke.words`, pure rule in `src/lib/coran/stroke-words.ts`: distance ≤ 40 % of the line height) once the page is laid out. Points are kept (a stroke touching no word stays free); `useMarksStore` is version 2 (`riwaya` absent = hafs).
 
+**Ink modes** (`src/lib/coran/ink-usage.ts`, tested; store `useInkPrefs`, key `qt:ink-mode`, in the cloud snapshot): `libre` (seven inks incl. `jaune`) or `usage` (one colour per use: oublié / prononciation / harakat / tajwid, `usageOf`, `countsAsFault`, `duplicateUses`). Set in `/parametres` (`InkPrefsCard`); `InkToolbar` shows the palette of the mode. Changing mode never alters strokes. The 32-colour free table of the spec is not built yet.
+
 **Quran text** (`src/lib/quran/qpc.ts`): QPC v4 colour-tajweed glyph fonts loaded per page from `verses.quran.foundation`, with verses fetched from the quran.com API (`verses/by_page`). Text needs network; it is the only online dependency. `src/components/QuranPage.tsx` renders a page; `app/coran/page.tsx` is the reader (opened from the daily programme with `?item=<id>`: « Page suivante » through the block, then « Valider la révision » on its last page calls `markRevised`; or with `?lecture=<planId>` for the reading programme). The header is one « Sourate · juz · page » line plus an « Aa » panel (zoom, hide verses, Nuit/Papier). In dark mode the page uses the font's built-in dark palette (« Nuit »), or stays light (« Papier »).
 
 **Static Quran structure** (`src/data/quran/`):

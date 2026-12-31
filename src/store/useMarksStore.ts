@@ -4,7 +4,7 @@ import { persist } from 'zustand/middleware';
 import type { Riwaya } from '@/lib/quran/riwaya';
 import { SURAHS } from '@/data/quran/surahs';
 
-export type MarkColor = 'rouge' | 'orange' | 'vert' | 'bleu' | 'violet' | 'noir';
+export type MarkColor = 'rouge' | 'orange' | 'vert' | 'bleu' | 'violet' | 'noir' | 'jaune';
 /** No imposed meaning: each user decides what a colour stands for. The shade itself is a theme token (--qt-mk-<key>), set by the page it is drawn on. */
 export const MARK_COLORS: { key: MarkColor; label: string }[] = [
   { key: 'rouge', label: 'Rouge' },
@@ -13,6 +13,7 @@ export const MARK_COLORS: { key: MarkColor; label: string }[] = [
   { key: 'bleu', label: 'Bleu' },
   { key: 'violet', label: 'Violet' },
   { key: 'noir', label: 'Encre' },
+  { key: 'jaune', label: 'Jaune' },
 ];
 
 /** CSS colour of an ink, for the page (or the panel) it appears on. */
