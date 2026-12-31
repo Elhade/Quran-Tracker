@@ -1,6 +1,7 @@
 'use client';
 import { Circle, Eraser, Highlighter, Square, StickyNote, Underline } from 'lucide-react';
-import { markColor, markLabel, type MarkColor } from '@/store/useMarksStore';
+import ColorChip from './ColorChip';
+import { markLabel, type MarkColor } from '@/store/useMarksStore';
 import { useInkPrefs } from '@/store/useInkPrefs';
 import { paletteFor } from '@/lib/coran/ink-usage';
 import { SHAPES, type Shape } from '@/lib/coran/recognize';
@@ -36,14 +37,16 @@ interface Props {
   onNote: () => void;
   /** the note is enabled once a colour has been applied to the words */
   canNote: boolean;
+  /** colour already applied to the selection, shown as chosen */
+  current?: MarkColor;
   onClose: () => void;
 }
 
 /** « Annoter » bubble: above the selection (else below), never covering it. A tap outside closes it. */
-export default function AnnotateBubble({ box, onColor, onRemove, onNote, canNote, onClose }: Props) {
+export default function AnnotateBubble({ box, onColor, onRemove, onNote, canNote, current, onClose }: Props) {
   const { mode, usage, shape, free } = useInkPrefs();
   const palette = paletteFor(mode, usage, free);
-  const H = 175, W = Math.min(366, window.innerWidth - 16);
+  const H = 160, W = Math.min(366, window.innerWidth - 16);
   const above = box.top - H - 10 >= 8;
   const top = above ? box.top - H - 10 : Math.min(box.bottom + 10, window.innerHeight - H - 72);
   const left = Math.max(8, Math.min(window.innerWidth - W - 8, (box.left + box.right) / 2 - W / 2));
@@ -53,10 +56,7 @@ export default function AnnotateBubble({ box, onColor, onRemove, onNote, canNote
       <div role="dialog" aria-label="Annoter" className="fixed z-[56] rounded-2xl border border-line bg-surface p-3 shadow-card-lg space-y-3" style={{ top, left, width: W }}>
         <div className="flex gap-2">
           {palette.map(({ color, label }) => (
-            <button key={color} onClick={() => onColor(color)} aria-label={label ?? markLabel(color)} className="flex-1 min-w-0 flex flex-col items-center gap-1 min-h-[56px]">
-              <span className="w-9 h-9 rounded-full border border-line-soft" style={{ background: markColor(color) }} />
-              {label && <span className="text-[11px] text-ink-2 truncate max-w-full">{label}</span>}
-            </button>
+            <ColorChip key={color} color={color} label={label} aria={label ?? markLabel(color)} selected={current === color} onClick={() => onColor(color)} />
           ))}
         </div>
         <div className="flex items-center gap-2">
