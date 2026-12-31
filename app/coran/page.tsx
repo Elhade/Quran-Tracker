@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Maximize2, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
+import { Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ZoomIn, ZoomOut, Eye, EyeOff, Moon, FileText, RefreshCw } from 'lucide-react';
 import AppShell, { BRAND, BRAND_INK } from '@/components/AppShell';
 import BottomSheet from '@/components/BottomSheet';
 import ReadingPlanSheet from '@/components/ReadingPlanSheet';
@@ -10,7 +10,7 @@ import Toast, { useToast } from '@/components/Toast';
 import QuranPage from '@/components/QuranPage';
 import ZoomFrame from '@/components/ZoomFrame';
 import { setWaqfEdition, useWaqfEdition } from '@/lib/coran/waqf-edition';
-import { clampZoom, fitZoom, keyDirection, nearestStep, parseStoredZoom, stepLabel, stepsFor } from '@/lib/coran/zoom';
+import { Z_MIN, ZOOM_STEPS, clampZoom, fitZoom, keyDirection, nearestStep, parseStoredZoom, stepLabel } from '@/lib/coran/zoom';
 import InkLayer, { type Tool } from '@/components/InkLayer';
 import InkToolbar, { MarksToggle } from '@/components/InkToolbar';
 import InkFab from '@/components/InkFab';
@@ -93,31 +93,22 @@ export default function CoranPage() {
   const night = dark && pageMode === 'nuit' && nightOk;
   const pageClass = night ? 'night' : 'paper';
   const [zoom, setZoomState] = useState(1);
-  const [fit, setFit] = useState<number | null>(null);
-  const fitSelected = useRef(false);
   const columnRef = useRef<HTMLDivElement>(null);
-  const steps = useMemo(() => stepsFor(fit), [fit]);
+  const steps = ZOOM_STEPS as readonly number[];
   const stepIdx = nearestStep(zoom, steps);
-  const minZoom = fit ?? 1;
+  const minZoom = Z_MIN;
   const setZoom = (z: number) => {
     const n = clampZoom(z, minZoom);
-    fitSelected.current = fit != null && Math.abs(n - fit) < 0.005;
     setZoomState(n);
     localStorage.setItem(ZOOM_KEY, String(n));
   };
-  useEffect(() => { const z = parseStoredZoom(localStorage.getItem(ZOOM_KEY)); if (z) setZoomState(z); }, []);
-  // « Ajusté » (web): the page whose height fits the window; recomputed when the window is resized
+  // stored choice first; otherwise, on the web, the page whose height fits the window
   useEffect(() => {
-    const measure = () => {
-      const col = columnRef.current;
-      const f = col && window.innerWidth >= 1024 ? fitZoom(col.clientWidth, window.innerHeight, CHROME) : null;
-      setFit(f);
-      if (f != null && fitSelected.current) setZoomState(f);
-      else if (f == null) setZoomState((z) => clampZoom(z));
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    const z = parseStoredZoom(localStorage.getItem(ZOOM_KEY));
+    if (z) { setZoomState(z); return; }
+    const col = columnRef.current;
+    const f = col && window.innerWidth >= 1024 ? fitZoom(col.clientWidth, window.innerHeight, CHROME) : null;
+    if (f != null) setZoomState(f);
   }, []);
   const changeZoom = (d: number) => setZoom(steps[Math.min(steps.length - 1, Math.max(0, stepIdx + d))]);
   const { items, markRevised } = useRevisionStore();
@@ -431,15 +422,15 @@ export default function CoranPage() {
               >
                 <div className="flex items-baseline justify-between mb-3">
                   <div className="text-[13px] font-bold text-ink">Taille du texte</div>
-                  <b className="text-[13px]" style={{ color: BRAND_INK }}>{fit != null && stepIdx === 0 ? 'Ajusté' : stepLabel(zoom)}</b>
+                  <b className="text-[13px]" style={{ color: BRAND_INK }}>{stepLabel(zoom)}</b>
                 </div>
                 <div className="flex items-center gap-3">
                   <button aria-label="Réduire le texte" disabled={stepIdx === 0} onClick={() => changeZoom(-1)} className={panelBtn}><ZoomOut size={18} style={{ color: BRAND_INK }} aria-hidden /></button>
                   <div className="flex-1 flex gap-2" role="group" aria-label="Taille du texte">
                     {steps.map((z, k) => (
-                      <button key={k} type="button" aria-pressed={k === stepIdx} aria-label={fit != null && k === 0 ? 'Page ajustée à la fenêtre' : stepLabel(z)} onClick={() => setZoom(z)} className="flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-1">
+                      <button key={k} type="button" aria-pressed={k === stepIdx} aria-label={stepLabel(z)} onClick={() => setZoom(z)} className="flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-1">
                         <span className={`h-1.5 w-full rounded-full ${k <= stepIdx ? 'bg-brand' : 'bg-sunken'}`} />
-                        <span className={`h-3.5 flex items-center text-[10px] tabular-nums ${k === stepIdx ? 'font-bold text-ink' : 'text-ink-3'}`}>{fit != null && k === 0 ? <Maximize2 size={11} aria-hidden /> : Math.round(z * 100)}</span>
+                        <span className={`h-3.5 flex items-center text-[10px] tabular-nums ${k === stepIdx ? 'font-bold text-ink' : 'text-ink-3'}`}>{Math.round(z * 100)}</span>
                       </button>
                     ))}
                   </div>
