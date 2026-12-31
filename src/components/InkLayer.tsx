@@ -1,16 +1,22 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { useMarksStore, markColor, type MarkColor } from '@/store/useMarksStore';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMarksStore, markColor, type MarkColor, type Stroke } from '@/store/useMarksStore';
+import { useInkPrefs } from '@/store/useInkPrefs';
 import { todayISO } from '@/lib/revision/schedule';
-import { strokeWords, type WordRect } from '@/lib/coran/stroke-words';
+import { rectDistance, strokeWords, type WordRect } from '@/lib/coran/stroke-words';
+import { pieces, recognize, SHAPES, type Piece } from '@/lib/coran/recognize';
+import AnnotateBubble, { SHAPE_ICON } from './AnnotateBubble';
 
 export type Tool = MarkColor | 'gomme';
 
 const ERASE_RADIUS = 14; // screen px
+const LONG_PRESS_MS = 450;
+const MOVE_TOLERANCE = 8; // px
 const path = (p: number[]) => p.reduce((d, v, i) => d + (i % 2 ? ` ${v}` : `${i ? ' L' : 'M'}${v}`), '') + (p.length === 2 ? ' l0.1 0' : '');
 
 /** Distance from (x, y) to the polyline. */
 function distance(p: number[], x: number, y: number): number {
+  if (p.length < 2) return Infinity;
   let best = Math.hypot(p[0] - x, p[1] - y);
   for (let i = 0; i + 3 < p.length; i += 2) {
     const [ax, ay, dx, dy] = [p[i], p[i + 1], p[i + 2] - p[i], p[i + 3] - p[i + 1]];
@@ -19,6 +25,9 @@ function distance(p: number[], x: number, y: number): number {
   }
   return best;
 }
+
+/** Surah of a word id « surah:verse:position ». */
+const surahOfWord = (id: string) => Number(id.split(':')[0]);
 
 /** Surah under the middle of a stroke: that of the closest word or title of the page. */
 function surahAt(page: HTMLElement, points: number[]): number | undefined {
@@ -39,7 +48,7 @@ function surahAt(page: HTMLElement, points: number[]): number | undefined {
 }
 
 /** Rectangles of the words of the page, in thousandths of the page width. */
-function wordRects(page: HTMLElement): WordRect[] {
+function measure(page: HTMLElement): WordRect[] {
   const box = page.getBoundingClientRect();
   if (!box.width) return [];
   const k = 1000 / box.width;
@@ -49,50 +58,72 @@ function wordRects(page: HTMLElement): WordRect[] {
   });
 }
 
-/** Drawing surface laid over a mushaf page. Lets every touch through when `tool` is null. */
-export default function InkLayer({ page, tool, hidden, children }: { page: number; tool: Tool | null; hidden: boolean; children: React.ReactNode }) {
+const isAnnotation = (s: Stroke) => !!s.words?.length && !!s.shape && s.shape !== 'trait' && SHAPES.includes(s.shape);
+
+/** Drawing and annotation surface laid over a mushaf page. With a tool: draw (recognised into clean shapes on the words). Without: long press on a word to select and annotate. */
+export default function InkLayer({ page, tool, hidden, selectable = true, children }: { page: number; tool: Tool | null; hidden: boolean; selectable?: boolean; children: React.ReactNode }) {
   const strokes = useMarksStore((s) => s.marks[page]);
   const { add, remove } = useMarksStore.getState();
+  const prefs = useInkPrefs();
   const wrap = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(1000);
+  const [rects, setRects] = useState<WordRect[]>([]);
   const [live, setLive] = useState<number[] | null>(null);
+  const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
+  const [sel, setSel] = useState<{ a: number; b: number; done: boolean } | null>(null);
   const points = useRef<number[] | null>(null);
   const pointer = useRef<number | null>(null);
   const penSeen = useRef(false); // once a stylus is used, a resting palm must not draw
+  const press = useRef<{ x: number; y: number; id: number; timer: number; idx: number } | null>(null);
+  const rectMap = useMemo(() => new Map(rects.map((r) => [r.id, r])), [rects]);
 
+  const remeasure = useCallback(() => { if (wrap.current) setRects(measure(wrap.current)); }, []);
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => { if (el.clientWidth) setHeight((el.clientHeight / el.clientWidth) * 1000); });
+    let raf = 0;
+    const queue = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { setHeight(el.clientWidth ? (el.clientHeight / el.clientWidth) * 1000 : 1000); remeasure(); }); };
+    const ro = new ResizeObserver(queue);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  // one-off anchoring of strokes to words, once the page text is laid out (idempotent, the points are kept)
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el || !strokes?.some((m) => !m.words)) return;
-    const t = window.setTimeout(() => {
-      const rects = wordRects(el);
-      if (!rects.length) return;
-      const found: Record<string, string[]> = {};
-      strokes.filter((m) => !m.words).forEach((m) => { found[m.id] = strokeWords(m.points, rects); });
-      useMarksStore.getState().setWords(page, found);
-    }, 600);
-    return () => window.clearTimeout(t);
-  }, [page, strokes]);
-  useEffect(() => { points.current = null; pointer.current = null; setLive(null); }, [page, tool]);
+    const mo = new MutationObserver(queue);
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    document.fonts?.addEventListener?.('loadingdone', queue);
+    queue();
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); document.fonts?.removeEventListener?.('loadingdone', queue); };
+  }, [remeasure]);
 
-  const at = (e: React.PointerEvent): [number, number] => {
+  // one-off anchoring of old free strokes to words, once the page text is laid out (idempotent, the points are kept)
+  useEffect(() => {
+    if (!rects.length || !strokes?.some((m) => !m.words)) return;
+    const found: Record<string, string[]> = {};
+    strokes.filter((m) => !m.words).forEach((m) => { found[m.id] = strokeWords(m.points, rects); });
+    useMarksStore.getState().setWords(page, found);
+  }, [page, strokes, rects]);
+
+  useEffect(() => { points.current = null; pointer.current = null; setLive(null); setSel(null); }, [page, tool]);
+
+  const at = (e: { clientX: number; clientY: number }): [number, number] => {
     const box = wrap.current!.getBoundingClientRect();
     const k = 1000 / box.width;
     return [Math.round((e.clientX - box.left) * k * 10) / 10, Math.round((e.clientY - box.top) * k * 10) / 10];
   };
+  const px = () => 1000 / (wrap.current?.clientWidth || 1000);
+
   const erase = (x: number, y: number) => {
-    const radius = (ERASE_RADIUS * 1000) / wrap.current!.clientWidth;
-    const hit = (useMarksStore.getState().marks[page] ?? []).filter((s) => distance(s.points, x, y) <= radius).map((s) => s.id);
+    const radius = ERASE_RADIUS * px();
+    const hit = (useMarksStore.getState().marks[page] ?? []).filter((s) =>
+      isAnnotation(s) ? s.words!.some((w) => { const r = rectMap.get(w); return r && rectDistance(r, x, y) <= radius; }) : distance(s.points, x, y) <= radius).map((s) => s.id);
     if (hit.length) remove(page, hit);
   };
 
+  const commit = (color: MarkColor, shape: NonNullable<Stroke['shape']>, words: string[], text: string) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    add(page, { id, color, points: [], date: todayISO(), surah: surahOfWord(words[0]), words, shape });
+    setNotice({ id, text });
+    window.setTimeout(() => setNotice((n) => (n?.id === id ? null : n)), 4000);
+  };
+
+  // ---- drawing (a tool is active) ----
   const down = (e: React.PointerEvent) => {
     if (!tool) return;
     if (e.pointerType === 'pen') penSeen.current = true;
@@ -118,15 +149,87 @@ export default function InkLayer({ page, tool, hidden, children }: { page: numbe
     points.current = null;
     setLive(null);
     if (!p || !tool || tool === 'gomme' || e.type === 'pointercancel') return;
-    add(page, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, color: tool, points: p, date: todayISO(), surah: surahAt(wrap.current!, p) });
+    const r = prefs.straighten ? recognize(p, rects, prefs.shape, px()) : null;
+    if (r) {
+      commit(tool, r.shape, r.words, `${SHAPE_ICON[r.shape].label} · ${r.words.length} mot${r.words.length > 1 ? 's' : ''}`);
+    } else {
+      add(page, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, color: tool, points: p, date: todayISO(), surah: surahAt(wrap.current!, p) });
+    }
   };
 
-  const line = (p: number[], color: string, key: string) => (
+  // ---- long press on a word (no tool): select one or several words, then annotate ----
+  const wordIndexAt = (x: number, y: number): number => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-w]');
+    return el ? rects.findIndex((r) => r.id === el.dataset.w) : -1;
+  };
+  const cancelPress = () => { if (press.current) window.clearTimeout(press.current.timer); press.current = null; };
+  const wrapDown = (e: React.PointerEvent) => {
+    if (tool || !selectable || sel?.done) return;
+    const idx = wordIndexAt(e.clientX, e.clientY);
+    if (idx < 0) return;
+    cancelPress();
+    const timer = window.setTimeout(() => { navigator.vibrate?.(10); setSel({ a: idx, b: idx, done: false }); }, LONG_PRESS_MS);
+    press.current = { x: e.clientX, y: e.clientY, id: e.pointerId, timer, idx };
+  };
+  const wrapMove = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (!p || e.pointerId !== p.id) return;
+    if (sel && !sel.done) {
+      const i = wordIndexAt(e.clientX, e.clientY);
+      if (i >= 0 && i !== sel.b) setSel({ ...sel, b: i });
+    } else if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_TOLERANCE) cancelPress();
+  };
+  const wrapUp = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (!p || e.pointerId !== p.id) return;
+    cancelPress();
+    if (sel && !sel.done) setSel({ ...sel, done: true });
+  };
+  // while a selection is being dragged the page must not scroll
+  useEffect(() => {
+    if (!sel || sel.done) return;
+    const stop = (ev: TouchEvent) => ev.preventDefault();
+    document.addEventListener('touchmove', stop, { passive: false });
+    return () => document.removeEventListener('touchmove', stop);
+  }, [sel]);
+  useEffect(() => {
+    if (sel) document.body.dataset.selecting = '1'; else delete document.body.dataset.selecting;
+    return () => { delete document.body.dataset.selecting; };
+  }, [sel]);
+  useEffect(() => () => cancelPress(), []);
+
+  const selIds = sel ? rects.slice(Math.min(sel.a, sel.b), Math.max(sel.a, sel.b) + 1).map((r) => r.id) : [];
+  const selPieces = sel ? pieces('surligne', selIds, rectMap) : [];
+  const selBox = (() => {
+    if (!sel?.done || !wrap.current || !selPieces.length) return null;
+    const b = wrap.current.getBoundingClientRect(), k = b.width / 1000;
+    return {
+      top: b.top + Math.min(...selPieces.map((q) => q.y)) * k, bottom: b.top + Math.max(...selPieces.map((q) => q.y + q.h)) * k,
+      left: b.left + Math.min(...selPieces.map((q) => q.x)) * k, right: b.left + Math.max(...selPieces.map((q) => q.x + q.w)) * k,
+    };
+  })();
+
+  const free = (p: number[], color: string, key: string) => (
     <path key={key} d={path(p)} fill="none" style={{ stroke: color }} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />
   );
+  const shapeEl = (s: Stroke, q: Piece, i: number) => {
+    const key = `${s.id}-${i}`, color = markColor(s.color);
+    const pad = 6;
+    switch (s.shape) {
+      case 'rond': return <ellipse key={key} cx={q.x + q.w / 2} cy={q.y + q.h / 2} rx={q.w / 2 + pad} ry={q.h * 0.5} fill="none" style={{ stroke: color }} strokeWidth={4} opacity={0.85} />;
+      case 'carre': return <rect key={key} x={q.x - pad} y={q.y + q.h * 0.08} width={q.w + 2 * pad} height={q.h * 0.84} rx={10} fill="none" style={{ stroke: color }} strokeWidth={4} opacity={0.85} />;
+      case 'souligne': return <line key={key} x1={q.x} x2={q.x + q.w} y1={q.y + q.h * 0.86} y2={q.y + q.h * 0.86} style={{ stroke: color }} strokeWidth={5} strokeLinecap="round" opacity={0.9} />;
+      default: return <rect key={key} x={q.x - 2} y={q.y + q.h * 0.12} width={q.w + 4} height={q.h * 0.76} rx={6} style={{ fill: color, mixBlendMode: 'multiply' }} opacity={0.3} />;
+    }
+  };
 
   return (
-    <div ref={wrap} className="relative">
+    <div
+      ref={wrap} className="relative"
+      onPointerDown={wrapDown} onPointerMove={wrapMove} onPointerUp={wrapUp} onPointerCancel={wrapUp}
+      onContextMenu={(e) => { if (selectable && !tool) e.preventDefault(); }}
+      style={selectable && !tool ? { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } : undefined}
+    >
       {children}
       <svg
         viewBox={`0 0 1000 ${height}`}
@@ -137,9 +240,29 @@ export default function InkLayer({ page, tool, hidden, children }: { page: numbe
         style={tool ? { touchAction: 'none', cursor: 'crosshair' } : { pointerEvents: 'none' }}
         aria-hidden
       >
-        {!hidden && strokes?.map((s) => line(s.points, markColor(s.color), s.id))}
-        {live && tool && tool !== 'gomme' && line(live, markColor(tool), 'live')}
+        {!hidden && strokes?.map((s) => (isAnnotation(s) ? pieces(s.shape!, s.words!, rectMap).map((q, i) => shapeEl(s, q, i)) : s.points.length ? free(s.points, markColor(s.color), s.id) : null))}
+        {live && tool && tool !== 'gomme' && free(live, markColor(tool), 'live')}
+        {selPieces.map((q, i) => <rect key={`sel${i}`} x={q.x - 2} y={q.y + q.h * 0.1} width={q.w + 4} height={q.h * 0.8} rx={6} style={{ fill: 'rgb(var(--qt-mk-bleu))' }} opacity={0.28} />)}
       </svg>
+      {selBox && sel?.done && (
+        <AnnotateBubble
+          box={selBox}
+          onClose={() => setSel(null)}
+          onColor={(c) => { commit(c, prefs.shape, selIds, `${SHAPE_ICON[prefs.shape].label} · ${selIds.length} mot${selIds.length > 1 ? 's' : ''}`); setSel(null); }}
+          onRemove={() => {
+            const ids = new Set(selIds);
+            const gone = (useMarksStore.getState().marks[page] ?? []).filter((s) => s.words?.some((w) => ids.has(w))).map((s) => s.id);
+            if (gone.length) remove(page, gone);
+            setSel(null);
+          }}
+        />
+      )}
+      {notice && (
+        <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-28 z-[58] rounded-full bg-ink text-canvas pl-4 pr-1 py-1 flex items-center gap-2 text-[14px] shadow-card-lg">
+          {notice.text}
+          <button onClick={() => { remove(page, [notice.id]); setNotice(null); }} className="min-h-[40px] px-3 rounded-full font-bold underline">Annuler</button>
+        </div>
+      )}
     </div>
   );
 }

@@ -32,6 +32,8 @@ export interface Stroke {
   words?: string[];
   /** absent = hafs */
   riwaya?: Riwaya;
+  /** form of an annotation drawn on its words (rond, carré, souligné, surligné); absent or `trait` = free hand stroke drawn with `points` */
+  shape?: 'rond' | 'carre' | 'souligne' | 'surligne' | 'trait';
 }
 
 interface MarksState {

@@ -94,7 +94,8 @@ export default function ZoomFrame({
       swipe.current = null;
       const dx = e.clientX - s.x0, dy = e.clientY - s.y0, dt = e.timeStamp - s.t0;
       setOffset(0);
-      const dir = swipeDirection({ dx, dy, dt, startX: s.x0, viewportWidth: window.innerWidth, zoom, pen: !gestures });
+      // a word selection being dragged (or just made) is not a page turn
+      const dir = document.body.dataset.selecting ? null : swipeDirection({ dx, dy, dt, startX: s.x0, viewportWidth: window.innerWidth, zoom, pen: !gestures });
       if (dir) { onSwipe(dir); lastTap.current = null; return; }
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 300) {
         const prev = lastTap.current;
