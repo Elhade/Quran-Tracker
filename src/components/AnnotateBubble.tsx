@@ -34,11 +34,13 @@ interface Props {
   onColor: (c: MarkColor) => void;
   onRemove: () => void;
   onNote: () => void;
+  /** the note is enabled once a colour has been applied to the words */
+  canNote: boolean;
   onClose: () => void;
 }
 
 /** « Annoter » bubble: above the selection (else below), never covering it. A tap outside closes it. */
-export default function AnnotateBubble({ box, onColor, onRemove, onNote, onClose }: Props) {
+export default function AnnotateBubble({ box, onColor, onRemove, onNote, canNote, onClose }: Props) {
   const { mode, usage, shape, free } = useInkPrefs();
   const palette = paletteFor(mode, usage, free);
   const H = 175, W = Math.min(366, window.innerWidth - 16);
@@ -60,7 +62,7 @@ export default function AnnotateBubble({ box, onColor, onRemove, onNote, onClose
         <div className="flex items-center gap-2">
           <ShapePicker />
           <span className="ml-auto" />
-          <button onClick={onNote} aria-label="Note" title="Note" className="w-11 h-11 rounded-lg border border-line text-ink flex items-center justify-center hover:bg-brand-tint hover:border-brand"><StickyNote size={18} /></button>
+          <button onClick={onNote} disabled={!canNote} aria-label="Note" title={canNote ? 'Note' : 'Choisis d’abord une couleur'} className="w-11 h-11 rounded-lg border border-line text-ink flex items-center justify-center hover:bg-brand-tint hover:border-brand disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:border-line"><StickyNote size={18} /></button>
           <button onClick={onRemove} aria-label="Retirer les annotations" title="Retirer" className="w-11 h-11 rounded-lg border border-line flex items-center justify-center text-danger"><Eraser size={18} /></button>
         </div>
         <p className="sr-only">Forme actuelle : {SHAPE_ICON[shape].label}</p>

@@ -10,7 +10,6 @@ import { useNotesStore } from '@/store/useNotesStore';
 import { notesOf } from '@/lib/coran/notes';
 import { Volume2 } from 'lucide-react';
 import AnnotateBubble from './AnnotateBubble';
-import { paletteFor } from '@/lib/coran/ink-usage';
 
 export type Tool = MarkColor | 'gomme';
 
@@ -132,7 +131,18 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
   const commit = (color: MarkColor, shape: NonNullable<Stroke['shape']>, words: string[]) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     add(page, { id, color, points: [], date: todayISO(), surah: surahOfWord(words[0]), words, shape });
+    return id;
   };
+  // « Annoter » bubble: the colour applies the mark and the bubble stays open; the note is enabled only once a mark is on the words
+  const [applied, setApplied] = useState<{ id: string; color: MarkColor } | null>(null);
+  const applyMark = (color: MarkColor, shape: NonNullable<Stroke['shape']>) => {
+    if (applied) remove(page, [applied.id]);
+    setApplied({ id: commit(color, shape, selIds), color });
+  };
+  const closeBubble = () => { setSel(null); setApplied(null); };
+  // changing the form after a colour was chosen redraws the same mark in the new form
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (applied && sel?.done) applyMark(applied.color, prefs.shape); }, [prefs.shape]);
 
   // ---- drawing (a tool is active) ----
   const down = (e: React.PointerEvent) => {
@@ -265,18 +275,15 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
       {selBox && sel?.done && (
         <AnnotateBubble
           box={selBox}
-          onClose={() => setSel(null)}
-          onNote={() => {
-            // a note always sits on a marked word: without a mark yet, the first colour and the chosen form are applied first
-            if (!selIds.some((w) => strokes?.some((s) => s.words?.includes(w)))) commit(paletteFor(prefs.mode, prefs.usage, prefs.free)[0].color, prefs.shape, selIds);
-            setNoteWord(selIds[0]); setSel(null);
-          }}
-          onColor={(c) => { commit(c, prefs.shape, selIds); setSel(null); }}
+          onClose={closeBubble}
+          canNote={!!applied || selIds.some((w) => strokes?.some((s) => s.words?.includes(w)))}
+          onNote={() => { setNoteWord(selIds[0]); closeBubble(); }}
+          onColor={(c) => applyMark(c, prefs.shape)}
           onRemove={() => {
             const ids = new Set(selIds);
             const gone = (strokes ?? []).filter((s) => s.words?.some((w) => ids.has(w))).map((s) => s.id);
             if (gone.length) remove(page, gone);
-            setSel(null);
+            closeBubble();
           }}
         />
       )}
