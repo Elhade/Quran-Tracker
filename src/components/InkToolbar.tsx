@@ -5,6 +5,8 @@ import { useMarksStore, marksOfSurah, markColor, MARK_COLORS } from '@/store/use
 import { SURAHS } from '@/data/quran/quran-structure';
 import { BRAND, BRAND_INK } from './AppShell';
 import ConfirmModal from './ConfirmModal';
+import { useInkPrefs } from '@/store/useInkPrefs';
+import { paletteFor } from '@/lib/coran/ink-usage';
 import type { Tool } from './InkLayer';
 
 interface Props { page: number; tool: Tool; setTool: (t: Tool | null) => void }
@@ -28,19 +30,22 @@ export default function InkToolbar({ page, tool, setTool }: Props) {
   // every surah of the page can be erased on its own
   const onPage = SURAHS.filter((sr) => page >= sr.pageStart && page <= sr.pageEnd).map((sr) => ({ sr, ...marksOfSurah(marks, sr.number) }));
   const off = 'bg-surface border-line-soft';
+  const { mode, usage } = useInkPrefs();
+  const palette = paletteFor(mode, usage, MARK_COLORS.map((c) => c.key));
 
   return (
     <div role="toolbar" aria-label="Stylet" className="fixed inset-x-0 bottom-0 z-50 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-canvas border-t border-line-soft shadow-[0_-6px_20px_rgba(0,0,0,0.08)] lg:left-[244px]">
     <div className="mx-auto flex max-w-[520px] flex-wrap items-center gap-1.5">
       {/* row 1: colours; row 2: eraser, bin, undo */}
       <div className="flex gap-1.5 w-full">
-        {MARK_COLORS.map((c) => (
+        {palette.map(({ color, label }) => (
           <button
-            key={c.key} onClick={() => setTool(c.key)} aria-pressed={tool === c.key}
-            aria-label={c.label}
-            className={`${btn} bg-surface flex-1 !min-w-0 !px-0`} style={{ borderColor: tool === c.key ? markColor(c.key) : 'rgb(var(--qt-line-soft))', borderWidth: tool === c.key ? 2 : 1 }}
+            key={color} onClick={() => setTool(color)} aria-pressed={tool === color}
+            aria-label={label ?? MARK_COLORS.find((c) => c.key === color)?.label}
+            className={`${btn} bg-surface flex-1 !min-w-0 !px-0 flex-col !gap-0`} style={{ borderColor: tool === color ? markColor(color) : 'rgb(var(--qt-line-soft))', borderWidth: tool === color ? 2 : 1 }}
           >
-            <span className={`rounded-full shrink-0 ${tool === c.key ? 'w-5 h-5' : 'w-3.5 h-3.5'}`} style={{ background: markColor(c.key) }} />
+            <span className={`rounded-full shrink-0 ${tool === color ? 'w-5 h-5' : 'w-3.5 h-3.5'}`} style={{ background: markColor(color) }} />
+            {label && <span className="text-[10px] font-medium leading-tight text-ink-3">{label}</span>}
           </button>
         ))}
       </div>

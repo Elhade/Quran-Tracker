@@ -66,6 +66,7 @@
     --qt-mk-bleu: 37 99 235;
     --qt-mk-violet: 124 58 237;
     --qt-mk-noir: 17 17 17;
+    --qt-mk-jaune: 181 129 0;
   }
 
   .dark {
@@ -112,6 +113,7 @@
     --qt-mk-bleu: 122 167 255;
     --qt-mk-violet: 183 155 255;
     --qt-mk-noir: 241 236 224;
+    --qt-mk-jaune: 255 213 74;
     --qt-scrim: 0 0 0;
     --qt-scrim-alpha: 0.6;
     --qt-shadow: none;
@@ -134,6 +136,7 @@
     --qt-mk-bleu: 37 99 235;
     --qt-mk-violet: 124 58 237;
     --qt-mk-noir: 17 17 17;
+    --qt-mk-jaune: 181 129 0;
   }
   .dark .night {
     --qt-page: 18 27 24;
