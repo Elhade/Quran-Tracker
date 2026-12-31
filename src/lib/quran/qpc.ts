@@ -51,6 +51,24 @@ export function loadPageFont(page: number): Promise<void> {
   return p;
 }
 
+/** Font of the 1405 H pause signs (self-hosted, spec V4 § 4.7) and KFGQPC « Surah Header » (114 title banners, one glyph per surah). */
+export const WAQF_FAMILY = 'qt-waqf';
+export const SURAH_HEADER_FAMILY = 'qt-surah-header';
+const WAQF_URL = '/fonts/waqf.ttf';
+const SURAH_HEADER_URL = 'https://fonts.quran.ws/assets/fonts/surah-header.ttf';
+const extraFont = new Map<string, Promise<void>>();
+function loadExtraFont(family: string, url: string): Promise<void> {
+  let p = extraFont.get(family);
+  if (!p) {
+    p = new FontFace(family, `url(${url}) format('truetype')`, { display: 'block' }).load().then((f) => { document.fonts.add(f); });
+    p.catch(() => extraFont.delete(family));
+    extraFont.set(family, p);
+  }
+  return p;
+}
+export const loadWaqfFont = () => loadExtraFont(WAQF_FAMILY, WAQF_URL);
+export const loadSurahHeaderFont = () => loadExtraFont(SURAH_HEADER_FAMILY, SURAH_HEADER_URL);
+
 const pagePromises = new Map<number, Promise<QpcPage>>();
 const LS_KEY = (n: number) => `qt:qpc-v4:${n}`;
 

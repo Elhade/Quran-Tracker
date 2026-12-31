@@ -53,6 +53,7 @@
     --qt-page-ink: 27 36 48;
     --qt-page-frame: 236 232 223;
     --qt-page-accent: 15 74 58;
+    --qt-page-cartouche: 168 104 31;
     --qt-scrim: 11 20 17;
     --qt-scrim-alpha: 0.45;
     --qt-shadow: 0 1px 2px rgb(20 32 43 / 0.06);
@@ -126,6 +127,7 @@
     --qt-page-ink: 27 36 48;
     --qt-page-frame: 42 56 51;
     --qt-page-accent: 15 74 58;
+    --qt-page-cartouche: 168 104 31;
     --qt-mk-rouge: 212 32 32;
     --qt-mk-orange: 194 106 0;
     --qt-mk-vert: 19 132 60;
@@ -137,6 +139,7 @@
     --qt-page: 18 27 24;
     --qt-page-ink: 255 255 255;
     --qt-page-accent: 127 202 168;
+    --qt-page-cartouche: 226 184 120;
   }
 }
 
