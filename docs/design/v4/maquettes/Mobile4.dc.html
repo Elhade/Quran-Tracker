@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mobile – Navigation, Mes profs, riwaya</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Amiri:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202b}
+button{font-family:inherit;color:inherit}
+.bt{border:0;background:none;cursor:pointer;padding:0;font-size:inherit;text-align:left}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 14px;border-top:1px solid #ece8df;font-size:15px;width:100%;box-sizing:border-box}
+.tb{display:flex;width:100%;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;font-size:14px;font-weight:600;box-sizing:border-box}
+.card{background:#fff;border:1px solid #e1ddd3;border-radius:16px;overflow:hidden}
+.ph{width:380px;height:820px;border-radius:36px;border:8px solid #14202b;background:#f6f4ef;box-sizing:border-box;overflow:hidden;position:relative}
+.ar{font-family:Amiri,serif;direction:rtl}
+</style>
+</helmet>
+<div style="width:1400px;height:1000px;display:flex;gap:28px;padding:28px;box-sizing:border-box;background:#ebe8e0">
+<div style="width:250px;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:20px;font-weight:700">Écrans manquants</div>
+<div style="font-size:13px;color:#5f6a77;margin-bottom:6px">Choisissez un écran.</div>
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button class="bt tb" onClick="{{t.go}}" style="{{t.st}}">{{t.l}}</button></sc-for>
+</div>
+<div class="ph"><div style="padding:46px 16px 16px;height:100%;box-sizing:border-box;overflow:hidden">
+
+<sc-if value="{{isProfil}}" hint-placeholder-val="{{true}}">
+<div style="font-size:22px;font-weight:700;margin-bottom:12px">Profil</div>
+<div class="card" style="margin-bottom:12px"><div class="row" style="border-top:0"><b>Amina R.</b><span style="margin-left:auto;font-size:13px;color:#5f6a77">Compte actif</span></div></div>
+<div style="font-size:12px;font-weight:700;color:#5f6a77;margin:8px 4px">LECTURE</div>
+<div class="card">
+<button class="bt row" onClick="{{toPages}}"><span>🔖</span>Mes pages<span style="margin-left:auto;color:#9aa3ad">›</span></button>
+<button class="bt row" onClick="{{toProfs}}"><span>👥</span>Mes profs<sc-if value="{{badge}}" hint-placeholder-val="{{true}}"><span style="background:#a31d1d;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px">1</span></sc-if><span style="margin-left:auto;color:#9aa3ad">›</span></button>
+<button class="bt row"><span>🎨</span>Annotations<span style="margin-left:auto;color:#9aa3ad">›</span></button>
+<button class="bt row" onClick="{{toEngine}}"><span>Aa</span>Affichage du Coran<span style="margin-left:auto;font-size:12px;color:#5f6a77">{{engineName}}</span><span style="color:#9aa3ad">›</span></button>
+</div>
+<div style="font-size:12px;font-weight:700;color:#5f6a77;margin:12px 4px 8px">ENSEIGNER</div>
+<div class="card"><button class="bt row" style="border-top:0"><span>🎓</span>Mes élèves<span style="margin-left:auto;font-size:12px;color:#5f6a77">3</span><span style="color:#9aa3ad">›</span></button></div>
+<div style="font-size:12px;color:#5f6a77;margin:6px 4px">Visible seulement avec au moins une relation côté prof. Sinon : « Devenir prof (créer un code) ».</div>
+<div style="font-size:12px;font-weight:700;color:#5f6a77;margin:12px 4px 8px">AIDE</div>
+<div class="card">
+<button class="bt row" onClick="{{toContact}}" style="border-top:0"><span>✉️</span>Nous écrire<span style="margin-left:auto;color:#9aa3ad">›</span></button>
+<button class="bt row"><span>ℹ️</span>À propos et attributions<span style="margin-left:auto;color:#9aa3ad">›</span></button>
+</div>
+</sc-if>
+
+<sc-if value="{{isProfs}}" hint-placeholder-val="{{false}}">
+<button class="bt" onClick="{{toProfil}}" style="font-size:14px;color:#0f4a3a;font-weight:600;min-height:44px">‹ Profil</button>
+<div style="font-size:22px;font-weight:700;margin-bottom:10px">Mes profs</div>
+<div class="card" style="padding:14px;margin-bottom:12px">
+<div style="font-weight:700;margin-bottom:6px">Rejoindre un prof</div>
+<div style="display:flex;gap:8px"><div style="flex:1;border:1px solid #cfc9bb;border-radius:10px;min-height:44px;display:flex;align-items:center;padding:0 12px;letter-spacing:1px;color:{{codeCol}}">{{codeTxt}}</div>
+<button class="bt" onClick="{{typeCode}}" style="min-height:44px;padding:0 16px;border-radius:10px;background:#0f4a3a;color:#fff;font-weight:700;display:flex;align-items:center">Valider</button></div></div>
+<sc-if value="{{consent}}" hint-placeholder-val="{{false}}">
+<div style="background:#fbf3dd;border:1px solid #f3dfae;border-radius:14px;padding:14px;margin-bottom:12px;font-size:13px;line-height:1.45">
+<b style="color:#8a5a00">Consentement</b><br>Prof : <b>Ustadh Yacine</b>. Il pourra annoter vos pages et vous envoyer des audios. Il ne verra vos tracés que si vous activez « Partager mes tracés ». Révocable à tout moment.
+<div style="display:flex;gap:8px;margin-top:10px"><button class="bt" onClick="{{accept}}" style="flex:1;min-height:44px;border-radius:10px;background:#0f4a3a;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center">Accepter</button><button class="bt" onClick="{{refuse}}" style="flex:1;min-height:44px;border-radius:10px;border:1px solid #cfc9bb;display:flex;align-items:center;justify-content:center">Refuser</button></div></div>
+</sc-if>
+<sc-if value="{{linked}}" hint-placeholder-val="{{false}}">
+<div class="card" style="padding:14px">
+<div style="display:flex;align-items:center"><b>Ustadh Yacine</b><span style="margin-left:auto;font-size:12px;background:#e6f1ec;color:#0f4a3a;border-radius:10px;padding:2px 8px">Actif</span></div>
+<div style="display:flex;align-items:center;min-height:52px;margin-top:6px"><span style="flex:1;font-size:14px">Partager mes tracés</span>
+<button class="bt" onClick="{{togShare}}" style="width:52px;height:30px;border-radius:15px;background:{{shBg}};position:relative"><span style="position:absolute;top:3px;left:{{shLeft}};width:24px;height:24px;border-radius:12px;background:#fff"></span></button></div>
+<div style="font-size:12px;color:#5f6a77">{{shMsg}}</div>
+<button class="bt row" style="margin-top:8px;border-top:1px solid #ece8df;padding:0"><span>🎧</span>Message du prof · page 50<span style="margin-left:auto;background:#a31d1d;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px">1</span></button>
+<sc-if value="{{notAsk}}" hint-placeholder-val="{{true}}"><button class="bt" onClick="{{askRev}}" style="margin-top:10px;min-height:44px;color:#a31d1d;font-weight:600">Retirer ce prof</button></sc-if>
+<sc-if value="{{askRevOn}}" hint-placeholder-val="{{false}}"><div style="margin-top:10px;background:#fdecec;border-radius:12px;padding:12px;font-size:13px;color:#7a1a1a"><b>Retirer Ustadh Yacine ?</b><br>Il ne verra plus vos pages et ne pourra plus vous envoyer d'audios. Les audios reçus de lui sont supprimés. Vous pourrez accepter une nouvelle invitation plus tard.<div style="display:flex;gap:8px;margin-top:10px"><button class="bt" onClick="{{cancelRev}}" style="flex:1;min-height:44px;border-radius:10px;background:#fff;border:1px solid #cfc9bb;font-weight:600;display:flex;align-items:center;justify-content:center">Annuler</button><button class="bt" onClick="{{revoke}}" style="flex:1;min-height:44px;border-radius:10px;background:#a31d1d;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center">Retirer</button></div></div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{noAcct}}" hint-placeholder-val="{{false}}"><div style="font-size:13px;color:#5f6a77;margin-top:10px">Sans compte, le partage est indisponible : créez un compte (Profil › Compte).</div></sc-if>
+</sc-if>
+
+<sc-if value="{{isContact}}" hint-placeholder-val="{{false}}">
+<button class="bt" onClick="{{toProfil}}" style="font-size:14px;color:#0f4a3a;font-weight:600;min-height:44px">‹ Profil</button>
+<div style="font-size:22px;font-weight:700;margin-bottom:10px">Nous écrire</div>
+<div style="font-size:12px;font-weight:700;color:#5f6a77;margin:6px 2px">OBJET</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{subjects}}" as="o" hint-placeholder-count="4"><button class="bt" onClick="{{o.go}}" style="{{o.st}}">{{o.l}}</button></sc-for></div>
+<div style="font-size:12px;font-weight:700;color:#5f6a77;margin:14px 2px 6px">MESSAGE</div>
+<div style="background:#fff;border:1px solid #cfc9bb;border-radius:12px;min-height:150px;padding:12px;font-size:14px;color:#9aa3ad">Décrivez le problème ou l'idée…</div>
+<div style="font-size:12px;color:#5f6a77;margin:8px 2px">Joints automatiquement : version de l'application, riwaya, signes d'arrêt (1405 H ou 1441 H), navigateur. Pas de tracés ni d'audios.</div>
+<button class="bt" onClick="{{send}}" style="margin-top:10px;min-height:48px;width:100%;border-radius:12px;background:#0f4a3a;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center">Envoyer</button>
+<div style="font-size:13px;color:#0f4a3a;margin-top:8px;min-height:18px">{{sent}}</div>
+</sc-if>
+
+<sc-if value="{{isEngine}}" hint-placeholder-val="{{false}}">
+<button class="bt" onClick="{{toProfil}}" style="font-size:14px;color:#0f4a3a;font-weight:600;min-height:44px">‹ Profil</button>
+<div style="font-size:22px;font-weight:700;margin-bottom:10px">Affichage du Coran</div>
+<div style="font-size:12px;font-weight:700;color:#5f6a77;margin:6px 2px">RIWAYA</div>
+<div style="display:flex;gap:8px;margin-bottom:10px"><sc-for list="{{engines}}" as="e" hint-placeholder-count="2"><button class="bt" onClick="{{e.go}}" style="{{e.st}}">{{e.l}}</button></sc-for></div>
+<div style="font-size:12px;color:#5f6a77;margin-bottom:12px">{{engineHelp}}</div>
+<div style="font-size:12px;font-weight:700;color:#5f6a77;margin:6px 2px">PAGE</div>
+<div class="card"><div class="row" style="border-top:0">Nuit / Papier<span style="margin-left:auto;color:#5f6a77;font-size:13px">Nuit</span></div><sc-if value="{{isHafsEng}}" hint-placeholder-val="{{true}}"><div class="row">Légende du tajwid sous la page<span style="margin-left:auto;color:#5f6a77;font-size:13px">Oui</span></div></sc-if></div>
+<sc-if value="{{isHafsEng}}" hint-placeholder-val="{{true}}"><div style="font-size:12px;font-weight:700;color:#5f6a77;margin:14px 2px 6px">SIGNES D'ARRÊT</div><div style="display:flex;gap:8px;margin-bottom:6px"><sc-for list="{{waqfOpts}}" as="e" hint-placeholder-count="2"><button class="bt" onClick="{{e.go}}" style="{{e.st}}">{{e.l}}</button></sc-for></div><div style="font-size:12px;color:#5f6a77">{{waqfHelp}} Même réglage que le bouton « Aa » du Coran.</div></sc-if>
+<sc-if value="{{isWarchEng}}" hint-placeholder-val="{{false}}"><div style="background:#fbf3dd;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px;color:#8a5a00">En Warch il n'y a ni couleurs de tajwid ni signes d'arrêt à choisir : la police n'en contient pas. Légende, signes d'arrêt et réglages du tajwid sont masqués.</div></sc-if>
+<div style="background:#fdecec;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;color:#7a1a1a">Si une page ne se charge pas : « Page à recharger » avec un bouton Réessayer. Aucun signe de remplacement n'est affiché.</div>
+</sc-if>
+
+<sc-if value="{{isPages}}" hint-placeholder-val="{{false}}">
+<button class="bt" onClick="{{toProfil}}" style="font-size:14px;color:#0f4a3a;font-weight:600;min-height:44px">‹ Profil</button>
+<div style="font-size:22px;font-weight:700;margin-bottom:10px">Mes pages</div>
+<div style="font-size:13px;color:#5f6a77">Même écran que la planche 2 (Marque-pages · Favoris). Accessible aussi par le ruban de l'en-tête du Coran.</div>
+</sc-if>
+
+</div></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="font-size:20px;font-weight:700">Carte de navigation</div>
+<div style="background:#fff;border:1px solid #e1ddd3;border-radius:16px;padding:16px 18px;font-size:14px;line-height:1.7">
+<b>Barre du bas</b> : Aujourd'hui · Sourates · Coran · Programme<br>
+<b>Hamburger</b> : Progression · Paramètres · <b style="color:#0f4a3a">Profil</b><br>
+<b>Profil</b> › Mes pages · Mes profs · Annotations · Affichage du Coran · Mes élèves · Nous écrire · À propos<br>
+<b>En-tête du Coran</b> : ruban → Mes pages · stylet · micro · Aa<br>
+<b>Bulle Annoter</b> › Note → feuille de note → retour à la page<br>
+<b>Progression</b> › Pages à revoir → ouvre la page<br>
+<b>Alerte élève</b> : pastille sur Coran → Mes profs → page + lecteur audio
+</div>
+<div style="background:#fbf3dd;border:1px solid #f3dfae;border-radius:16px;padding:14px 18px;font-size:13px;line-height:1.55;color:#4a5562"><b style="color:#8a5a00">Un seul moteur</b> : glyphes de page (QPC v4). Le mode « texte » est abandonné. Voir la planche 8 pour la mise en page sur 15 lignes.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'profil', wq: '1405', askRev: false, code: false, consent: false, linked: false, share: false, eng: 'glyphes', subj: 0, sent: '', seen: false };
+  }
+  renderVals() {
+    const st = this.state;
+    const on = 'background:#0f4a3a;color:#fff', off = 'background:#fff;border:1px solid #cfc9bb';
+    const T = [['profil', 'Profil (sommaire)'], ['profs', 'Mes profs (élève)'], ['contact', 'Nous écrire'], ['engine', 'Affichage du Coran'], ['pages', 'Mes pages (accès)']];
+    const tabs = T.map((x) => ({ l: x[1], st: st.tab === x[0] ? on : off, go: () => this.setState({ tab: x[0] }) }));
+    const S = ['Question', 'Bogue', 'Suggestion', 'Warch'];
+    const subjects = S.map((l, k) => ({ l, st: 'min-height:40px;padding:0 14px;border-radius:20px;display:flex;align-items:center;font-size:14px;font-weight:600;' + (st.subj === k ? on : off), go: () => this.setState({ subj: k }) }));
+    const E = [['glyphes', 'Hafs'], ['texte', 'Warch (si validé)']];
+    const engines = E.map((x) => ({ l: x[1], st: 'flex:1;min-height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;' + (st.eng === x[0] ? on : off), go: () => this.setState({ eng: x[0] }) }));
+    const t1 = 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ', t2 = 'ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ مَـٰلِكِ يَوْمِ ٱلدِّينِ', t3 = 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ';
+    return {
+      tabs, subjects, engines,
+      isHafsEng: st.eng === 'glyphes', isWarchEng: st.eng !== 'glyphes',
+      waqfOpts: [['1405', '1405 H (défaut)'], ['1441', '1441 H']].map((x) => ({ l: x[1], st: 'flex:1;min-height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;' + (st.wq === x[0] ? on : off), go: () => this.setState({ wq: x[0] }) })),
+      waqfHelp: st.wq === '1405' ? 'Signes de pause (obligatoire, interdit, etc.) comme dans le mushaf 1405 H, avec les couleurs du tajwid.' : 'Signes de pause d\'origine de l\'édition 1441 H (QPC v4).',
+      isProfil: st.tab === 'profil', isProfs: st.tab === 'profs', isContact: st.tab === 'contact', isEngine: st.tab === 'engine', isPages: st.tab === 'pages',
+      badge: st.linked, engineName: st.eng === 'glyphes' ? 'Hafs' : 'Warch',
+      toProfil: () => this.setState({ tab: 'profil' }), toPages: () => this.setState({ tab: 'pages' }), toProfs: () => this.setState({ tab: 'profs' }),
+      toContact: () => this.setState({ tab: 'contact' }), toEngine: () => this.setState({ tab: 'engine' }),
+      codeTxt: st.code ? 'K7QX-2M9D' : 'Code du prof', codeCol: st.code ? '#14202b' : '#9aa3ad',
+      typeCode: () => this.setState(st.code ? { consent: true, code: true } : { code: true }),
+      consent: st.consent && !st.linked, linked: st.linked, noAcct: false,
+      accept: () => this.setState({ consent: false, linked: true }), refuse: () => this.setState({ consent: false, code: false }),
+      togShare: () => this.setState({ share: !st.share }), shBg: st.share ? '#0f4a3a' : '#cfc9bb', shLeft: st.share ? '25px' : '3px',
+      shMsg: st.share ? 'Le prof voit vos pages marquées (lecture seule).' : 'Le prof ne voit aucun de vos tracés. Il peut vous envoyer des audios.',
+      revoke: () => this.setState({ linked: false, code: false, share: false, askRev: false }), askRev: () => this.setState({ askRev: true }), cancelRev: () => this.setState({ askRev: false }), askRevOn: !!st.askRev, notAsk: !st.askRev,
+      send: () => this.setState({ sent: 'Message envoyé (objet : ' + S[st.subj] + ').' }), sent: st.sent,
+      engineHelp: st.eng === 'glyphes' ? 'Mushaf de Médine, 604 pages.' : 'Warch : polices de page V4 (51 plages) ; pagination et licence à valider avant d\'afficher ce choix.',
+      l1: t1, l2: t2, l3: t3
+    };
+  }
+}
+</script>
+</body>
+</html>

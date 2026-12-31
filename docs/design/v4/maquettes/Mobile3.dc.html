@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Planche 3 – Couleurs, taux, prof/élève (interactif)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Amiri+Quran&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202b}
+button{font-family:inherit;color:inherit}
+.bt{border:0;background:none;cursor:pointer;padding:0;font-size:inherit}
+.ph{position:relative;width:390px;height:800px;border-radius:36px;border:1px solid #cfc9b8;background:#f6f4ef;overflow:hidden;box-shadow:0 8px 30px rgba(20,32,43,.12)}
+.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:#eeebe3}
+.seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:#5f6a77;cursor:pointer}
+.seg button.on{background:#fff;color:#14202b;box-shadow:0 1px 2px rgba(20,32,43,.08)}
+.card{background:#fff;border-radius:16px;padding:14px;margin:12px 12px 0;box-shadow:0 1px 3px rgba(20,32,43,.08)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:64px;background:#fff;border-top:1px solid #e1ddd3;display:flex;justify-content:space-around;align-items:center;font-size:12px;font-weight:600;color:#5f6a77}
+.nav b{background:#e6f1ec;color:#0f4a3a;padding:6px 12px;border-radius:99px}
+.hd{background:#0f4a3a;color:#fff;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.ln{display:flex;flex-direction:row;justify-content:space-between;direction:rtl;font-family:'Amiri Quran',serif;font-size:21px;line-height:2.1;color:#1b2430}
+.row{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid #ece8df;font-size:14px;width:100%;text-align:left}
+.tg{margin-left:auto;width:46px;height:28px;border-radius:99px;position:relative;flex:none}
+.tg i{position:absolute;top:3px;width:22px;height:22px;border-radius:50%;background:#fff}
+</style>
+</helmet>
+<div style="width:1400px;height:1000px;box-sizing:border-box;padding:40px 60px;background:#ece9e1;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h1 style="margin:0;font-size:26px">Planche 3 · Couleurs d'usage, taux de fautes, prof et élève · interactif</h1><span style="font-size:14px;color:#4a5562">Mobile 390 px</span></div>
+<div style="display:flex;gap:40px">
+
+<div style="display:flex;flex-direction:column;gap:10px;width:390px">
+<div style="font-weight:700;font-size:16px">A · Profil › Annotations</div>
+<div class="ph">
+<div class="hd"><b>Profil</b><span style="font-size:13px">Annotations</span></div>
+<div style="height:684px;overflow:auto;padding-bottom:16px">
+<div class="card"><div style="font-weight:700;margin-bottom:8px">Couleurs</div>
+<div class="seg"><sc-for list="{{modeOpts}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+<div style="font-size:12px;color:#5f6a77;margin:8px 0 4px">{{modeHelp}}</div>
+<sc-for list="{{usages}}" as="u" hint-placeholder-count="4"><div style="border-top:1px solid #ece8df"><button class="bt row" onClick="{{u.toggle}}" aria-expanded="{{u.open}}" aria-label="{{u.al}}" style="border-top:0"><span style="width:30px;height:30px;border-radius:50%;background:{{u.c}};color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none"></span><b>{{u.l}}</b><span style="margin-left:auto;font-size:12px;color:#5f6a77">{{u.h}}</span><span style="font-size:12px;color:#5f6a77">{{u.chev}}</span></button>
+<sc-if value="{{u.hasTg}}" hint-placeholder-val="{{false}}"><button class="bt row" onClick="{{u.tgPick}}" role="switch" aria-checked="{{u.tgOn}}" style="border-top:0;background:#f6f4ef;border-radius:10px;margin:2px 0 6px"><span>Compter le tajwid comme faute</span><span class="tg" style="background:{{u.tgBg}}"><i style="{{u.tgKnob}}"></i></span></button></sc-if>
+<sc-if value="{{u.open}}" hint-placeholder-val="{{false}}"><div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;padding:2px 0 10px"><sc-for list="{{u.sw}}" as="w" hint-placeholder-count="10"><button class="bt" onClick="{{w.pick}}" aria-label="{{w.al}}" style="{{w.s}}"></button></sc-for></div></sc-if></div></sc-for>
+<sc-if value="{{dup}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;color:#8a5a00;background:#fbf3dd;border-radius:8px;padding:6px 8px;margin-top:6px">Deux fonctions ont la même couleur : elles seront difficiles à distinguer.</div></sc-if>
+</div>
+<div class="card" style="padding:4px 14px 10px"><sc-for list="{{toggles}}" as="t" hint-placeholder-count="3"><button class="bt row" onClick="{{t.pick}}" role="switch" aria-checked="{{t.on}}" style="{{t.first}}"><span>{{t.l}}</span><span class="tg" style="background:{{t.bg}}"><i style="{{t.knob}}"></i></span></button></sc-for>
+<div style="font-size:12px;color:#5f6a77;padding-top:6px">Une annotation est dessinée sous le texte : elle ne change jamais la couleur des lettres.</div></div>
+</div>
+<div class="nav"><span>Aujourd'hui</span><span>Sourates</span><span>Coran</span><span>Programme</span><span>Progrès</span></div>
+</div>
+<div style="font-size:13px;color:#4a5562;line-height:1.45">« Libres » : vous choisissez vous-même vos 5 couleurs. « D'usage » : vous choisissez la couleur de chaque fonction. Touchez une ligne pour changer sa couleur. Touchez la ligne Tajwid pour choisir sa couleur et décider si le tajwid compte comme faute.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px;width:390px">
+<div style="font-weight:700;font-size:16px">B · Maîtrise des pages (en %)</div>
+<div class="ph">
+<div class="hd"><b>Progrès</b><span style="font-size:13px">Pages marquées</span></div>
+<div class="card" style="display:flex;gap:10px;text-align:center"><div style="flex:1"><div style="font-size:22px;font-weight:700;color:#a31d1d">{{nHard}}</div><div style="font-size:12px;color:#5f6a77">difficiles</div></div><div style="flex:1"><div style="font-size:22px;font-weight:700;color:#8a5a00">{{nWatch}}</div><div style="font-size:12px;color:#5f6a77">à renforcer</div></div><div style="flex:1"><div style="font-size:22px;font-weight:700">{{avg}} %</div><div style="font-size:12px;color:#5f6a77">maîtrise moyenne</div></div></div>
+<div style="margin:10px 12px 0"><div class="seg"><sc-for list="{{pfOpts}}" as="o" hint-placeholder-count="3"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div></div>
+<div style="font-size:12px;color:#5f6a77;margin:8px 16px">Très bien : 90 % et plus · bien : 80 à 89 % · à renforcer : 70 à 79 % · difficile : moins de 70 %.</div>
+<sc-for list="{{pages}}" as="p" hint-placeholder-count="4"><div class="card" style="margin-top:8px;display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-weight:700">Page {{p.n}} · {{p.s}}</div><div style="font-size:13px;color:#5f6a77;margin-top:2px">{{p.f}} mots sur {{p.w}} · maîtrise {{p.t}} %</div><div style="height:6px;border-radius:3px;background:#eeebe3;margin-top:8px"><div style="height:6px;border-radius:3px;width:{{p.bar}};background:{{p.c}}"></div></div></div><span style="font-size:12px;font-weight:600;padding:5px 10px;border-radius:99px;background:{{p.bg}};color:{{p.fg}}">{{p.l}}</span></div></sc-for>
+<div class="nav"><span>Aujourd'hui</span><span>Sourates</span><span>Coran</span><span>Programme</span><b>Progrès</b></div>
+</div>
+<div style="font-size:13px;color:#4a5562;line-height:1.45">Seul le pourcentage compte, pas le nombre de mots : page 1 (29 mots), 1 mot marqué = 97 %, très bien.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px;width:390px">
+<div style="font-weight:700;font-size:16px">C · Élève : tracés du prof et audio</div>
+<div class="ph">
+<div class="hd"><b>Quran <span style="color:#d9b45f">Tracker</span></b><span style="font-size:13px">{{unheard}}</span></div>
+<div style="padding:10px 14px 0"><div style="font-size:20px;font-weight:700">Al-Fatiha · page 1</div><div style="font-size:13px;color:#5f6a77">Prof : Yusuf B. · 2 tracés du prof</div></div>
+<div style="margin:8px 12px 0;background:#fff;border:1px solid #e1ddd3;border-radius:16px;padding:4px 10px">
+<sc-for list="{{page}}" as="ln" hint-placeholder-count="7"><div class="ln" style="{{ln.style}}"><sc-for list="{{ln.words}}" as="w" hint-placeholder-count="4"><span style="{{w.s}}">{{w.t}}<sc-if value="{{w.p}}" hint-placeholder-val="{{false}}"><sup style="font-family:Inter,sans-serif;font-size:10px;font-weight:700;background:#14202b;color:#fff;border-radius:6px;padding:1px 4px;margin-right:2px">P</sup></sc-if></span></sc-for></div></sc-for>
+</div>
+<div class="seg" style="margin:8px 12px 0"><sc-for list="{{visOpts}}" as="o" hint-placeholder-count="3"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+<div class="card" style="margin-top:8px;padding:12px">
+<div style="display:flex;justify-content:space-between;font-size:12px;color:#5f6a77"><b style="color:#a31d1d;background:#fdf3f2;padding:3px 8px;border-radius:99px">Correctif</b><span>Yusuf B. · hier 18:12</span></div>
+<div style="display:flex;align-items:center;gap:12px;margin-top:8px"><button class="bt" onClick="{{togPlay}}" aria-label="{{playL}}" style="width:44px;height:44px;border-radius:50%;background:#0f4a3a;color:#fff;font-size:15px">{{playI}}</button><div style="flex:1"><div style="height:6px;border-radius:3px;background:#eeebe3"><div style="height:6px;width:{{pp}}%;border-radius:3px;background:#0f4a3a"></div></div><div style="display:flex;justify-content:space-between;font-size:12px;color:#5f6a77;margin-top:4px"><span>{{pos}}</span><span>0:42</span></div></div><button class="bt" onClick="{{cycleSpeed}}" style="font-size:13px;font-weight:700;min-height:44px;padding:0 6px">{{speed}}×</button></div>
+<div style="font-size:12px;color:#5f6a77;margin-top:4px">Correctif lié au mot ٱلضَّآلِّينَ (ajouté par une note, planche 1 C)</div></div>
+<div class="card" style="margin-top:8px;padding:12px;box-shadow:inset 0 0 0 1.5px #cfe0d8,0 1px 3px rgba(20,32,43,.08)">
+<div style="font-size:13px;font-weight:700;margin-bottom:6px">Audio de la page</div>
+<div class="seg" style="margin-bottom:8px"><sc-for list="{{kindOpts}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+<div style="display:flex;align-items:center;gap:12px"><button class="bt" onClick="{{togRec}}" aria-label="{{recL}}" style="width:52px;height:52px;border-radius:50%;background:{{recBg}};color:#fff;font-size:15px;font-weight:700">{{recI}}</button><div style="flex:1"><div style="font-size:20px;font-weight:700">{{recT}} <span style="font-size:13px;color:#5f6a77;font-weight:400">/ 1:00</span></div><div style="height:6px;border-radius:3px;background:#eeebe3;margin-top:4px"><div style="height:6px;width:{{recP}}%;border-radius:3px;background:#a31d1d"></div></div></div></div>
+<div style="font-size:12px;color:#5f6a77;margin-top:6px;min-height:16px">{{recMsg}}</div>
+<div style="font-size:12px;color:#4a5562;margin-top:4px;border-top:1px solid #ece8df;padding-top:6px">{{kindHelp}}</div></div>
+<div class="nav"><span>Aujourd'hui</span><span>Sourates</span><span style="background:#e6f1ec;color:#0f4a3a;padding:6px 12px;border-radius:99px">Coran</span><span>Programme</span><span>Progrès</span></div>
+</div>
+<div style="font-size:13px;color:#4a5562;line-height:1.45">Filtrez les tracés, lancez l'audio, enregistrez (limite 1 min). Tracés du prof : pointillés et badge P.</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 1, open: -1, libC: ['#d42020','#c26a00','#13843c','#2563eb','#7c3aed'], useC: ['#d42020','#c26a00','#b58100','#7c3aed'], tg: [false, true, true], rule: -1, pf: 0, vis: 2, play: false, posS: 15, speed: 1, kind: 1, rec: false, recS: 0, recMsg: '', heard: false };
+    this.timer = null;
+    this.rtimer = null;
+  }
+  componentWillUnmount() { clearInterval(this.timer); clearInterval(this.rtimer); }
+  renderVals() {
+    const st = this.state;
+    const seg = (labels, cur, key) => labels.map((l, i) => ({ l, cls: i === cur ? 'on' : '', pick: () => this.setState({ [key]: i }) }));
+    const fmt = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const hues = ['rouge','orange','jaune','vert','turquoise','bleu','violet','rose'];
+    const grid = [
+      ['vif', ['#d42020','#c26a00','#b58100','#13843c','#0f7f8f','#2563eb','#7c3aed','#d63a8f']],
+      ['foncé', ['#8f1414','#8a4a00','#7a5a00','#0d5c2a','#0a5560','#1a3f9e','#5a24b0','#9c2468']],
+      ['clair', ['#f04e4e','#ef8a2a','#d9a520','#3bb55f','#2fb3c4','#5b8def','#a77bf5','#ef6fb0']]
+    ];
+    const extra = [['noir','#111111'],['anthracite','#374151'],['gris','#6b7280'],['gris clair','#9ca3af'],['brun','#7a4a2a'],['sable','#a0764a'],['olive','#4d7c0f'],['lime','#65a30d']];
+    const PAL = []; const cname = {};
+    grid.forEach(([tone, row]) => row.forEach((c, i) => { PAL.push(c); cname[c] = hues[i] + ' ' + tone; }));
+    extra.forEach(([n, c]) => { PAL.push(c); cname[c] = n; });
+    const useRows = [['O','Oublié','mot oublié · faute'],['P','Prononciation','faute'],['H','Harakat','faute'],['T','Tajwid',st.tg[0] ? 'compte comme faute' : 'ne compte pas']];
+    const libRows = [0,1,2,3,4].map((i) => ['', 'Couleur ' + (i + 1), 'sans sens']);
+    const key = st.mode === 1 ? 'useC' : 'libC';
+    const cols = st[key];
+    const usages = (st.mode === 1 ? useRows : libRows).map((r, i) => ({
+      k: r[0], l: r[1], h: r[2], c: cols[i], open: st.open === i, chev: st.open === i ? '▴' : '▾', al: r[1] + ' : ' + cname[cols[i]] + ', changer',
+      toggle: () => this.setState({ open: st.open === i ? -1 : i }),
+      hasTg: st.mode === 1 && i === 3 && st.open === i, tgOn: st.tg[0], tgBg: st.tg[0] ? '#0f4a3a' : '#cfc9b8', tgKnob: st.tg[0] ? 'right:3px' : 'left:3px', tgPick: () => { const t = st.tg.slice(); t[0] = !t[0]; this.setState({ tg: t }); },
+      sw: PAL.map((p) => ({ al: cname[p], s: 'width:100%;aspect-ratio:1;min-height:32px;border-radius:8px;background:' + p + ';' + (cols[i] === p ? 'box-shadow:0 0 0 2px #fff,0 0 0 4px #0f4a3a' : ''), pick: () => { const n = cols.slice(); n[i] = p; this.setState({ [key]: n, open: -1 }); } }))
+    }));
+    const dup = new Set(cols).size < cols.length;
+    const labels = ['Redresser mes tracés', 'Appui long pour annoter un mot'];
+    const toggles = labels.map((l, i) => ({
+      l, on: st.tg[i + 1], first: i === 0 ? 'border-top:0' : '', bg: st.tg[i + 1] ? '#0f4a3a' : '#cfc9b8', knob: st.tg[i + 1] ? 'right:3px' : 'left:3px',
+      pick: () => { const t = st.tg.slice(); t[i + 1] = !t[i + 1]; this.setState({ tg: t }); }
+    }));
+    const lvl = (m) => m >= 90 ? { l: 'très bien', c: '#0f6b3a', bg: '#e6f1ec', fg: '#0f6b3a', k: 3 } : m >= 80 ? { l: 'bien', c: '#5a8a1e', bg: '#eef5e3', fg: '#3f6b12', k: 2 } : m >= 70 ? { l: 'à renforcer', c: '#b58100', bg: '#fbf3dd', fg: '#8a5a00', k: 1 } : { l: 'difficile', c: '#a31d1d', bg: '#fde8e8', fg: '#a31d1d', k: 0 };
+    const all = [
+      { n: 2, s: 'Al-Baqara', f: 42, w: 112 }, { n: 50, s: 'Al-Baqara', f: 33, w: 128 }, { n: 77, s: 'Al-Imran', f: 20, w: 131 }, { n: 1, s: 'Al-Fatiha', f: 1, w: 29 }
+    ].map((p) => {
+      const m = 100 - p.f / p.w * 100;
+      const v = lvl(m);
+      return { ...p, m, t: m.toFixed(0), bar: m + '%', k: v.k, c: v.c, l: v.l, bg: v.bg, fg: v.fg };
+    });
+    const shown = all.filter((p) => st.pf === 0 || (st.pf === 1 ? p.k <= 1 : p.k >= 2));
+    const L = [
+      ['بِسْمِ','ٱللَّهِ','ٱلرَّحْمَٰنِ','ٱلرَّحِيمِ','١'], ['ٱلْحَمْدُ','لِلَّهِ','رَبِّ','ٱلْعَٰلَمِينَ','٢','ٱلرَّحْمَٰنِ'],
+      ['ٱلرَّحِيمِ','٣','مَٰلِكِ','يَوْمِ','ٱلدِّينِ','٤'], ['إِيَّاكَ','نَعْبُدُ','وَإِيَّاكَ','نَسْتَعِينُ','٥'],
+      ['ٱهْدِنَا','ٱلصِّرَٰطَ','ٱلْمُسْتَقِيمَ','٦','صِرَٰطَ'], ['ٱلَّذِينَ','أَنْعَمْتَ','عَلَيْهِمْ','غَيْرِ','ٱلْمَغْضُوبِ'], ['عَلَيْهِمْ','وَلَا','ٱلضَّآلِّينَ','٧']
+    ];
+    const prof = { '6-2': '#c26a00', '4-2': '#b58100' };
+    const mine = { '2-4': '#d42020' };
+    const page = L.map((ws, i) => ({
+      style: i === 6 ? 'justify-content:center;gap:14px' : '',
+      words: ws.map((t, j) => {
+        if (/^[١-٧]$/.test(t)) return { t, p: false, s: 'display:inline-block;width:23px;height:23px;line-height:23px;border-radius:50%;background:#cfe6f5;border:2px solid #b8923a;text-align:center;font-size:11px;font-family:Inter,sans-serif;align-self:center' };
+        const k = i + '-' + j;
+        const showP = st.vis !== 0 && prof[k];
+        const showM = st.vis !== 1 && mine[k];
+        return { t, p: !!showP, s: 'display:inline-block;padding:0 3px;' + (showP ? 'border-bottom:3px dashed ' + prof[k] + ';' : '') + (showM ? 'border-bottom:3px solid ' + mine[k] + ';' : '') };
+      })
+    }));
+    const pos = st.posS;
+    return {
+      modeOpts: ['Libres', 'D\u2019usage'].map((l, i) => ({ l, cls: i === st.mode ? 'on' : '', pick: () => this.setState({ mode: i, open: -1 }) })),
+      modeHelp: st.mode === 1 ? 'Choisissez la couleur de chaque fonction. Changer de mode ne modifie aucune annotation.' : 'Choisissez vous-même vos 5 couleurs : elles n\u2019ont aucun sens imposé.',
+      usages, dup, toggles,
+      pfOpts: seg(['Toutes', 'À revoir (< 80 %)', 'Bien ou mieux'], st.pf, 'pf'), pages: shown,
+      nHard: all.filter((p) => p.k === 0).length, nWatch: all.filter((p) => p.k === 1).length,
+      avg: (all.reduce((a, p) => a + p.m, 0) / all.length).toFixed(0),
+      page, visOpts: seg(['Mes tracés', 'Tracés du prof', 'Tout'], st.vis, 'vis'),
+      unheard: st.heard ? 'Tout écouté' : '1 audio non écouté',
+      playI: st.play ? '❚❚' : '▶', playL: st.play ? 'Pause' : 'Lire', pp: Math.round(pos / 42 * 100), pos: fmt(pos), speed: [1, 1.25, 0.75][st.speed % 3] === 1 ? '1' : String([1, 1.25, 0.75][st.speed % 3]),
+      cycleSpeed: () => this.setState({ speed: st.speed + 1 }),
+      togPlay: () => {
+        if (st.play) { clearInterval(this.timer); this.setState({ play: false }); return; }
+        this.setState({ play: true, heard: true, posS: st.posS >= 42 ? 0 : st.posS });
+        clearInterval(this.timer);
+        this.timer = setInterval(() => {
+          const p = this.state.posS + 1;
+          if (p >= 42) { clearInterval(this.timer); this.setState({ posS: 42, play: false }); } else this.setState({ posS: p });
+        }, 1000);
+      },
+      kindOpts: seg(['Lecture', 'Correctif global'], st.kind, 'kind'),
+      kindHelp: st.kind === 0 ? 'Lecture : vous récitez la page entière. Pour un correctif sur un mot précis : appui long sur le mot › Ajouter une note › Audio.' : 'Correctif global : une remarque sur toute la page, liée à aucun mot. Pour un mot précis : appui long sur le mot › Ajouter une note › Audio.',
+      recI: st.rec ? '■' : '●', recL: st.rec ? 'Arrêter' : 'Enregistrer', recBg: st.rec ? '#a31d1d' : '#0f4a3a', recT: fmt(st.recS), recP: Math.round(st.recS / 60 * 100), recMsg: st.recMsg,
+      togRec: () => {
+        if (st.rec) { clearInterval(this.rtimer); this.setState({ rec: false, recMsg: 'Audio ' + (st.kind === 0 ? 'lecture' : 'correctif global') + ' de ' + fmt(st.recS) + ' prêt à envoyer.' }); return; }
+        this.setState({ rec: true, recS: 0, recMsg: 'Enregistrement… arrêt automatique à 1:00.' });
+        clearInterval(this.rtimer);
+        this.rtimer = setInterval(() => {
+          const s = this.state.recS + 1;
+          if (s >= 60) { clearInterval(this.rtimer); this.setState({ recS: 60, rec: false, recMsg: 'Limite de 1 min atteinte : enregistrement arrêté.' }); } else this.setState({ recS: s });
+        }, 1000);
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

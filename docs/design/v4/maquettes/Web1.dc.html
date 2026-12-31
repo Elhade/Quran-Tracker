@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Web – Coran et panneau</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Amiri+Quran&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202b}
+button{font-family:inherit;color:inherit}
+.bt{border:0;background:none;cursor:pointer;padding:0;font-size:inherit}
+.ln{display:flex;flex-direction:row;justify-content:space-between;direction:rtl;font-family:'Amiri Quran',serif;line-height:2.05;color:#1b2430}
+.nv{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-radius:10px;color:#d6e6df;font-size:14px;font-weight:600}
+.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:#eeebe3}
+.seg button{flex:1;min-height:36px;border:0;border-radius:9px;background:transparent;cursor:pointer;font-size:13px;font-weight:600;color:#5f6a77}
+.seg button.on{background:#fff;color:#14202b;box-shadow:0 1px 2px rgba(20,32,43,.08)}
+.er{width:44px;height:44px;min-height:44px;padding:0;border-radius:8px;border:1px solid #e6e1d6;background:#fff;color:#a31d1d;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.er:disabled{opacity:.4;cursor:default}
+.gm{width:44px;height:44px;min-height:44px;padding:0;border-radius:8px;border:1px solid #e6e1d6;background:#fff;color:#14202b;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.gm.on{background:#e6f1ec;border-color:#0f4a3a;color:#0f4a3a}
+.erw{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #e6e1d6;background:#fff;color:#a31d1d;font-size:14px;font-weight:600;cursor:pointer}
+.ch{min-height:44px;border-radius:10px;border:0;background:#eeebe3;font-size:13px;font-weight:600;cursor:pointer;padding:0 12px}
+.ch.on{background:#e6f1ec;color:#0f4a3a;box-shadow:inset 0 0 0 1.5px #0f4a3a}
+.sel{min-height:44px;border-radius:10px;border:1px solid #cfc9b8;background:#fff;font-size:14px;font-weight:600;padding:0 10px;font-family:inherit;color:#14202b}
+.lbl{font-size:12px;font-weight:600;color:#5f6a77;margin:12px 0 6px}
+.ov{position:absolute;left:0;top:0;right:0;bottom:0;z-index:30;background:rgba(11,20,17,.45);display:flex;align-items:center;justify-content:center}
+.pn{background:#fff;border:1px solid #e1ddd3;border-radius:16px;padding:14px 16px}
+</style>
+</helmet>
+<div id="rootW" style="position:relative;width:1360px;height:900px;display:flex;background:#f6f4ef;overflow:hidden">
+<div style="width:244px;background:#0f4a3a;padding:20px 14px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;flex:none">
+<div style="color:#fff;font-size:18px;font-weight:700;padding:0 14px 16px">Quran <span style="color:#d9b45f">Tracker</span></div>
+<div class="nv">Aujourd'hui</div><div class="nv">Mes sourates</div><div class="nv" style="background:rgba(255,255,255,.14);color:#fff">Coran</div><div class="nv">Programme</div><div class="nv">Progression</div>
+<div style="height:1px;background:rgba(255,255,255,.18);margin:8px 0"></div><div class="nv">Profil</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;min-width:0">
+<div style="height:64px;display:flex;align-items:center;gap:10px;padding:0 24px;border-bottom:1px solid #e1ddd3;background:#fff;flex:none">
+<div style="min-width:0"><b style="font-size:20px">Al-Fatiha</b> <span style="font-size:13px;color:#5f6a77">· Juz 1 · page 1 / 604</span></div>
+<span style="margin-left:auto"></span>
+<select class="sel" aria-label="Riwaya" onChange="{{pickRiw}}"><option value="hafs" selected="{{isHafs}}">Hafs</option><option value="warch" selected="{{isWarch}}">Warch</option></select>
+<span style="min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #ece8df;display:flex;align-items:center;font-size:14px;font-weight:600;white-space:nowrap">Sourate, juz, page ▾</span>
+<button class="bt" onClick="{{togFav}}" aria-label="{{favL}}" aria-pressed="{{fav}}" title="{{favL}}" style="width:44px;height:44px;border-radius:10px;border:1px solid #ece8df;display:flex;align-items:center;justify-content:center;color:{{favC}};background:{{favBg}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="{{ribFill}}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+<button class="bt" onClick="{{togAa}}" aria-expanded="{{aa}}" aria-label="Affichage du texte" style="width:44px;height:44px;border-radius:10px;border:1px solid {{aaB}};background:{{aaBg}};display:flex;align-items:center;justify-content:center;font-weight:700">Aa</button>
+</div>
+<sc-if value="{{isWarch}}" hint-placeholder-val="{{false}}"><div style="background:#fbf3dd;color:#8a5a00;font-size:13px;padding:8px 24px">Warch : disponible quand la source et la licence sont validées. La page reste en Hafs pour l'instant.</div></sc-if>
+<div style="flex:1;display:flex;min-height:0">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:12px 24px;gap:10px;min-width:0">
+<div id="pageW" onPointerDown="{{down}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerCancel="{{up}}" onContextMenu="{{noCtx}}" style="position:relative;isolation:isolate;width:{{pw}}px;background:#fff;border:1px solid #e1ddd3;border-radius:18px;padding:10px 22px;box-sizing:border-box;font-size:{{pf}}px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;{{touch}}">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;z-index:0;pointer-events:none"><sc-for list="{{ov}}" as="h" hint-placeholder-count="2"><div style="{{h}}"></div></sc-for></div>
+<sc-for list="{{page}}" as="ln" hint-placeholder-count="7"><div class="ln" style="{{ln.style}};position:relative;z-index:1"><sc-for list="{{ln.words}}" as="w" hint-placeholder-count="4"><sc-if value="{{w.num}}" hint-placeholder-val="{{false}}"><span style="{{w.s}}">{{w.t}}</span></sc-if><sc-if value="{{w.word}}" hint-placeholder-val="{{true}}"><span data-w="{{w.i}}" data-l="{{w.ln}}" style="{{w.s}}">{{w.t}}</span></sc-if></sc-for></div></sc-for>
+<svg style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2" aria-hidden="true"><path d="{{liveD}}" fill="none" stroke="{{liveC}}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"></path></svg>
+</div>
+<sc-if value="{{tajOn}}" hint-placeholder-val="{{true}}"><div style="width:{{pw}}px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12px;color:#4a5562" aria-label="Légende du tajwid"><b style="color:#14202b">Tajwid</b><sc-for list="{{legend}}" as="r" hint-placeholder-count="8"><span style="display:flex;align-items:center;gap:5px"><i style="width:10px;height:10px;border-radius:50%;background:{{r.c}}"></i>{{r.l}}</span></sc-for></div></sc-if>
+<sc-if value="{{pen}}" hint-placeholder-val="{{true}}"><div style="background:#fff;border:1px solid #ece8df;border-radius:20px;box-shadow:0 6px 20px rgba(20,32,43,.14);padding:8px 10px;display:flex;flex-direction:column;gap:6px">
+<sc-if value="{{step1}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:6px"><sc-for list="{{inks}}" as="k" hint-placeholder-count="4"><button class="ch {{k.on}}" onClick="{{k.pick}}" style="display:flex;align-items:center;gap:8px"><span style="width:20px;height:20px;border-radius:50%;background:{{k.c}}"></span>{{k.l}}</button></sc-for></div></sc-if>
+<div style="display:flex;align-items:center;gap:8px">
+<button class="ch on" onClick="{{toggleStep}}" style="display:flex;align-items:center;gap:8px"><span style="width:20px;height:20px;border-radius:50%;background:{{inkC}}"></span>{{inkL}}</button>
+<button class="ch" onClick="{{togShape}}" aria-label="{{shapeL}}" title="{{shapeL}}" style="display:flex;align-items:center;justify-content:center;min-width:44px;padding:0 10px"><sc-if value="{{isU}}" hint-placeholder-val="{{true}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/></svg></sc-if><sc-if value="{{isH}}" hint-placeholder-val="{{false}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></sc-if></button>
+<button class="gm {{gmOn}}" onClick="{{togEraser}}" aria-pressed="{{eraser}}" aria-label="Gomme" title="Gomme"><svg class="ic-g" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+<button class="er" onClick="{{openTrash}}" style="{{noMarks}}" aria-label="Effacer des traits" title="Effacer des traits"><svg class="ic-t" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6M14 11v6"/></svg></button>
+<span style="font-size:13px;color:#5f6a77;max-width:330px">{{help}}</span>
+<button class="bt" onClick="{{closePen}}" aria-label="Fermer le stylet" style="margin-left:auto;width:44px;height:44px;border-radius:50%;background:#0f4a3a;color:#fff;font-size:18px">✕</button></div></div></sc-if>
+<sc-if value="{{micOpen}}" hint-placeholder-val="{{false}}"><div style="background:#fff;border:1px solid #ece8df;border-radius:20px;box-shadow:0 6px 20px rgba(20,32,43,.14);padding:8px 10px;display:flex;align-items:center;gap:8px" role="group" aria-label="Audio de la page">
+<sc-for list="{{kindOpts}}" as="k" hint-placeholder-count="2"><button class="ch {{k.on}}" onClick="{{k.pick}}">{{k.l}}</button></sc-for>
+<button class="bt" onClick="{{togRec}}" aria-label="{{recL}}" style="width:44px;height:44px;border-radius:50%;background:{{recBg}};color:#fff;font-size:14px;font-weight:700;flex:none">{{recI}}</button>
+<div style="width:150px"><div style="font-size:16px;font-weight:700">{{recT}} <span style="font-size:12px;color:#5f6a77;font-weight:400">/ 1:00</span></div><div style="height:5px;border-radius:3px;background:#eeebe3;margin-top:3px"><div style="height:5px;width:{{recP}}%;border-radius:3px;background:#a31d1d"></div></div></div>
+<span style="font-size:12px;color:#5f6a77;max-width:170px">{{recMsg}}</span>
+<button class="ch on" onClick="{{sendRec}}" style="{{sendDis}}">Envoyer</button>
+<button class="bt" onClick="{{closeMic}}" aria-label="Fermer l'audio" style="margin-left:auto;width:44px;height:44px;border-radius:50%;background:#0f4a3a;color:#fff;font-size:18px;flex:none">✕</button></div></sc-if>
+<sc-if value="{{gomIndic}}" hint-placeholder-val="{{false}}"><div style="background:#14202b;color:#fff;border-radius:12px;padding:4px 6px 4px 14px;font-size:14px;display:flex;gap:10px;align-items:center">Gomme active : touchez une annotation <button class="bt" onClick="{{togEraser}}" style="color:#7fcaa8;font-weight:700;min-height:44px;padding:0 8px">Terminer</button></div></sc-if>
+<sc-if value="{{notPen}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;color:#5f6a77">Style désactivé : cliquez sur un mot, ou maintenez puis glissez pour en sélectionner plusieurs.</div></sc-if>
+<sc-if value="{{toast}}" hint-placeholder-val="{{false}}"><div style="position:absolute;left:50%;transform:translateX(-50%);bottom:18px;z-index:15;background:#14202b;color:#fff;border-radius:12px;padding:6px 8px 6px 14px;font-size:14px;display:flex;gap:10px;align-items:center;white-space:nowrap">{{toast}} <button class="bt" onClick="{{undo}}" style="color:#7fcaa8;font-weight:700;min-height:44px;padding:0 8px">Annuler</button></div></sc-if>
+</div>
+<sc-if value="{{sideOpen}}" hint-placeholder-val="{{true}}"><div style="width:340px;border-left:1px solid #e1ddd3;background:#faf8f3;padding:14px 20px 20px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;overflow:auto;flex:none">
+<button class="bt" onClick="{{togSide}}" aria-label="Replier le panneau" style="align-self:flex-end;min-height:44px;padding:0 8px;font-size:13px;font-weight:600;color:#5f6a77">Replier ▸</button>
+<div class="pn"><button class="bt" onClick="{{accPage}}" aria-expanded="{{oPage}}" style="width:100%;display:flex;justify-content:space-between;align-items:center;min-height:36px;text-align:left"><b>Cette page</b><span style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:{{lvBg}};color:{{lvFg}}">{{lvL}}</span><span>{{chPage}}</span></span></button>
+<sc-if value="{{oPage}}" hint-placeholder-val="{{true}}"><div style="font-size:26px;font-weight:700;margin-top:8px">{{nF}} <span style="font-size:14px;font-weight:400;color:#5f6a77">mots sur 29 · maîtrise {{mast}} %</span></div>
+<div style="height:6px;border-radius:3px;background:#eeebe3;margin-top:8px"><div style="height:6px;width:{{bar}}%;border-radius:3px;background:{{lvC}}"></div></div>
+<div style="font-size:12px;color:#5f6a77;margin-top:8px">Très bien ≥ 90 % · bien ≥ 80 % · à renforcer ≥ 70 % · difficile en dessous. Les notes et le violet ne comptent pas.</div></sc-if></div>
+<div class="pn"><button class="bt" onClick="{{accNotes}}" aria-expanded="{{oNotes}}" style="width:100%;display:flex;justify-content:space-between;align-items:center;min-height:36px;text-align:left"><span><b>Annotations</b> <span style="font-size:12px;color:#5f6a77">({{nNotes}})</span></span><span>{{chNotes}}</span></button>
+<sc-if value="{{oNotes}}" hint-placeholder-val="{{true}}"><sc-for list="{{notes}}" as="n" hint-placeholder-count="3"><div style="display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid #ece8df;margin-top:8px;padding-top:8px"><span style="width:26px;height:26px;border-radius:50%;background:{{n.c}};color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center"></span><div style="flex:1"><div style="font-family:'Amiri Quran',serif;font-size:20px;direction:rtl;text-align:right">{{n.w}}</div><div style="font-size:12px;color:#5f6a77">{{n.t}}</div></div></div></sc-for></sc-if></div>
+<div class="pn"><button class="bt" onClick="{{accAudio}}" aria-expanded="{{oAudio}}" style="width:100%;display:flex;justify-content:space-between;align-items:center;min-height:36px;text-align:left"><b>Audios</b><span>{{chAudio}}</span></button>
+<sc-if value="{{oAudio}}" hint-placeholder-val="{{true}}"><div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="width:40px;height:40px;border-radius:50%;background:#0f4a3a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none">▶</span><div style="flex:1;font-size:13px"><b>Correctif · 0:42</b><div style="color:#5f6a77">Lié au mot ٱلضَّآلِّينَ · Yusuf B. · hier 18:12</div></div></div>
+<sc-for list="{{sent}}" as="a" hint-placeholder-count="1"><div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="width:40px;height:40px;border-radius:50%;background:#0f4a3a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none">▶</span><div style="flex:1;font-size:13px"><b>{{a.t}}</b><div style="color:#5f6a77">Moi · à l'instant</div></div></div></sc-for></sc-if></div>
+</div></sc-if>
+<sc-if value="{{sideShut}}" hint-placeholder-val="{{false}}"><div style="width:56px;border-left:1px solid #e1ddd3;background:#faf8f3;display:flex;flex-direction:column;align-items:center;padding-top:14px;flex:none"><button class="bt" onClick="{{togSide}}" aria-label="Déplier le panneau" style="width:44px;height:44px;border-radius:10px;border:1px solid #ece8df;background:#fff;font-size:16px">◂</button><span style="writing-mode:vertical-rl;margin-top:14px;font-size:13px;color:#5f6a77">Annotations ({{nNotes}})</span></div></sc-if>
+</div>
+</div>
+<sc-if value="{{aa}}" hint-placeholder-val="{{false}}"><button class="bt" onClick="{{togAa}}" aria-label="Fermer" style="position:absolute;left:0;top:0;right:0;bottom:0;z-index:24"></button>
+<div role="dialog" aria-label="Affichage du texte" style="position:absolute;right:24px;top:70px;width:380px;max-height:800px;overflow:auto;z-index:25;background:#fff;border:1px solid #e1ddd3;border-radius:20px;box-shadow:0 10px 30px rgba(20,32,43,.22);padding:12px 16px 14px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><div class="lbl" style="margin:0">Taille du texte</div><b style="font-size:13px;color:#0f4a3a">{{zoomLab}}</b></div>
+<div style="display:flex;align-items:center;gap:6px;margin-top:6px">
+<button class="bt" onClick="{{zoomMinus}}" aria-label="Réduire le texte" style="width:44px;height:44px;border-radius:10px;border:1px solid #ece8df;display:flex;align-items:center;justify-content:center;flex:none;opacity:{{minOp}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0f4a3a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M8 11h6"/></svg></button>
+<div style="flex:1;display:flex;gap:4px" role="group" aria-label="Taille du texte"><sc-for list="{{zoomBars}}" as="b" hint-placeholder-count="5"><button class="bt" onClick="{{b.pick}}" aria-label="{{b.al}}" aria-pressed="{{b.on}}" style="flex:1;min-width:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="height:6px;width:100%;border-radius:3px;background:{{b.bg}}"></span><span style="font-size:10px;color:{{b.fg}};font-weight:{{b.fw}}">{{b.l}}</span></button></sc-for></div>
+<button class="bt" onClick="{{zoomPlus}}" aria-label="Agrandir le texte" style="width:44px;height:44px;border-radius:10px;border:1px solid #ece8df;display:flex;align-items:center;justify-content:center;flex:none;opacity:{{plusOp}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0f4a3a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M8 11h6M11 8v6"/></svg></button></div>
+<sc-if value="{{isHafs}}" hint-placeholder-val="{{true}}"><div class="lbl">Couleurs du tajwid sur la page</div>
+<div class="seg"><sc-for list="{{tajOpts}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+<div class="lbl">Signes d'arrêt</div>
+<div class="seg"><sc-for list="{{wqOpts}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div></sc-if>
+<div class="lbl">Tracés affichés</div>
+<div class="seg"><sc-for list="{{visOpts}}" as="o" hint-placeholder-count="3"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.l}}</button></sc-for></div>
+
+</div></sc-if>
+<button class="bt" onPointerDown="{{micDown}}" onPointerMove="{{micMove}}" onPointerUp="{{micUp}}" onPointerCancel="{{micUp}}" onClick="{{micClick}}" aria-label="Audio de la page (déplaçable)" title="Audio de la page · glissez pour déplacer" style="position:absolute;left:{{micX}}px;top:{{micY}}px;z-index:18;width:56px;height:56px;border-radius:50%;background:#0f4a3a;color:#fff;box-shadow:0 6px 16px rgba(20,32,43,.3);display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span style="position:absolute;right:-2px;top:-2px;min-width:20px;height:20px;border-radius:10px;background:#d9b45f;color:#14202b;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">{{micBadge}}</span></button>
+<button class="bt" onPointerDown="{{penDown}}" onPointerMove="{{penMove}}" onPointerUp="{{penUp}}" onPointerCancel="{{penUp}}" onClick="{{penClick}}" aria-pressed="{{pen}}" aria-label="Annoter la page (déplaçable)" title="Style · glissez pour déplacer" style="position:absolute;left:{{penX}}px;top:{{penY}}px;z-index:18;width:56px;height:56px;border-radius:50%;background:{{penBg}};color:{{penC}};border:2px solid #0f4a3a;box-shadow:0 6px 16px rgba(20,32,43,.3);display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span style="position:absolute;right:-2px;top:-2px;min-width:20px;height:20px;border-radius:10px;background:#d9b45f;color:#14202b;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">{{penBadge}}</span></button>
+<sc-if value="{{menu}}" hint-placeholder-val="{{false}}"><button class="bt" onClick="{{closeMenu}}" aria-label="Fermer le menu" style="position:absolute;left:0;top:0;right:0;bottom:0;z-index:30"></button>
+<div role="dialog" aria-label="Annoter la sélection" style="position:absolute;left:{{popX}}px;top:{{popY}}px;width:400px;z-index:31;background:#fff;border:1px solid #e1ddd3;border-radius:16px;box-shadow:0 8px 24px rgba(20,32,43,.22);padding:10px;box-sizing:border-box"><sc-if value="{{popBelow}}" hint-placeholder-val="{{false}}"><span style="position:absolute;top:-7px;left:{{caretX}}px;width:12px;height:12px;background:#fff;border-left:1px solid #e1ddd3;border-top:1px solid #e1ddd3;transform:rotate(45deg)"></span></sc-if><sc-if value="{{popAbove}}" hint-placeholder-val="{{true}}"><span style="position:absolute;bottom:-7px;left:{{caretX}}px;width:12px;height:12px;background:#fff;border-right:1px solid #e1ddd3;border-bottom:1px solid #e1ddd3;transform:rotate(45deg)"></span></sc-if><div style="display:flex;gap:4px"><sc-for list="{{usages}}" as="u" hint-placeholder-count="4"><button class="bt" onClick="{{u.pick}}" aria-label="{{u.l}}" style="flex:1;min-height:72px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="width:36px;height:36px;border-radius:50%;background:{{u.c}}"></span><span style="font-size:12px;font-weight:600;color:#14202b">{{u.s}}</span></button></sc-for></div><div style="height:1px;background:#ece8df;margin:8px 0 10px"></div><div style="display:flex;align-items:center;gap:6px"><div style="display:flex;gap:2px;padding:3px;background:#eeebe3;border-radius:12px;flex:none"><sc-for list="{{shapesA}}" as="f" hint-placeholder-count="4"><button class="ch {{f.on}}" onClick="{{f.pick}}" aria-label="{{f.al}}" title="{{f.al}}" style="min-height:42px;width:42px;padding:0;border-radius:9px;display:flex;align-items:center;justify-content:center"><sc-if value="{{f.r}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></sc-if><sc-if value="{{f.c}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></sc-if><sc-if value="{{f.u}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/></svg></sc-if><sc-if value="{{f.h}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></sc-if></button></sc-for></div><span style="width:1px;height:28px;background:#ece8df;flex:none"></span><button class="ch" onClick="{{hintNote}}" aria-label="Ajouter une note" title="Ajouter une note" style="width:46px;padding:0;display:flex;align-items:center;justify-content:center;color:#0f4a3a"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button><button class="ch {{gmOn}}" onClick="{{togEraser}}" aria-label="Gomme" title="Gomme" style="width:46px;padding:0;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button><button class="ch" onClick="{{openTrash}}" aria-label="Effacer des traits" title="Effacer des traits" style="width:46px;padding:0;display:flex;align-items:center;justify-content:center;color:#a31d1d;{{noMarks}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6M14 11v6"/></svg></button></div><sc-if value="{{noteHint}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;color:#5f6a77;margin-top:6px">La note (audio 1 min max + transcription) s'écrit dans l'écran C.</div></sc-if></div></sc-if>
+<sc-if value="{{modalE}}" hint-placeholder-val="{{false}}"><div class="ov"><div role="dialog" aria-label="Effacer des traits" style="background:#fff;border-radius:20px;padding:18px;width:360px;box-sizing:border-box"><div style="font-size:17px;font-weight:700">Effacer des traits ?</div><div style="font-size:14px;color:#4a5562;margin:6px 0 14px">Choisissez ce qu'il faut effacer. Cette action est définitive.</div><button class="erw" onClick="{{eraseAll}}" style="width:360px;margin-bottom:8px;{{allDis}}">{{pageLbl}}</button><button class="erw" onClick="{{eraseSourate}}" style="width:360px;margin-bottom:8px">{{sourateLbl}}</button><button class="ch" onClick="{{cancelModal}}" style="width:360px;font-size:14px">Annuler</button></div></div></sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      zoom: 3, pen: false, step1: false, ink: 'rouge', shapeP: 'souligne', shapeA: 'souligne', fav: false, riw: 'hafs',
+      marks: [{ a: 19, b: 19, c: 'rouge', k: 'souligne', scope: 'mot', at: 0.5 }, { a: 28, b: 28, c: 'orange', k: 'souligne', scope: 'mot', at: 0.5, prof: true }],
+      sel: null, menu: false, popPos: { x: 20, y: 200 }, pv: [], atA: 0.5, noteHint: false, live: null, toast: '', prev: null, eraser: false, modalE: false, ov: [],
+      aa: false, taj: 0, wq: 0, vis: 2, legendOpen: false, penPos: { x: 940, y: 770 }, micPos: { x: 940, y: 700 }, side: true, acc: { page: true, notes: true, audio: true },
+      micOpen: false, micKind: 0, rec: false, recS: 0, hasRec: false, recMsg: '', sent: []
+    };
+    this.fab = null; this.moved = false; this.lp = null; this.press = null; this.sig = ''; this.erasing = false; this.rt = null; this.pts = null;
+  }
+  componentWillUnmount() { clearInterval(this.rt); clearTimeout(this.lp); }
+  componentDidMount() {
+    this.measure();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => this.measure());
+  }
+  componentDidUpdate() { this.measure(); }
+  measure() {
+    const INK = { rouge: '#d42020', orange: '#c26a00', jaune: '#b58100', violet: '#7c3aed' };
+    const shape = (m, x1, x2, y1, y2) => {
+      const c = INK[m.c], h = y2 - y1, pos = 'position:absolute;box-sizing:border-box;';
+      if (m.prof) return pos + 'left:' + x1 + 'px;top:' + (y2 - 3) + 'px;width:' + (x2 - x1) + 'px;height:0;border-bottom:3px dashed ' + c + ';';
+      if (m.scope === 'lettre') { const w = x2 - x1, lw = w * 0.3; const left = x1 + Math.max(0, Math.min(w - lw, (1 - m.at) * w - lw / 2)); return pos + 'left:' + left + 'px;top:' + (y2 - 3) + 'px;width:' + lw + 'px;height:3px;background:' + c + ';'; }
+      if (m.k === 'souligne') return pos + 'left:' + x1 + 'px;top:' + (y2 - 3) + 'px;width:' + (x2 - x1) + 'px;height:3px;background:' + c + ';';
+      if (m.k === 'surligne') return pos + 'left:' + (x1 - 2) + 'px;top:' + (y1 + 6) + 'px;width:' + (x2 - x1 + 4) + 'px;height:' + (h - 12) + 'px;background:' + c + '4D;border-radius:4px;';
+      return pos + 'left:' + (x1 - 6) + 'px;top:' + (y1 + 5) + 'px;width:' + (x2 - x1 + 12) + 'px;height:' + (h - 10) + 'px;border:2px solid ' + c + ';border-radius:' + (m.k === 'rond' ? '999px' : '4px') + ';';
+    };
+    const box = document.getElementById('pageW');
+    if (!box) return;
+    const W = this.wordsOf(box, 'w', 'l', this.state.marks.some((m) => m.lt));
+    const list = [];
+    this.state.marks.filter((m) => this.state.vis === 2 || (this.state.vis === 1 ? m.prof : !m.prof)).forEach((m) => {
+      const by = {};
+      W.filter((q) => q.wi >= m.a && q.wi <= m.b).forEach((q) => { (by[q.ln] = by[q.ln] || []).push(q); });
+      Object.keys(by).forEach((l) => {
+        const ws = by[l];
+        let X1 = Math.min(...ws.map((q) => q.x1)), X2 = Math.max(...ws.map((q) => q.x2));
+        if (m.lt && ws.length === 1 && ws[0].cl.length) { const c = ws[0].cl.slice(m.lt[0], m.lt[1] + 1); if (c.length) { X1 = Math.min(...c.map((z) => z.x1)); X2 = Math.max(...c.map((z) => z.x2)); } }
+        list.push(shape(m, X1, X2, Math.min(...ws.map((q) => q.y1)), Math.max(...ws.map((q) => q.y2))));
+      });
+    });
+    const sig = JSON.stringify(list);
+    if (sig !== this.sig) { this.sig = sig; this.setState({ ov: list }); }
+  }
+  eraseAt(e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const b = el && el.closest ? el.closest('[data-w]') : null;
+    if (!b) return;
+    const wi = Number(b.getAttribute('data-w'));
+    const cur = this.state.marks;
+    const keep = cur.filter((m) => m.prof || wi < m.a || wi > m.b);
+    if (keep.length !== cur.length) this.setState({ marks: keep, toast: 'Annotation effacée', prev: this.eraseSnap || cur });
+  }
+  shapeCss(m, x1, x2, y1, y2) {
+    const INK = { rouge: '#d42020', orange: '#c26a00', jaune: '#b58100', violet: '#7c3aed' };
+    const c = INK[m.c], h = y2 - y1, pos = 'position:absolute;box-sizing:border-box;opacity:.75;';
+    if (m.k === 'souligne') return pos + 'left:' + x1 + 'px;top:' + (y2 - 3) + 'px;width:' + (x2 - x1) + 'px;height:3px;background:' + c + ';';
+    return pos + 'left:' + (x1 - 2) + 'px;top:' + (y1 + 6) + 'px;width:' + (x2 - x1 + 4) + 'px;height:' + (h - 12) + 'px;background:' + c + '4D;border-radius:4px;';
+  }
+  place(boxId, rootId, a, b, W, H, bottomLimit) {
+    const root = document.getElementById(rootId);
+    if (!root) return { x: 20, y: 200, above: false, below: false, cx: 20 };
+    const ra = root.getBoundingClientRect();
+    const els = Array.from(document.querySelectorAll('#' + boxId + ' [data-w]')).filter((el) => { const i = Number(el.getAttribute('data-w')); return i >= a && i <= b; });
+    if (!els.length) return { x: 20, y: 200, above: false, below: false, cx: 20 };
+    let L = 1e9, R = -1e9, T = 1e9, B = -1e9;
+    els.forEach((el) => { const r = el.getBoundingClientRect(); L = Math.min(L, r.left); R = Math.max(R, r.right); T = Math.min(T, r.top); B = Math.max(B, r.bottom); });
+    const cxSel = (L + R) / 2 - ra.left;
+    const x = Math.max(10, Math.min(ra.width - W - 10, cxSel - W / 2));
+    const caret = Math.max(16, Math.min(W - 28, cxSel - x - 6));
+    const top = T - ra.top, bot = B - ra.top, limit = ra.height - bottomLimit - 8;
+    if (top - H - 12 >= 60) return { x, y: top - H - 12, above: true, below: false, cx: caret };
+    if (bot + H + 12 <= limit) return { x, y: bot + 12, above: false, below: true, cx: caret };
+    return { x, y: limit - H, above: false, below: false, cx: caret };
+  }
+  cl(el, box) {
+    const tn = el.firstChild;
+    if (!tn || tn.nodeType !== 3) return [];
+    const br = box.getBoundingClientRect(), t = tn.data, out = [];
+    const isMark = (c) => /[\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/.test(c);
+    let i = 0;
+    while (i < t.length) {
+      let j = i + 1;
+      while (j < t.length && isMark(t[j])) j++;
+      const r = document.createRange();
+      r.setStart(tn, i); r.setEnd(tn, j);
+      const rc = r.getBoundingClientRect();
+      if (rc.width > 0.5) out.push({ x1: rc.left - br.left - box.clientLeft, x2: rc.right - br.left - box.clientLeft });
+      i = j;
+    }
+    return out;
+  }
+  wordsOf(box, a, l, needCl) {
+    const br = box.getBoundingClientRect();
+    return Array.from(box.querySelectorAll('[data-' + a + ']')).map((el) => {
+      const r = el.getBoundingClientRect();
+      const q = { wi: Number(el.getAttribute('data-' + a)), ln: Number(el.getAttribute('data-' + l)), x1: r.left - br.left - box.clientLeft, x2: r.right - br.left - box.clientLeft, y1: r.top - br.top - box.clientTop, y2: r.bottom - br.top - box.clientTop, cl: [] };
+      if (needCl) { try { q.cl = this.cl(el, box); } catch (e) { q.cl = []; } }
+      if (!q.cl.length) q.cl = [{ x1: q.x1, x2: q.x2 }];
+      return q;
+    });
+  }
+  /* letters touched by a horizontal range on each line: precise to the letter (2 letters of one word, 1 of the next...) */
+  cover(W, ranges) {
+    const out = [];
+    W.forEach((q) => {
+      const r = ranges[q.ln];
+      if (!r || !q.cl.length) return;
+      const cov = [];
+      q.cl.forEach((c, i) => { const mid = (c.x1 + c.x2) / 2; if (mid >= r[0] - 1 && mid <= r[1] + 1) cov.push(i); });
+      if (cov.length) out.push({ wi: q.wi, full: cov.length === q.cl.length, lt: [Math.min(...cov), Math.max(...cov)], n: cov.length });
+    });
+    return out;
+  }
+  /* square or circle: resample the loop, compare to the bounding box (edge distance + corner occupancy) */
+  isSquare(pts, x1, x2, y1, y2) {
+    const w = Math.max(1, x2 - x1), h = Math.max(1, y2 - y1);
+    const seg = []; let tot = 0;
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
+    if (!tot) return false;
+    const N = 72, step = tot / N; let acc = 0, k = 0, edge = 0, corner = 0;
+    for (let n = 0; n < N; n++) {
+      const target = n * step;
+      while (k < seg.length - 1 && acc + seg[k] < target) { acc += seg[k]; k++; }
+      const f = seg[k] ? (target - acc) / seg[k] : 0;
+      const px = (pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f - x1) / w, py = (pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f - y1) / h;
+      edge += Math.min(px, 1 - px, py, 1 - py);
+      if ((px < 0.22 || px > 0.78) && (py < 0.22 || py > 0.78)) corner++;
+    }
+    return corner / N >= 0.28 || edge / N < 0.03;
+  }
+  /* live preview while drawing a straight-ish stroke: which letters it will mark */
+  preview(pts, W, K) {
+    if (pts.length < 4) return [];
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const minx = Math.min(...xs), maxx = Math.max(...xs), first = pts[0], last = pts[pts.length - 1];
+    const chord = Math.hypot(last[0] - first[0], last[1] - first[1]);
+    if (chord < 10) return [];
+    let dev = 0;
+    pts.forEach((p) => { dev = Math.max(dev, Math.abs((last[0] - first[0]) * (first[1] - p[1]) - (first[0] - p[0]) * (last[1] - first[1])) / chord); });
+    if (dev / chord > 0.2) return [];
+    const ym = ys.reduce((a, b) => a + b, 0) / ys.length, lines = {};
+    W.forEach((q) => { (lines[q.ln] = lines[q.ln] || []).push(q); });
+    let best = null;
+    Object.keys(lines).forEach((k2) => { const bot = Math.max(...lines[k2].map((q) => q.y2)); const d = Math.abs(ym - bot); if (!best || d < best.d) best = { d, k: k2 }; });
+    if (!best || best.d > 40) return [];
+    return this.cover(W, { [best.k]: [minx, maxx] }).map((p) => {
+      const q = W.find((z) => z.wi === p.wi), c = q.cl.slice(p.lt[0], p.lt[1] + 1);
+      return { x1: Math.min(...c.map((z) => z.x1)), x2: Math.max(...c.map((z) => z.x2)), y1: q.y1, y2: q.y2 };
+    });
+  }
+  letterMarks(parts, k) {
+    const vo = this.verseOf;
+    const vFirst = (x) => vo.indexOf(vo[x]), vLast = (x) => vo.lastIndexOf(vo[x]);
+    const scopeOf = (a, b) => (a === b ? 'mot' : (vFirst(a) === a && vLast(b) === b ? 'verset' : 'mots'));
+    const label = { rond: 'Rond', carre: 'Carré', souligne: 'Souligné', surligne: 'Surligné' };
+    parts.sort((p, q) => p.wi - q.wi);
+    const marks = []; let run = null, letters = 0, words = 0;
+    parts.forEach((p) => {
+      if (p.full) { words++; if (run && p.wi === run.b + 1) run.b = p.wi; else { run = { a: p.wi, b: p.wi }; marks.push(run); } }
+      else { run = null; letters += p.n; marks.push({ a: p.wi, b: p.wi, lt: p.lt }); }
+    });
+    marks.forEach((m) => { m.k = k; m.at = 0.5; m.scope = m.lt ? 'lettres' : scopeOf(m.a, m.b); });
+    let msg;
+    if (!letters) { const m = marks[0]; const sc = marks.length === 1 ? m.scope : 'mots'; msg = label[k] + ' · ' + (sc === 'verset' ? 'verset ' + vo[m.a] : sc === 'mot' ? '1 mot' : words + ' mots'); }
+    else msg = label[k] + ' · ' + letters + ' lettre' + (letters > 1 ? 's' : '') + (words ? ' + ' + words + ' mot' + (words > 1 ? 's' : '') : '');
+    return { marks, msg };
+  }
+  recognize(pts) {
+    const box = document.getElementById('pageW');
+    if (!box) return null;
+    const W = this.wordsOf(box, 'w', 'l', true);
+    const K = this.state.shapeP;
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const minx = Math.min(...xs), maxx = Math.max(...xs);
+    const bw = maxx - minx, bh = Math.max(...ys) - Math.min(...ys);
+    let plen = 0;
+    for (let i = 1; i < pts.length; i++) plen += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const first = pts[0], last = pts[pts.length - 1];
+    const chord = Math.hypot(last[0] - first[0], last[1] - first[1]);
+    if (plen < 8) {
+      const w = W.find((q) => first[0] >= q.x1 && first[0] <= q.x2 && first[1] >= q.y1 && first[1] <= q.y2);
+      if (!w) return null;
+      const r = this.letterMarks([{ wi: w.wi, full: true, lt: [0, 0], n: 1 }], K);
+      return { marks: r.marks, msg: r.msg, tap: true, a: w.wi };
+    }
+    const diag = Math.hypot(bw, bh);
+    if (chord < 0.3 * diag && bw > 20 && bh > 14) {
+      const inside = (px, py) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
+      const parts = [];
+      W.forEach((q) => {
+        const cy = (q.y1 + q.y2) / 2, cov = [];
+        q.cl.forEach((c, i) => { if (inside((c.x1 + c.x2) / 2, cy)) cov.push(i); });
+        if (cov.length) parts.push({ wi: q.wi, full: cov.length === q.cl.length, lt: [Math.min(...cov), Math.max(...cov)], n: cov.length });
+      });
+      if (!parts.length) return null;
+      return this.letterMarks(parts, this.isSquare(pts, minx, maxx, Math.min(...ys), Math.max(...ys)) ? 'carre' : 'rond');
+    }
+    let dev = 0;
+    if (chord > 0) pts.forEach((p) => { dev = Math.max(dev, Math.abs((last[0] - first[0]) * (first[1] - p[1]) - (first[0] - p[0]) * (last[1] - first[1])) / chord); });
+    const lines = {};
+    W.forEach((q) => { (lines[q.ln] = lines[q.ln] || []).push(q); });
+    if (chord > 10 && dev / chord < 0.15 && Math.abs(last[1] - first[1]) < 0.35 * Math.abs(last[0] - first[0])) {
+      const ym = ys.reduce((a, b) => a + b, 0) / ys.length;
+      let best = null;
+      Object.keys(lines).forEach((k) => { const bot = Math.max(...lines[k].map((q) => q.y2)); const d = Math.abs(ym - bot); if (!best || d < best.d) best = { d, k }; });
+      if (!best || best.d > 40) return null;
+      const parts = this.cover(W, { [best.k]: [minx, maxx] });
+      return parts.length ? this.letterMarks(parts, K) : null;
+    }
+    if (plen > 2 * chord) {
+      const ranges = {};
+      Object.keys(lines).forEach((k) => {
+        const yt = Math.min(...lines[k].map((q) => q.y1)) - 2, yb = Math.max(...lines[k].map((q) => q.y2)) + 2;
+        const px = pts.filter((p) => p[1] >= yt && p[1] <= yb).map((p) => p[0]);
+        if (px.length) ranges[k] = [Math.min(...px), Math.max(...px)];
+      });
+      const parts = this.cover(W, ranges);
+      return parts.length ? this.letterMarks(parts, K) : null;
+    }
+    return null;
+  }
+  renderVals() {
+    const st = this.state;
+    const L = [
+      ['بِسْمِ','ٱللَّهِ','ٱلرَّحْمَٰنِ','ٱلرَّحِيمِ','١'], ['ٱلْحَمْدُ','لِلَّهِ','رَبِّ','ٱلْعَٰلَمِينَ','٢','ٱلرَّحْمَٰنِ'],
+      ['ٱلرَّحِيمِ','٣','مَٰلِكِ','يَوْمِ','ٱلدِّينِ','٤'], ['إِيَّاكَ','نَعْبُدُ','وَإِيَّاكَ','نَسْتَعِينُ','٥'],
+      ['ٱهْدِنَا','ٱلصِّرَٰطَ','ٱلْمُسْتَقِيمَ','٦','صِرَٰطَ'], ['ٱلَّذِينَ','أَنْعَمْتَ','عَلَيْهِمْ','غَيْرِ','ٱلْمَغْضُوبِ'], ['عَلَيْهِمْ','وَلَا','ٱلضَّآلِّينَ','٧']
+    ];
+    const ink = { rouge: '#d42020', orange: '#c26a00', jaune: '#b58100', violet: '#7c3aed' };
+    const lab = { rouge: 'Oublié', orange: 'Prononc.', jaune: 'Harakat', violet: 'Tajwid' };
+    const num = (t) => /^[١-٧]$/.test(t);
+    const widths = [460, 560, 680, 620];
+    const pw = widths[st.zoom];
+    const flat = []; const verseOf = []; let v = 1;
+    L.forEach((ws, i) => ws.forEach((t, j) => {
+      if (num(t)) { flat.push({ i, j, t, num: true, wi: -1 }); v++; } else { flat.push({ i, j, t, num: false, wi: verseOf.length }); verseOf.push(v); }
+    }));
+    this.verseOf = verseOf;
+    const wordText = (wi) => flat.find((f) => f.wi === wi).t;
+    const sel = st.sel;
+    const medal = 'display:inline-block;width:1em;height:1em;line-height:1em;border-radius:50%;background:#cfe6f5;border:2px solid #b8923a;text-align:center;font-size:.5em;font-family:Inter,sans-serif;align-self:center;padding:.2em;box-sizing:content-box';
+    const page = L.map((ws, i) => ({
+      style: i === 6 ? 'justify-content:center;gap:18px' : '',
+      words: flat.filter((f) => f.i === i).map((f) => (f.num ? { t: f.t, num: true, word: false, s: medal } : {
+        t: f.t, num: false, word: true, i: f.wi, ln: i,
+        s: 'display:inline-block;padding:0 3px;font-family:inherit;font-size:inherit;line-height:inherit;' + (sel && f.wi >= sel[0] && f.wi <= sel[1] ? 'background:#bcd7fb;border-radius:4px;' : '')
+      }))
+    }));
+    const covered = new Set();
+    st.marks.forEach((m) => { if (m.c !== 'violet' && !m.prof) for (let x = m.a; x <= m.b; x++) covered.add(x); });
+    const nF = covered.size;
+    const rate = nF / 29 * 100;
+    const mast = 100 - rate;
+    const lv = mast >= 90 ? ['très bien', '#e6f1ec', '#0f6b3a', '#0f6b3a'] : mast >= 80 ? ['bien', '#eef5e3', '#3f6b12', '#5a8a1e'] : mast >= 70 ? ['à renforcer', '#fbf3dd', '#8a5a00', '#b58100'] : ['difficile', '#fde8e8', '#a31d1d', '#a31d1d'];
+    const kl = { rond: 'rond', carre: 'carré', souligne: 'souligné', surligne: 'surligné' };
+    const notes = st.marks.map((m) => ({ k: lab[m.c][0], c: ink[m.c], w: wordText(m.a) + (m.b > m.a ? ' …' : ''), t: lab[m.c] + (m.prof ? ' · prof (P) · pointillé' : ' · moi · ' + (m.scope === 'lettre' ? 'lettre soulignée' : kl[m.k])) }));
+    const nsel = sel ? sel[1] - sel[0] + 1 : 0;
+    const vFirst = (x) => verseOf.indexOf(verseOf[x]), vLast = (x) => verseOf.lastIndexOf(verseOf[x]);
+    const detect = (a, b) => (a === b ? 'mot' : (vFirst(a) === a && vLast(b) === b ? 'verset' : 'mots'));
+    const apply = (c) => {
+      if (!sel) return;
+      const sc = detect(sel[0], sel[1]);
+      const m = { a: sel[0], b: sel[1], c, k: st.shapeA, scope: sc, at: st.atA };
+      this.setState({ marks: st.marks.concat([m]), sel: null, menu: false });
+    };
+    const usages = [['Oublié', 'Oublié', 'rouge'], ['Prononciation', 'Prononc.', 'orange'], ['Harakat', 'Harakat', 'jaune'], ['Tajwid', 'Tajwid', 'violet']]
+      .map((u) => ({ l: u[0], s: u[1], c: ink[u[2]], bg: '#fff', pick: () => apply(u[2]) }));
+    const liveD = st.live ? st.live.map((p, k) => (k ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ') : '';
+    const fmt = (x) => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
+    const acc = (k) => () => this.setState({ acc: { ...st.acc, [k]: !st.acc[k] } });
+    const kindName = ['Lecture', 'Correctif global'];
+    const fabDown = (key) => (e) => {
+      const root = document.getElementById('rootW').getBoundingClientRect();
+      this.fab = { key, dx: e.clientX - root.left - st[key].x, dy: e.clientY - root.top - st[key].y, sx: e.clientX, sy: e.clientY };
+      this.moved = false;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+    };
+    const fabMove = (key) => (e) => {
+      const f = this.fab;
+      if (!f || f.key !== key) return;
+      if (!this.moved && Math.hypot(e.clientX - f.sx, e.clientY - f.sy) < 6) return;
+      this.moved = true;
+      const root = document.getElementById('rootW').getBoundingClientRect();
+      const x = Math.max(250, Math.min(1360 - 56 - 8, e.clientX - root.left - f.dx));
+      const y = Math.max(72, Math.min(900 - 56 - 8, e.clientY - root.top - f.dy));
+      this.setState({ [key]: { x, y } });
+    };
+    const fabUp = () => { this.fab = null; };
+    const stopRec = (msg) => { clearInterval(this.rt); this.setState({ rec: false, hasRec: true, recMsg: msg }); };
+    return {
+      aa: st.aa, aaB: st.aa ? '#0f4a3a' : '#ece8df', aaBg: st.aa ? '#e6f1ec' : '#fff', togAa: () => this.setState({ aa: !st.aa }),
+      riwOpts: ['Hafs', 'Warch'].map((l, i) => ({ l, cls: (st.riw === 'hafs') === (i === 0) ? 'on' : '', pick: () => this.setState({ riw: i === 0 ? 'hafs' : 'warch' }) })),
+      tajOpts: ['Oui', 'Non'].map((l, i) => ({ l, cls: i === st.taj ? 'on' : '', pick: () => this.setState({ taj: i }) })), tajOn: st.taj === 0,
+      wqOpts: ['1405 H (défaut)', '1441 H'].map((l, i) => ({ l, cls: i === st.wq ? 'on' : '', pick: () => this.setState({ wq: i }) })),
+      visOpts: ['Les miens', 'Prof', 'Tout'].map((l, i) => ({ l, cls: i === st.vis ? 'on' : '', pick: () => this.setState({ vis: i }) })),
+      legendOpen: st.legendOpen, legendI: st.legendOpen ? '▴' : '?', togLegend: () => this.setState({ legendOpen: !st.legendOpen }),
+      penX: st.penPos.x, penY: st.penPos.y, micX: st.micPos.x, micY: st.micPos.y,
+      penBadge: st.marks.filter((m) => !m.prof).length, micBadge: 1 + st.sent.length,
+      penDown: fabDown('penPos'), penMove: fabMove('penPos'), penUp: fabUp, micDown: fabDown('micPos'), micMove: fabMove('micPos'), micUp: fabUp,
+      penClick: () => { if (this.moved) { this.moved = false; return; } this.setState({ pen: !st.pen, step1: false, live: null, eraser: false, sel: null, menu: false, micOpen: false }); },
+      micClick: () => { if (this.moved) { this.moved = false; return; } clearInterval(this.rt); this.setState({ micOpen: !st.micOpen, pen: false, step1: false, live: null, eraser: false, micKind: 0, rec: false, recS: 0, hasRec: false, recMsg: '' }); },
+      page, pw, pf: Math.round(pw * 0.054), ov: st.ov.concat(st.pv || []), noCtx: (e) => e.preventDefault(),
+      pen: st.pen, notPen: !st.pen, penBg: st.pen ? '#0f4a3a' : '#fff', penC: st.pen ? '#fff' : '#14202b', penB: st.pen ? '#0f4a3a' : '#ece8df',
+      togPen: () => { this.setState({ pen: !st.pen, step1: false, live: null, eraser: false, sel: null, menu: false }); },
+      closePen: () => this.setState({ pen: false, step1: false, live: null, eraser: false }),
+      touch: st.pen ? 'touch-action:none;cursor:' + (st.eraser ? 'cell' : 'crosshair') + ';' : 'touch-action:pan-y;cursor:pointer;',
+      isHafs: st.riw === 'hafs', isWarch: st.riw === 'warch', pickRiw: (e) => this.setState({ riw: e.target.value }),
+      fav: st.fav, favL: st.fav ? 'Retirer Al-Fatiha des favoris' : 'Ajouter Al-Fatiha aux favoris', favC: st.fav ? '#0f4a3a' : '#14202b', favBg: st.fav ? '#e6f1ec' : '#fff', ribFill: st.fav ? 'currentColor' : 'none', togFav: () => this.setState({ fav: !st.fav }),
+      legend: [['Tafkhim','#2a6f9e'],['Qalqala','#4aa8e0'],['Ghunna, ikhfa','#2e9e4f'],['Idgham','#8a8f94'],['Madd 6','#9b2c6f'],['Madd 2·4·6','#e0522d'],['Madd 4·5','#d63a8f'],['Madd 2','#e8a02a']].map((r) => ({ l: r[0], c: r[1] })),
+      zoomLab: ['100 %', '125 %', '150 %', 'Ajusté'][st.zoom], minOp: st.zoom === 0 ? 0.35 : 1, plusOp: st.zoom === 3 ? 0.35 : 1,
+      zoomMinus: () => this.setState({ zoom: Math.max(0, st.zoom - 1) }), zoomPlus: () => this.setState({ zoom: Math.min(3, st.zoom + 1) }),
+      zoomBars: ['100', '125', '150', 'Ajusté'].map((l, i) => ({ l, al: l === 'Ajusté' ? 'Ajusté, la page tient à l\u2019écran' : l + ' %', on: i === st.zoom, bg: i <= st.zoom ? '#0f4a3a' : '#e3dfd5', fg: i === st.zoom ? '#0f4a3a' : '#5f6a77', fw: i === st.zoom ? 700 : 500, pick: () => this.setState({ zoom: i }) })),
+      inks: Object.keys(ink).map((k) => ({ c: ink[k], l: lab[k], on: st.ink === k ? 'on' : '', pick: () => this.setState({ ink: k, step1: false }) })),
+      step1: st.step1, inkC: ink[st.ink], inkL: lab[st.ink], toggleStep: () => this.setState({ step1: !st.step1 }),
+      shapeL: st.shapeP === 'souligne' ? 'Souligné' : 'Surligné', isU: st.shapeP === 'souligne', isH: st.shapeP !== 'souligne', togShape: () => this.setState({ shapeP: st.shapeP === 'souligne' ? 'surligne' : 'souligne' }),
+      gmOn: st.eraser ? 'on' : '', eraser: st.eraser, togEraser: () => this.setState({ eraser: !st.eraser, live: null, menu: false, sel: null }), gomIndic: !st.pen && st.eraser, popX: st.popPos.x, popY: st.popPos.y, popAbove: !!st.popPos.above, popBelow: !!st.popPos.below, caretX: st.popPos.cx, openTrash: () => this.setState({ modalE: true, live: null, eraser: false }), noMarks: st.marks.filter((m) => !m.prof).length === 0 ? 'opacity:.4;pointer-events:none' : '',
+      pageLbl: 'La page 1 (' + st.marks.filter((m) => !m.prof).length + ' trait' + (st.marks.filter((m) => !m.prof).length > 1 ? 's' : '') + ')', sourateLbl: 'Toute la sourate Al-Fatiha (' + (st.marks.filter((m) => !m.prof).length + 5) + ' traits, 2 pages)',
+      eraseSourate: () => this.setState({ marks: st.marks.filter((m) => m.prof), prev: st.marks, modalE: false, eraser: false, toast: 'Sourate effacée' }),
+      help: st.eraser ? 'Gomme : cliquez ou glissez sur une annotation. Rappuyez sur la gomme pour finir.' : 'Dessinez autour, sous ou sur les mots.',
+      modalE: st.modalE, nMarks: st.marks.filter((m) => !m.prof).length, allDis: st.marks.filter((m) => !m.prof).length ? '' : 'opacity:.4;pointer-events:none',
+      eraseAll: () => this.setState({ marks: st.marks.filter((m) => m.prof), prev: st.marks, modalE: false, eraser: false, toast: 'Page effacée' }),
+      cancelModal: () => this.setState({ modalE: false }),
+      toast: st.toast, undo: () => this.setState({ marks: st.prev || st.marks, toast: '', prev: null }),
+      liveD, liveC: ink[st.ink],
+      menu: st.menu && !!sel, usages, noteHint: st.noteHint, closeMenu: () => this.setState({ sel: null, menu: false }),
+      shapesA: [['rond', 'Rond', 'r'], ['carre', 'Carré', 'c'], ['souligne', 'Souligner', 'u'], ['surligne', 'Surligner', 'h']].map((f) => ({ al: f[1], dis: '', r: f[2] === 'r', c: f[2] === 'c', u: f[2] === 'u', h: f[2] === 'h', on: st.shapeA === f[0] ? 'on' : '', pick: () => this.setState({ shapeA: f[0] }) })),
+      hintNote: () => this.setState({ noteHint: true }),
+      removeA: () => { if (!sel) return; this.setState({ marks: st.marks.filter((m) => m.prof || m.b < sel[0] || m.a > sel[1]), sel: null, menu: false }); },
+      down: (e) => {
+        const box = document.getElementById('pageW');
+        const b = e.target.closest ? e.target.closest('[data-w]') : null;
+        if (st.pen) {
+          if (st.eraser) { this.erasing = true; this.eraseSnap = st.marks; this.eraseAt(e); return; }
+          const r = box.getBoundingClientRect();
+          this.pts = [[e.clientX - r.left, e.clientY - r.top]];
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+          this.wc = this.wordsOf(box, 'w', 'l', true);
+          this.setState({ live: this.pts.slice(), toast: '' });
+          return;
+        }
+        if (!b) return;
+        const wi = Number(b.getAttribute('data-w'));
+        const r = b.getBoundingClientRect();
+        this.press = { wi, at: Math.max(0, Math.min(1, (r.right - e.clientX) / r.width)), long: false, x: e.clientX, y: e.clientY };
+        clearTimeout(this.lp);
+        this.lp = setTimeout(() => { if (this.press && !this.state.eraser) { this.press.long = true; this.setState({ sel: [wi, wi], menu: false, atA: this.press.at }); } }, 450);
+      },
+      move: (e) => {
+        if (st.pen) {
+          if (this.erasing) { this.eraseAt(e); return; }
+          if (!this.pts) return;
+          const r = document.getElementById('pageW').getBoundingClientRect();
+          this.pts.push([e.clientX - r.left, e.clientY - r.top]);
+          let pv = [];
+          try { pv = this.preview(this.pts, this.wc || [], this.state.shapeP).map((q) => this.shapeCss({ c: this.state.ink, k: this.state.shapeP }, q.x1, q.x2, q.y1, q.y2)); } catch (er) { pv = []; }
+          this.setState({ live: this.pts.slice(), pv });
+          return;
+        }
+        const p = this.press;
+        if (!p) return;
+        if (!p.long) { if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) { clearTimeout(this.lp); this.press = null; } return; }
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const b = el && el.closest ? el.closest('[data-w]') : null;
+        if (b) { const k = Number(b.getAttribute('data-w')); this.setState({ sel: [Math.min(p.wi, k), Math.max(p.wi, k)] }); }
+      },
+      up: () => {
+        if (st.pen) {
+          if (this.erasing) { this.erasing = false; return; }
+          const pts = this.pts; this.pts = null;
+          if (!pts) return;
+          this.setState({ pv: [] });
+          let rec = null;
+          try { rec = this.recognize(pts); } catch (err) { this.setState({ live: null, toast: 'Erreur de reconnaissance : ' + err.message, prev: null }); return; }
+          if (!rec) { this.setState({ live: null, toast: 'Tracé non reconnu', prev: null }); return; }
+          const prev = this.state.marks;
+          if (rec.tap) {
+            const same = prev.filter((m) => !m.prof && rec.a >= m.a && rec.a <= m.b && m.c === this.state.ink);
+            if (same.length) { this.setState({ marks: prev.filter((m) => same.indexOf(m) < 0), prev, live: null, toast: 'Annotation retirée' }); return; }
+          }
+          this.setState({ marks: prev.concat(rec.marks.map((m) => ({ ...m, c: this.state.ink }))), prev, live: null, toast: rec.msg });
+          return;
+        }
+        clearTimeout(this.lp);
+        const p = this.press; this.press = null;
+        if (!p) return;
+        if (this.state.eraser) { this.setState({ marks: this.state.marks.filter((m) => m.prof || p.wi < m.a || p.wi > m.b), sel: null }); return; }
+        const rg = p.long && this.state.sel ? this.state.sel : [p.wi, p.wi];
+        const pos = this.place('pageW', 'rootW', rg[0], rg[1], 400, 176, 0);
+        if (p.long) this.setState({ menu: true, popPos: pos });
+        else this.setState({ sel: [p.wi, p.wi], menu: true, atA: p.at, noteHint: false, popPos: pos });
+      },
+      nF, mast: mast.toFixed(0), bar: mast, lvC: lv[3],
+      lvL: lv[0], lvBg: lv[1], lvFg: lv[2],
+      notes, nNotes: notes.length,
+      sideOpen: st.side, sideShut: !st.side, togSide: () => this.setState({ side: !st.side }),
+      oPage: st.acc.page, oNotes: st.acc.notes, oAudio: st.acc.audio, chPage: st.acc.page ? '▴' : '▾', chNotes: st.acc.notes ? '▴' : '▾', chAudio: st.acc.audio ? '▴' : '▾',
+      accPage: acc('page'), accNotes: acc('notes'), accAudio: acc('audio'),
+      sent: st.sent,
+      micOpen: st.micOpen,
+      kindOpts: kindName.map((l, i) => ({ l, on: st.micKind === i ? 'on' : '', pick: () => this.setState({ micKind: i }) })),
+      closeMic: () => { clearInterval(this.rt); this.setState({ micOpen: false, rec: false }); },
+      recI: st.rec ? '■' : '●', recL: st.rec ? 'Arrêter' : 'Enregistrer', recBg: st.rec ? '#a31d1d' : '#0f4a3a', recT: fmt(st.recS), recP: Math.round(st.recS / 60 * 100), recMsg: st.recMsg,
+      sendDis: st.hasRec && !st.rec ? '' : 'opacity:.4;pointer-events:none',
+      togRec: () => {
+        if (st.rec) { stopRec('Audio de ' + fmt(st.recS) + ' prêt à envoyer.'); return; }
+        this.setState({ rec: true, recS: 0, hasRec: false, recMsg: 'Enregistrement… arrêt automatique à 1:00.' });
+        clearInterval(this.rt);
+        this.rt = setInterval(() => {
+          const t = this.state.recS + 1;
+          if (t >= 60) { clearInterval(this.rt); this.setState({ recS: 60, rec: false, hasRec: true, recMsg: 'Limite de 1 min atteinte : enregistrement arrêté.' }); } else this.setState({ recS: t });
+        }, 1000);
+      },
+      sendRec: () => { clearInterval(this.rt); this.setState({ sent: st.sent.concat([{ t: kindName[st.micKind] + ' · ' + fmt(st.recS) }]), acc: { ...st.acc, audio: true }, hasRec: false, recS: 0, recMsg: 'Audio envoyé.' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
