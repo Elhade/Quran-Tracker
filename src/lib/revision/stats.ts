@@ -1,3 +1,4 @@
+import { masteryOfPage, wordsOnPage } from '@/lib/revision/mastery';
 import {
   PAGES_PER_HIZB, PAGES_PER_JUZ, addDays, bundleTitle, diffDays, getSurah, isRevisedToday, lastRevision, pageRange, pagesLabel, plannedDue, scopeLabel,
   type Level, type RevisionItem,
@@ -18,7 +19,29 @@ export function pageDifficulty(strokeCount: number): Difficulty {
 }
 
 /** Strokes by mushaf page (`useMarksStore().marks`); only the surah a stroke was drawn on matters here. */
-export type MarksByPage = Record<number, { surah?: number }[] | undefined>;
+export type MarksByPage = Record<number, { surah?: number; words?: string[]; color?: string }[] | undefined>;
+
+/** Does a mark of this colour count as an error? (free mode: always; usage mode: see `countsAsFault`) */
+export type FaultFilter = (color: string | undefined) => boolean;
+const ALL_COUNT: FaultFilter = () => true;
+
+/**
+ * Difficulty of a page (spec V4 § 3.8): strokes anchored to words give a mastery in % (distinct marked words / words of the page);
+ * free strokes (touching no word, or saved before anchoring) keep the old count. The worse of the two wins.
+ * 90 % and more, or 80-89 %: nothing to report; 70-79 %: « à surveiller »; under 70 %: « difficile ».
+ */
+export function pageLevel(marks: MarksByPage, page: number, surah: number, counts: FaultFilter = ALL_COUNT): Difficulty {
+  const here = (marks[page] ?? []).filter((m) => (m.surah ?? surah) === surah);
+  const anchored = here.filter((m) => m.words?.length && counts(m.color));
+  const free = here.filter((m) => !m.words?.length).length;
+  const fromFree = pageDifficulty(free);
+  if (!anchored.length) return fromFree;
+  const faults = new Set(anchored.flatMap((m) => m.words!.filter((w) => w.startsWith(`${surah}:`))));
+  const level = masteryOfPage(faults.size, wordsOnPage(page)).level;
+  const fromWords: Difficulty = level === 'difficile' ? 'difficile' : level === 'renforcer' ? 'surveiller' : 'aucune';
+  const rank: Record<Difficulty, number> = { aucune: 0, surveiller: 1, difficile: 2 };
+  return rank[fromWords] >= rank[fromFree] ? fromWords : fromFree;
+}
 
 /** Strokes on a page that belong to a surah (a stroke saved without surah counts for every surah of its page). */
 export function strokesOn(marks: MarksByPage, page: number, surah: number): number {
@@ -114,18 +137,18 @@ export interface SurahStat {
   target: RevisionItem;
 }
 
-interface Ctx { marks: MarksByPage; today: string }
+interface Ctx { marks: MarksByPage; today: string; counts?: FaultFilter }
 
 function buildStat(
   list: RevisionItem[], ctx: Ctx,
   meta: { key: string; surahNumber: number; name: string; label: string },
 ): SurahStat {
-  const { marks, today } = ctx;
+  const { marks, today, counts } = ctx;
   const blocks: BlockStat[] = list.map((item) => {
     const pages = pagesOf(item);
     const done = isRevisedToday(item, today);
     const due = plannedDue(item, today);
-    const level = (p: number) => pageDifficulty(strokesOn(marks, p, item.surahNumber));
+    const level = (p: number) => pageLevel(marks, p, item.surahNumber, counts);
     return {
       item, pages,
       hard: pages.filter((p) => level(p) === 'difficile'),
@@ -164,8 +187,8 @@ function buildStat(
 }
 
 /** One entry per surah, all its blocks together. */
-export function surahStats(items: RevisionItem[], marks: MarksByPage, today: string): SurahStat[] {
-  const ctx: Ctx = { marks, today };
+export function surahStats(items: RevisionItem[], marks: MarksByPage, today: string, counts?: FaultFilter): SurahStat[] {
+  const ctx: Ctx = { marks, today, counts };
   const bySurah = new Map<number, RevisionItem[]>();
   items.forEach((i) => bySurah.set(i.surahNumber, [...(bySurah.get(i.surahNumber) ?? []), i]));
   return Array.from(bySurah.entries()).map(([n, list]) =>
@@ -176,8 +199,8 @@ export function surahStats(items: RevisionItem[], marks: MarksByPage, today: str
  * One entry per card of « Mes sourates »: a whole surah, a block (moitié, juz, pages…), a cut-up block
  * (its parts stay together) or a juz/hizb bundle. Same titles and labels as the cards there.
  */
-export function entryStats(items: RevisionItem[], marks: MarksByPage, today: string): SurahStat[] {
-  const ctx: Ctx = { marks, today };
+export function entryStats(items: RevisionItem[], marks: MarksByPage, today: string, counts?: FaultFilter): SurahStat[] {
+  const ctx: Ctx = { marks, today, counts };
   const groups = new Map<string, RevisionItem[]>();
   items.forEach((i) => { const k = i.bundleId ?? i.groupId ?? i.id; groups.set(k, [...(groups.get(k) ?? []), i]); });
   return Array.from(groups.entries()).map(([key, list]) => {
@@ -222,13 +245,13 @@ export interface DifficultySummary {
 }
 
 /** Difficulty of every tracked page: feeds the summary strip of /progression. */
-export function difficultySummary(items: RevisionItem[], marks: MarksByPage): DifficultySummary {
+export function difficultySummary(items: RevisionItem[], marks: MarksByPage, counts?: FaultFilter): DifficultySummary {
   const pages = Array.from(coveredPages(items)).sort((a, b) => a - b);
   // a page shared by two surahs is as difficult as its worst surah
   const rank: Record<Difficulty, number> = { aucune: 0, surveiller: 1, difficile: 2 };
   const worst = new Map<number, Difficulty>();
   items.forEach((i) => pagesOf(i).forEach((p) => {
-    const d = pageDifficulty(strokesOn(marks, p, i.surahNumber));
+    const d = pageLevel(marks, p, i.surahNumber, counts);
     if (rank[d] > rank[worst.get(p) ?? 'aucune']) worst.set(p, d);
   }));
   const of = (d: Difficulty) => pages.filter((p) => worst.get(p) === d);

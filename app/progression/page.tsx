@@ -5,7 +5,9 @@ import { ArrowRight, BookOpen, Check, ChevronDown, ChevronUp, Flame, Target } fr
 import AppShell, { PageTitle, BRAND, BRAND_INK } from '@/components/AppShell';
 import MarkedPages from '@/components/MarkedPages';
 import { useRevisionStore } from '@/store/useRevisionStore';
-import { useMarksStore } from '@/store/useMarksStore';
+import { useMarksStore, type MarkColor } from '@/store/useMarksStore';
+import { useInkPrefs } from '@/store/useInkPrefs';
+import { countsAsFault } from '@/lib/coran/ink-usage';
 import { HARD_FROM_STROKES, coverage, dailySeries, difficultySummary, entryStats, masteryOf, type Mastery, type SurahStat } from '@/lib/revision/stats';
 import { LEVEL_LABEL, currentStreak, diffDays, fmtQty, formatShort, regularity, scopeLabel, todayISO } from '@/lib/revision/schedule';
 import { LEVEL_STYLE } from '@/lib/revision/level-style';
@@ -47,6 +49,8 @@ function dueText(due: string | null, late: number, today: string): string {
 export default function ProgressionPage() {
   const items = useRevisionStore((s) => s.items);
     const marks = useMarksStore((s) => s.marks);
+  const { mode, usage } = useInkPrefs();
+  const counts = useMemo(() => (color: string | undefined) => countsAsFault(color as MarkColor, mode, usage), [mode, usage]);
   const [mounted, setMounted] = useState(false);
   const [unit, setUnit] = useState<'pages' | 'hizb'>('pages');
   const [range, setRange] = useState<7 | 14 | 30>(14);
@@ -59,9 +63,9 @@ export default function ProgressionPage() {
   const d = useMemo(() => {
     const series = dailySeries(items, today, range);
     const week = dailySeries(items, today, 7);
-    const stats = entryStats(items, marks, today);
+    const stats = entryStats(items, marks, today, counts);
     return {
-      series, stats, sum: difficultySummary(items, marks),
+      series, stats, sum: difficultySummary(items, marks, counts),
       cov: coverage(items),
       streak: currentStreak(items, today),
       reg: regularity(items, today),
@@ -70,7 +74,7 @@ export default function ProgressionPage() {
       total: series.reduce((n, p) => n + p.pages, 0),
       strokes: stats.reduce((n, s) => n + s.strokes, 0),
     };
-  }, [items, marks, today, range]);
+  }, [items, marks, today, range, counts]);
 
   const value = (p: { pages: number; hizb: number }) => (unit === 'pages' ? p.pages : p.hizb);
   const max = Math.max(1, ...d.series.map(value));

@@ -104,3 +104,9 @@ export const firstVerseOnPage = (surah: number, page: number) => inSurah(surah, 
 export const lastVerseOnPage = (surah: number, page: number) => inSurah(surah, PAGE_INDEX[Math.min(TOTAL_PAGES, Math.max(1, page))] - 1);
 
 export { SURAHS };
+
+/** Nombre de versets qui commencent sur la page (les pages du mushaf de Médine finissent sur une fin de verset : c'est aussi le nombre de fins de verset). */
+export const versesOnPage = (page: number) => {
+  const p = Math.min(TOTAL_PAGES, Math.max(1, page));
+  return PAGE_INDEX[p] - PAGE_INDEX[p - 1];
+};
