@@ -92,6 +92,7 @@
     --qt-mk-sable: 210 180 140;
     --qt-mk-olive: 95 107 30;
     --qt-mk-lime: 163 209 42;
+    --qt-mk-blend: multiply;
     --qt-rb-sarcelle: 15 118 110;
     --qt-rb-rouge: 185 28 28;
     --qt-rb-ardoise: 71 85 105;
@@ -170,6 +171,7 @@
     --qt-mk-sable: 210 180 140;
     --qt-mk-olive: 191 196 165;
     --qt-mk-lime: 163 209 42;
+    --qt-mk-blend: screen;
     --qt-rb-sarcelle: 94 206 192;
     --qt-rb-rouge: 248 113 113;
     --qt-rb-ardoise: 148 163 184;
@@ -224,6 +226,7 @@
     --qt-mk-sable: 210 180 140;
     --qt-mk-olive: 95 107 30;
     --qt-mk-lime: 163 209 42;
+    --qt-mk-blend: multiply;
   }
   .dark .night {
     --qt-page: 18 27 24;
