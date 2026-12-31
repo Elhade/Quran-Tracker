@@ -12,6 +12,11 @@ import AnnotateBubble, { SHAPE_ICON } from './AnnotateBubble';
 
 export type Tool = MarkColor | 'gomme';
 
+/** Annotation of someone else (teacher on the student's book, or the student's shared copy), drawn apart: dotted + « P » badge for a teacher. */
+export type Foreign = Stroke & { role: 'eleve' | 'prof' };
+/** Where this layer writes when it is not the user's own book (teacher view of a student's page). */
+export interface Sink { strokes: Stroke[]; add: (s: Stroke) => void; remove: (ids: string[]) => void }
+
 const ERASE_RADIUS = 14; // screen px
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 8; // px
@@ -64,9 +69,11 @@ function measure(page: HTMLElement): WordRect[] {
 const isAnnotation = (s: Stroke) => !!s.words?.length && !!s.shape && s.shape !== 'trait' && SHAPES.includes(s.shape);
 
 /** Drawing and annotation surface laid over a mushaf page. With a tool: draw (recognised into clean shapes on the words). Without: long press on a word to select and annotate. */
-export default function InkLayer({ page, tool, hidden, selectable = true, children }: { page: number; tool: Tool | null; hidden: boolean; selectable?: boolean; children: React.ReactNode }) {
-  const strokes = useMarksStore((s) => s.marks[page]);
-  const { add, remove } = useMarksStore.getState();
+export default function InkLayer({ page, tool, hidden, selectable = true, foreign = [], sink, children }: { page: number; tool: Tool | null; hidden: boolean; selectable?: boolean; foreign?: Foreign[]; sink?: Sink; children: React.ReactNode }) {
+  const stored = useMarksStore((s) => s.marks[page]);
+  const strokes = sink ? sink.strokes : stored;
+  const add = (_p: number, s: Stroke) => (sink ? sink.add(s) : useMarksStore.getState().add(page, s));
+  const remove = (_p: number, ids: string[]) => (sink ? sink.remove(ids) : useMarksStore.getState().remove(page, ids));
   const prefs = useInkPrefs();
   const wrap = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(1000);
@@ -99,11 +106,11 @@ export default function InkLayer({ page, tool, hidden, selectable = true, childr
 
   // one-off anchoring of old free strokes to words, once the page text is laid out (idempotent, the points are kept)
   useEffect(() => {
-    if (!rects.length || !strokes?.some((m) => !m.words)) return;
+    if (sink || !rects.length || !strokes?.some((m) => !m.words)) return;
     const found: Record<string, string[]> = {};
     strokes.filter((m) => !m.words).forEach((m) => { found[m.id] = strokeWords(m.points, rects); });
     useMarksStore.getState().setWords(page, found);
-  }, [page, strokes, rects]);
+  }, [page, strokes, rects, sink]);
 
   useEffect(() => { points.current = null; pointer.current = null; setLive(null); setSel(null); }, [page, tool]);
 
@@ -116,7 +123,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, childr
 
   const erase = (x: number, y: number) => {
     const radius = ERASE_RADIUS * px();
-    const hit = (useMarksStore.getState().marks[page] ?? []).filter((s) =>
+    const hit = (strokes ?? []).filter((s) =>
       isAnnotation(s) ? s.words!.some((w) => { const r = rectMap.get(w); return r && rectDistance(r, x, y) <= radius; }) : distance(s.points, x, y) <= radius).map((s) => s.id);
     if (hit.length) remove(page, hit);
   };
@@ -246,6 +253,9 @@ export default function InkLayer({ page, tool, hidden, selectable = true, childr
         aria-hidden
       >
         {!hidden && strokes?.map((s) => (isAnnotation(s) ? pieces(s.shape!, s.words!, rectMap).map((q, i) => shapeEl(s, q, i)) : s.points.length ? free(s.points, markColor(s.color), s.id) : null))}
+        {!hidden && foreign.map((s) => (isAnnotation(s)
+          ? pieces(s.shape!, s.words!, rectMap).map((q, i) => <g key={`${s.id}-${i}`} strokeDasharray={s.role === 'prof' ? '10 7' : undefined}>{shapeEl(s, q, i)}{s.role === 'prof' && i === 0 && <g><circle cx={q.x} cy={q.y + 8} r={13} style={{ fill: markColor(s.color) }} /><text x={q.x} y={q.y + 8} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={700} style={{ fill: 'rgb(var(--qt-on-brand))' }}>P</text></g>}</g>)
+          : s.points.length ? <g key={s.id} strokeDasharray={s.role === 'prof' ? '10 7' : undefined}>{free(s.points, markColor(s.color), s.id)}</g> : null))}
         {live && tool && tool !== 'gomme' && free(live, markColor(tool), 'live')}
         {selPieces.map((q, i) => <rect key={`sel${i}`} x={q.x - 2} y={q.y + q.h * 0.1} width={q.w + 4} height={q.h * 0.8} rx={6} style={{ fill: 'rgb(var(--qt-mk-bleu))' }} opacity={0.28} />)}
       </svg>
@@ -257,7 +267,7 @@ export default function InkLayer({ page, tool, hidden, selectable = true, childr
           onColor={(c) => { commit(c, prefs.shape, selIds, `${SHAPE_ICON[prefs.shape].label} · ${selIds.length} mot${selIds.length > 1 ? 's' : ''}`); setSel(null); }}
           onRemove={() => {
             const ids = new Set(selIds);
-            const gone = (useMarksStore.getState().marks[page] ?? []).filter((s) => s.words?.some((w) => ids.has(w))).map((s) => s.id);
+            const gone = (strokes ?? []).filter((s) => s.words?.some((w) => ids.has(w))).map((s) => s.id);
             if (gone.length) remove(page, gone);
             setSel(null);
           }}
