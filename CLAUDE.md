@@ -29,6 +29,8 @@ Next.js 13 App Router PWA (French UI, name shown: **Quran Tracker**) for plannin
 
 **Stats** (`src/lib/revision/stats.ts`, tested): pages revised per day (derived from items' `history` + `pageRange`), coverage (surahs/hizb/juz), and per-surah stats. Page difficulty is auto-gauged from the number of pen strokes on the page: `pageDifficulty(n)` (`WATCH_FROM_STROKES = 1` → « à surveiller », `HARD_FROM_STROKES = 3` → « difficile »); priority score = hard×3 + watch + late×2 + never-read×3.
 
+**Mastery in % (V4)**: `src/lib/revision/mastery.ts` (tested): mastery = 100 − distinct marked words / words of the page (`wordsOnPage` from `layout.ts`, minus verse-end medals); steps 90 / 80 / 70 in `MASTERY_STEPS`. `stats.pageLevel` uses it for strokes anchored to words (colours filtered by `countsAsFault`), and the old stroke thresholds for free strokes; ≥ 70 % → nothing, 70–79 → « à surveiller », < 70 → « difficile ». `MarkedPages` shows « 90 % · 13 mots sur 128 ».
+
 **Accounts / cloud save** (`src/lib/supabase.ts`, `src/lib/cloud/sync.ts`, `AuthProvider`, `AuthModal`): optional Supabase email auth in a modal (`useAuthStore().openAuth()`); a JSON snapshot (items, levelDays, plan, read log, `qt:*` extras) is upserted in `user_state` and restored when localStorage is empty. Schema in `supabase/migrations/`.
 
 **Riwaya and words** (`src/lib/quran/riwaya.ts`, tested): `Riwaya` (`hafs` default / `warsh`, key `qt:riwaya`, hook `useRiwaya` in `src/lib/coran/riwaya-pref.ts`), `pageKey(riwaya, page)` (`riwaya:page`, absent = hafs) and word ids `surah:verse:position` (`wordId`/`parseWordId`), specific to each riwaya. `QpcWord` carries `position` and `id`; the page cache key is `qt:qpc-v4:<riwaya>:<page>:v2` (old `qt:qpc-v4:<N>` entries are purged).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HARD_FROM_STROKES, WATCH_FROM_STROKES, coverage, dailySeries, difficultySummary, entryStats, masteryOf, pageDifficulty, pagesByDay, strokesOn, surahStats } from '@/lib/revision/stats';
+import { HARD_FROM_STROKES, WATCH_FROM_STROKES, coverage, dailySeries, difficultySummary, entryStats, masteryOf, pageDifficulty, pageLevel, pagesByDay, strokesOn, surahStats } from '@/lib/revision/stats';
 import type { RevisionItem } from '@/lib/revision/schedule';
 
 const item = (over: Partial<RevisionItem>): RevisionItem => ({
@@ -119,5 +119,22 @@ describe('stats', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0].hard).toEqual([21]);
     expect(entries[0].pages).toBe(3);
+  });
+});
+
+describe('pageLevel (V4: anchored words, % of the page)', () => {
+  const words = (n: number, surah = 2) => Array.from({ length: n }, (_, i) => `${surah}:1:${i + 1}`);
+  it('few marked words: nothing to report', () => {
+    expect(pageLevel({ 30: [{ surah: 2, words: words(10), color: 'rouge' }] }, 30, 2)).toBe('aucune');
+  });
+  it('many marked words: difficile (under 70 %)', () => {
+    expect(pageLevel({ 30: [{ surah: 2, words: words(60), color: 'rouge' }] }, 30, 2)).toBe('difficile');
+  });
+  it('colours that do not count are ignored', () => {
+    const no = (c: string | undefined) => c !== 'violet';
+    expect(pageLevel({ 30: [{ surah: 2, words: words(60), color: 'violet' }] }, 30, 2, no)).toBe('aucune');
+  });
+  it('free strokes keep the old count', () => {
+    expect(pageLevel({ 30: [{ surah: 2 }, { surah: 2 }, { surah: 2 }] }, 30, 2)).toBe('difficile');
   });
 });
