@@ -1,5 +1,5 @@
 'use client';
-import { Circle, Eraser, Highlighter, Square, Underline } from 'lucide-react';
+import { Circle, Eraser, Highlighter, Square, StickyNote, Underline } from 'lucide-react';
 import { markColor, MARK_COLORS, type MarkColor } from '@/store/useMarksStore';
 import { useInkPrefs } from '@/store/useInkPrefs';
 import { paletteFor } from '@/lib/coran/ink-usage';
@@ -33,11 +33,12 @@ interface Props {
   box: { top: number; bottom: number; left: number; right: number };
   onColor: (c: MarkColor) => void;
   onRemove: () => void;
+  onNote: () => void;
   onClose: () => void;
 }
 
 /** « Annoter » bubble: above the selection (else below), never covering it. A tap outside closes it. */
-export default function AnnotateBubble({ box, onColor, onRemove, onClose }: Props) {
+export default function AnnotateBubble({ box, onColor, onRemove, onNote, onClose }: Props) {
   const { mode, usage, shape } = useInkPrefs();
   const palette = paletteFor(mode, usage, MARK_COLORS.map((c) => c.key));
   const H = 175, W = Math.min(366, window.innerWidth - 16);
@@ -59,6 +60,7 @@ export default function AnnotateBubble({ box, onColor, onRemove, onClose }: Prop
         <div className="flex items-center gap-2">
           <ShapePicker />
           <span className="ml-auto" />
+          <button onClick={onNote} aria-label="Note" title="Note" className="w-11 h-11 rounded-lg border border-line-soft flex items-center justify-center"><StickyNote size={18} /></button>
           <button onClick={onRemove} aria-label="Retirer les annotations" title="Retirer" className="w-11 h-11 rounded-lg border border-line-soft flex items-center justify-center text-danger"><Eraser size={18} /></button>
         </div>
         <p className="sr-only">Forme actuelle : {SHAPE_ICON[shape].label}</p>
