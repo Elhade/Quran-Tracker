@@ -7,7 +7,7 @@ import { BRAND, BRAND_INK } from './AppShell';
 
 /** Settings › Annotations: free colours or colours tied to a use (spec V4 § 3.1). Changing mode never alters strokes already drawn. */
 export default function InkPrefsCard({ className }: { className: string }) {
-  const { mode, usage, setMode, setUsageColor } = useInkPrefs();
+  const { mode, usage, setMode, setUsageColor, straighten, setStraighten } = useInkPrefs();
   const dup = duplicateUses(usage);
   const seg = (m: 'libre' | 'usage', label: string) => (
     <button
@@ -56,6 +56,10 @@ export default function InkPrefsCard({ className }: { className: string }) {
           )}
         </>
       )}
+      <label className="mt-3 flex items-start gap-3 min-h-[44px] text-[14px]">
+        <input type="checkbox" className="mt-0.5 w-5 h-5" checked={straighten} onChange={(e) => setStraighten(e.target.checked)} />
+        <span><b>Redresser mes tracés</b><span className="block text-[13px] text-ink-3">Un cercle, un trait ou un gribouillis sur le texte devient une annotation nette sur les mots. Désactivé : le tracé brut est conservé.</span></span>
+      </label>
     </section>
   );
 }

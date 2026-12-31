@@ -7,6 +7,7 @@ import { BRAND, BRAND_INK } from './AppShell';
 import ConfirmModal from './ConfirmModal';
 import { useInkPrefs } from '@/store/useInkPrefs';
 import { paletteFor } from '@/lib/coran/ink-usage';
+import { ShapePicker } from './AnnotateBubble';
 import type { Tool } from './InkLayer';
 
 interface Props { page: number; tool: Tool; setTool: (t: Tool | null) => void }
@@ -49,6 +50,7 @@ export default function InkToolbar({ page, tool, setTool }: Props) {
           </button>
         ))}
       </div>
+      <ShapePicker className="w-full" />
       <div className="flex gap-1.5 w-full">
         <button onClick={() => setTool('gomme')} aria-pressed={tool === 'gomme'} aria-label="Gomme" className={`${btn} flex-1 ${tool === 'gomme' ? 'bg-brand-tint' : off}`} style={{ borderColor: tool === 'gomme' ? BRAND : undefined }}>
           <Eraser size={18} />

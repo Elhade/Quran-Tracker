@@ -487,7 +487,7 @@ export default function CoranPage() {
         <ZoomFrame zoom={zoom} minZoom={minZoom} setZoom={setZoom} gestures={!tool} onSwipe={turn}>
           <div className={`${pageClass} bg-page text-page-ink rounded-2xl border border-page-frame px-1.5 sm:px-4 py-4 select-none`}>
             {page != null && (
-              <InkLayer page={page} tool={tool} hidden={marksHidden}>
+              <InkLayer page={page} tool={tool} hidden={marksHidden} selectable={!(reading && hidden)}>
                 <QuranPage page={page} onLoaded={setMeta} hideText={reading && hidden} night={night} />
               </InkLayer>
             )}
