@@ -64,8 +64,8 @@ export default function ProfilPage() {
           <h2 className="text-[17px] font-bold flex items-center gap-2"><Palette size={18} aria-hidden />Affichage du Coran</h2>
           <div>
             <p className="text-[13px] text-ink-3 mb-1">Riwaya</p>
-            <div className="flex gap-2">{seg(riwaya === 'hafs', 'Hafs', () => setRiwaya('hafs'))}{seg(false, 'Warch (bientôt)', () => {}, true)}</div>
-            <p className="text-[12px] text-ink-3 mt-1">Warch sera proposé après vérification du texte et des droits des polices.</p>
+            <div className="flex gap-2">{seg(riwaya === 'hafs', 'Hafs', () => setRiwaya('hafs'))}{seg(riwaya === 'warsh', 'Warch', () => setRiwaya('warsh'))}</div>
+            <p className="text-[12px] text-ink-3 mt-1">Warch : lecture libre en flux justifié, sans tajwid coloré. Vérification du texte par une personne qualifiée et confirmation des droits des polices en cours.</p>
           </div>
           <div>
             <p className="text-[13px] text-ink-3 mb-1">Signes d’arrêt</p>

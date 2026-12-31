@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { useMarksStore, marksOfSurah } from '@/store/useMarksStore';
 import { SURAHS } from '@/data/quran/quran-structure';
+import { isStoredWarsh } from '@/lib/quran/warsh';
 import ConfirmModal from './ConfirmModal';
 
 interface Target { title: string; text: string; label: string; run: () => void }
@@ -18,7 +19,7 @@ export default function MarksCard({ className }: { className: string }) {
   const [target, setTarget] = useState<Target | null>(null);
 
   const rows = SURAHS.map((s) => ({ surah: s, ...marksOfSurah(marks, s.number) })).filter((r) => r.count > 0);
-  const allPages = Object.keys(marks).map(Number);
+  const allPages = Object.keys(marks).map(Number).filter((p) => !isStoredWarsh(p));
   const total = allPages.reduce((n, p) => n + marks[p].length, 0);
 
   const trash = (label: string, onClick: () => void) => (

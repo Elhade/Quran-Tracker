@@ -508,6 +508,8 @@ Le module n'est fusionné que si **les quatre** conditions sont remplies :
 
 Sans les quatre : le sélecteur Hafs / Warch n'apparaît pas, la V4 sort sans Warch.
 
+> **Décision du propriétaire (31 déc.)** : le module Warch est livré **sans attendre le portail**. Conditions 1 et 4 traitées techniquement (source `fonts.quran.ws`, 604 pages en numérotation Madani de Warsh) ; **conditions 2 (licence) et 3 (relecture) restent ouvertes** et sont à fermer avant toute publication publique.
+
 ### 9.2 Comportement (si validé)
 - Sélecteur **Hafs / Warch** dans le panneau « Aa » (et choix persistant `qt:riwaya`) ; chaque lecture ouvre dans la riwaya choisie.
 - **Séparation totale** : annotations, notes, favoris, marque-pages, taux de difficulté sont **par riwaya** (clé `riwaya:page`). Le numéro de page n'a pas le même sens d'une riwaya à l'autre ; aucun mélange, aucune conversion.
