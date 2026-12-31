@@ -158,10 +158,15 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
   };
   const move = (e: React.PointerEvent) => {
     if (!tool || e.pointerId !== pointer.current || !points.current) return;
-    const [x, y] = at(e);
-    if (tool === 'gomme') return erase(x, y);
-    points.current.push(x, y);
-    setLive([...points.current]);
+    // every sample the stylus produced since the last event, not just the last one: smoother and more exact lines
+    const evs = (e.nativeEvent as PointerEvent).getCoalescedEvents?.() ?? [];
+    const samples = evs.length ? evs : [e];
+    for (const ev of samples) {
+      const [x, y] = at(ev);
+      if (tool === 'gomme') erase(x, y);
+      else points.current.push(x, y);
+    }
+    if (tool !== 'gomme') setLive([...points.current]);
   };
   const up = (e: React.PointerEvent) => {
     if (e.pointerId !== pointer.current) return;
@@ -222,7 +227,8 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
   const selIds = sel ? rects.slice(Math.min(sel.a, sel.b), Math.max(sel.a, sel.b) + 1).map((r) => r.id) : [];
   const selPieces = sel ? pieces('surligne', selIds, rectMap) : [];
   // preview: the words the stroke being drawn touches are highlighted before the finger is lifted
-  const liveWords = prefs.livePreview && live && tool && tool !== 'gomme' && live.length > 3 ? strokeWords(live, rects) : [];
+  const liveWords = prefs.livePreview && live && tool && tool !== 'gomme' && live.length > 3
+    ? (prefs.straighten ? recognize(live, rects, prefs.shape, px())?.words ?? [] : strokeWords(live, rects)) : [];
   const livePieces = liveWords.length ? pieces('surligne', liveWords, rectMap) : [];
   const selBox = (() => {
     if (!sel?.done || !wrap.current || !selPieces.length) return null;

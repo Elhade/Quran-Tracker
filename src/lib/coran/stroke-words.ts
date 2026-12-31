@@ -26,13 +26,13 @@ function sample(p: number[], step: number): [number, number][] {
 }
 
 /** Ids of the words a stroke touches (distance from the path to the word box ≤ 25 % of its height), in the order of `rects`. A stroke touching none stays a free stroke. */
-export function strokeWords(points: number[], rects: WordRect[]): string[] {
+export function strokeWords(points: number[], rects: WordRect[], ratio = TOUCH_RATIO): string[] {
   if (!rects.length) return [];
   const minH = Math.min(...rects.map((r) => r.height));
   const pts = sample(points, Math.max(1, minH * 0.15));
   return rects
     .filter((r) => {
-      const thr = r.height * TOUCH_RATIO;
+      const thr = r.height * ratio;
       return pts.some(([x, y]) => rectDistance(r, x, y) <= thr);
     })
     .map((r) => r.id);
