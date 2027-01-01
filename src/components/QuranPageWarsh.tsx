@@ -71,7 +71,7 @@ export default function QuranPageWarsh({ page, onLoaded, hideText = false }: { p
             {b.start != null && (
               <div data-surah={b.start} className="text-page-cartouche" style={{ height: '1.9em', display: 'flex', alignItems: 'center', justifyContent: 'center', color: headerColor ? markColor(headerColor) : undefined }}>
                 {bannerFont
-                  ? <span aria-label={`Sourate ${SURAHS.find((s) => s.number === b.start)?.name}`} style={{ fontFamily: SURAH_HEADER_FAMILY, fontSize: `${(29 / 6).toFixed(2)}em`, lineHeight: 1, whiteSpace: 'nowrap' }}>{surahHeaderGlyph(b.start)}</span>
+                  ? <span aria-label={`Sourate ${SURAHS.find((s) => s.number === b.start)?.name}`} style={{ fontFamily: SURAH_HEADER_FAMILY, fontSize: `${(29 / 6).toFixed(2)}em`, lineHeight: 1, whiteSpace: 'nowrap', pointerEvents: 'none' }}>{surahHeaderGlyph(b.start)}</span>
                   : <span className="font-bold" style={{ fontSize: '0.8em' }}>سورة {SURAHS.find((s) => s.number === b.start)?.arabicName}</span>}
               </div>
             )}

@@ -241,7 +241,8 @@ export default function CoranPage() {
     return () => window.clearTimeout(t);
   }, [page, meta, studentLink, riwaya]);
 
-  const go = (n: number) => { setMeta(null); setPage(clampPage(n)); };
+  // the header data is dropped only when another page opens: the same page is not loaded again, so nothing would bring it back
+  const go = (n: number) => { const next = clampPage(n); if (next === page) return; setMeta(null); setPage(next); };
   // mushaf order (right → left): « next » opens the following page, as the arrow on the left does
   const turn = (dir: 'next' | 'prev') => { if (page != null) go(dir === 'next' ? page + 1 : page - 1); };
   useEffect(() => {
@@ -448,7 +449,7 @@ export default function CoranPage() {
                     <div className="text-[13px] font-bold text-ink mb-2">Riwaya</div>
                     <div role="group" aria-label="Riwaya" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-sunken">
                       {([['hafs', 'Hafs'], ['warsh', 'Warch']] as const).map(([key, label]) => (
-                        <button key={key} type="button" aria-pressed={riwayaPref === key} onClick={() => { setRiwaya(key); go(1); }} className={`min-h-[44px] px-2 rounded-lg text-[13px] font-semibold ${riwayaPref === key ? 'bg-surface text-ink dark:bg-line' : 'text-ink-3'}`}>{label}</button>
+                        <button key={key} type="button" aria-pressed={riwayaPref === key} onClick={() => { if (key !== riwayaPref) { setMeta(null); setRiwaya(key); } }} className={`min-h-[44px] px-2 rounded-lg text-[13px] font-semibold ${riwayaPref === key ? 'bg-surface text-ink dark:bg-line' : 'text-ink-3'}`}>{label}</button>
                       ))}
                     </div>
                     {warsh && <p className="mt-2 text-[12px] text-ink-3">Texte Warch (Nafi‘) : mise en page en flux, sans couleurs de tajwid. Vérification du texte et des droits des polices en cours.</p>}
