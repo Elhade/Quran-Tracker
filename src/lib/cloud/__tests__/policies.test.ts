@@ -111,6 +111,23 @@ describe('relation prof / élève', () => {
   });
 });
 
+describe('direct et ancien prof', () => {
+  it('signale l’activité aux deux membres seulement, et garde les annotations d’un ancien prof', async () => {
+    const link = (await invite(TIERS)).link_id;
+    const seen = async (user: string) => q<{ t: string }>(user, 'SELECT touched_at::text AS t FROM link_activity WHERE link_id = $1', [link]);
+    const [before] = await seen(ELEVE);
+    await annotate(TIERS, 'prof', link, 'ancien');
+    const [after] = await seen(TIERS);
+    expect(after.t).not.toBe(before.t);
+    expect(await seen(PROF)).toEqual([]);
+    await expect(q(ELEVE, 'UPDATE link_activity SET touched_at = now() WHERE link_id = $1 RETURNING 1', [link])).resolves.toEqual([]);
+    await q(ELEVE, 'SELECT revoke_link($1)', [link]);
+    expect(await seen(TIERS)).toHaveLength(1); // la révocation arrive aussi en direct
+    expect(await q(ELEVE, `SELECT 1 FROM shared_annotations WHERE owner_id = $1 AND author_role = 'prof' AND link_id = $2`, [ELEVE, link])).toHaveLength(1);
+    expect(await visible(TIERS, 'shared_annotations', link)).toBe(0);
+  });
+});
+
 describe('élève mineur', () => {
   let link: string;
   let token: string;

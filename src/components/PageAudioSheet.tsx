@@ -13,12 +13,16 @@ import { peerNames, sharingAllowed } from '@/lib/teaching';
 import { MAX_AUDIO_S } from '@/lib/coran/notes';
 import { useRecorder } from '@/lib/coran/use-recorder';
 import { supabase } from '@/lib/supabase';
+import { useLiveTick } from '@/lib/cloud/live';
+import { useUnheard } from '@/lib/coran/use-unheard';
+import { setRiwaya } from '@/lib/coran/riwaya-pref';
 
 interface Peer { linkId: string; otherId: string; label: string }
 
 /** Counterparts the user can send audio to: active relations only (a minor needs the parent's confirmation first). */
 export function usePeers(): Peer[] {
   const user = useAuthStore((s) => s.user);
+  const tick = useLiveTick();
   const [peers, setPeers] = useState<Peer[]>([]);
   useEffect(() => {
     if (!user || !supabase) { setPeers([]); return; }
@@ -35,7 +39,7 @@ export function usePeers(): Peer[] {
       ]);
     });
     return () => { live = false; };
-  }, [user]);
+  }, [user, tick]);
   return peers;
 }
 
@@ -54,7 +58,11 @@ export default function PageAudioSheet({ open, page, riwaya, linkId, onClose }: 
   const [speed, setSpeed] = useState<number>(1);
   const [del, setDel] = useState<AudioMsg | null>(null);
   const load = useCallback(() => { if (user) listAudios(riwaya, page, linkId).then(setList).catch((e) => setMsg(e.message)); }, [user, riwaya, page, linkId]);
-  useEffect(() => { if (open) load(); }, [open, load]);
+  const tick = useLiveTick();
+  useEffect(() => { if (open) load(); }, [open, load, tick]);
+  // received and not heard, on the other pages (in the teacher's view: this student only, in the riwaya of the view)
+  const elsewhere = (useUnheard(linkId) ?? []).filter((a) => (a.page !== page || a.riwaya !== riwaya) && (!linkId || a.riwaya === riwaya));
+  const hrefOf = (a: AudioMsg) => `/coran/?${linkId ? `eleve=${encodeURIComponent(linkId)}&${a.riwaya === 'warsh' ? 'riwaya=warsh&' : ''}` : ''}page=${a.page}`;
   const selected = peers.find((x) => x.linkId === peer) ?? peers[0];
 
   const send = async () => {
@@ -114,6 +122,22 @@ export default function PageAudioSheet({ open, page, riwaya, linkId, onClose }: 
           )}
           {msg && <p className="text-[13px] text-danger" role="alert">{msg}</p>}
 
+          {elsewhere.length > 0 && (
+            <div>
+              <h3 className="text-[15px] font-bold mb-1">Non écoutés sur d’autres pages</h3>
+              <ul className="flex flex-wrap gap-2">
+                {elsewhere.map((a) => (
+                  <li key={a.id}>
+                    {/* full load: the reader takes its page and riwaya on arrival */}
+                    <a href={hrefOf(a)} onClick={() => { if (!linkId) setRiwaya(a.riwaya === 'warsh' ? 'warsh' : 'hafs'); }} className="min-h-[44px] px-3 rounded-lg border border-line flex items-center text-[14px] font-semibold">
+                      Page {a.page}{a.riwaya === 'warsh' ? ' (Warch)' : ''}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {list.length > 0 && (
             <div>
               <div className="flex items-center mb-1"><h3 className="text-[15px] font-bold mr-auto">Audios de cette page</h3>
@@ -135,7 +159,7 @@ export default function PageAudioSheet({ open, page, riwaya, linkId, onClose }: 
           )}
         </div>
       </BottomSheet>
-      {del && <ConfirmModal title="Supprimer l’audio ?" onClose={() => setDel(null)} actions={[{ label: 'Supprimer', onConfirm: () => deleteAudio(del.id).then(load).catch((e) => setMsg((e as Error).message)) }]}>Cet audio disparaîtra de ta liste.</ConfirmModal>}
+      {del && <ConfirmModal title="Supprimer l’audio ?" onClose={() => setDel(null)} actions={[{ label: 'Supprimer', onConfirm: () => deleteAudio(del.id).then(load).catch((e) => setMsg((e as Error).message)) }]}>Il sera supprimé pour toi et pour l’autre personne.</ConfirmModal>}
     </>
   );
 }

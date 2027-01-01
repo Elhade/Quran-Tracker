@@ -11,6 +11,13 @@ export async function listAudios(riwaya: string, page: number, linkId?: string):
   return (data ?? []) as AudioMsg[];
 }
 
+/** Audios I received and have not heard, every page (RLS hides deleted ones and closed relations). */
+export async function listUnheard(userId: string): Promise<AudioMsg[]> {
+  const { data, error } = await need().from('audio_messages').select('*').eq('to_id', userId).is('heard_at', null).order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as AudioMsg[];
+}
+
 /** Every audio of one relation, all pages: the student sheet of the teacher. */
 export async function listLinkAudios(linkId: string): Promise<AudioMsg[]> {
   const { data, error } = await need().from('audio_messages').select('*').eq('link_id', linkId);

@@ -19,6 +19,7 @@ import { useMarksStore } from '@/store/useMarksStore';
 import { useBookmarksStore } from '@/store/useBookmarksStore';
 import { isFavorite } from '@/lib/coran/bookmarks';
 import PageAudioSheet, { usePeers } from '@/components/PageAudioSheet';
+import { useUnheard } from '@/lib/coran/use-unheard';
 import { useStudentSharing, useTeacherView } from '@/lib/coran/use-shared';
 import QuranPageWarsh from '@/components/QuranPageWarsh';
 import { useRiwaya } from '@/lib/coran/riwaya-pref';
@@ -230,7 +231,15 @@ export default function CoranPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, itemId, lectureId]);
 
-  const studentShared = useStudentSharing(warsh ? null : page, !studentLink);
+  const { foreign: studentShared, former: formerTeacher } = useStudentSharing(warsh ? null : page, !studentLink);
+  // a new audio is announced while reading; the count stays on the microphone button
+  const unheardAudios = useUnheard(studentLink ?? undefined);
+  const heardBefore = useRef<number | null>(null);
+  useEffect(() => {
+    if (unheardAudios == null) return;
+    if (heardBefore.current != null && unheardAudios.length > heardBefore.current) showToast({ text: `Nouvel audio reçu, page ${unheardAudios[0].page}` });
+    heardBefore.current = unheardAudios.length;
+  }, [unheardAudios, showToast]);
   const teacher = useTeacherView(studentLink, page, warsh);
   useSessionTracker(studentLink ? null : page, meta?.firstSurah ?? null, lecture ? 'lecture' : reading ? 'revision' : 'libre', riwaya);
 
@@ -556,6 +565,8 @@ export default function CoranPage() {
           </div>
         </ZoomFrame>
 
+        {formerTeacher && !marksHidden && authors !== 'mes' && <p className="mt-2 text-[12px] text-ink-3">Pointillés avec un « P » : annotations d’un prof, dont un ancien prof.</p>}
+
         <div className="flex items-center justify-between mt-4">
           {/* sens de lecture du mushaf (droite → gauche) : la page suivante est à gauche */}
           <button aria-label={`Aller à la page ${(page ?? 0) + 1}`} disabled={page === TOTAL_PAGES} onClick={() => page && go(page + 1)} className="w-12 h-12 rounded-xl flex items-center justify-center text-on-brand disabled:opacity-40" style={{ background: BRAND }}>
@@ -609,7 +620,7 @@ export default function CoranPage() {
       {page != null && (
         <>
           <InkFab count={studentLink ? teacher.sink.strokes.length : strokeCount} hidden={!!tool || (!!studentLink && !teacher.ready)} lift={barVisible ? 132 : 0} onOpen={openInk} />
-          <InkFab variant="mic" count={0} hidden={!!tool || (!!studentLink && teacher.gone)} lift={barVisible ? 132 : 0} onOpen={() => setAudioOpen(true)} />
+          <InkFab variant="mic" count={unheardAudios?.length ?? 0} hidden={!!tool || (!!studentLink && teacher.gone)} lift={barVisible ? 132 : 0} onOpen={() => setAudioOpen(true)} />
           {tool && <div className={`${pageClass} contents`}><InkToolbar page={inkPage ?? page} tool={tool} setTool={changeTool} sink={studentLink ? teacher.sink : undefined} /></div>}
         </>
       )}

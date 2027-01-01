@@ -5,6 +5,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import { acceptInvite, myTeachers, revokeLink, setShare, type TeacherLink } from '@/lib/cloud/teaching';
 import { MINOR_AGE, isMinor, normalizeCode, parentLink, peerNames, sharingAllowed, statusLabel } from '@/lib/teaching';
 import FirstNameField from '@/components/FirstNameField';
+import { useLiveTick } from '@/lib/cloud/live';
 import { isEmail } from '@/lib/contact';
 
 const card = 'bg-surface rounded-2xl border border-line-soft p-4 shadow-card';
@@ -20,7 +21,8 @@ export default function TeachersPanel() {
   const [parent, setParent] = useState('');
   const [del, setDel] = useState<TeacherLink | null>(null);
   const load = useCallback(() => myTeachers().then(setList).catch((e) => setErr(e.message)), []);
-  useEffect(() => { load(); }, [load]);
+  const tick = useLiveTick();
+  useEffect(() => { load(); }, [load, tick]);
 
   const clean = normalizeCode(code);
   const n = Number(age);

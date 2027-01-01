@@ -2,6 +2,8 @@
 import { useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { startSync, stopSync } from '@/lib/cloud/sync';
+import { flushRemoved } from '@/lib/cloud/removed';
+import { REMOVED_EVENT } from '@/lib/coran/removed-queue';
 import AuthModal from '@/components/AuthModal';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -27,6 +29,18 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // strokes erased anywhere in the app disappear from the teacher's view too
+  const user = useAuthStore((s) => s.user);
+  useEffect(() => {
+    if (!user) return;
+    let timer: number | undefined;
+    const later = () => { window.clearTimeout(timer); timer = window.setTimeout(() => void flushRemoved(), 800); };
+    later();
+    window.addEventListener(REMOVED_EVENT, later);
+    window.addEventListener('online', later);
+    return () => { window.clearTimeout(timer); window.removeEventListener(REMOVED_EVENT, later); window.removeEventListener('online', later); };
+  }, [user]);
 
   return <>{children}<AuthModal /></>;
 }

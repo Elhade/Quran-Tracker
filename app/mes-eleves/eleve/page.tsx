@@ -6,6 +6,7 @@ import AppShell, { PageTitle } from '@/components/AppShell';
 import AuthGate from '@/components/AuthGate';
 import { listStudentAll } from '@/lib/cloud/shared';
 import { listLinkAudios } from '@/lib/cloud/audio';
+import { useLiveTick } from '@/lib/cloud/live';
 import { audioByPage, compareStudentPages, rankStudentPages, type AudioMsg } from '@/lib/coran/audio-rules';
 import { myStudents, type StudentLink } from '@/lib/cloud/teaching';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -20,13 +21,14 @@ function Fiche() {
   const [err, setErr] = useState('');
   const [audios, setAudios] = useState<AudioMsg[] | null>(null);
   const user = useAuthStore((s) => s.user);
+  const tick = useLiveTick();
   // undefined while loading, null when this relation is no longer mine
   const [student, setStudent] = useState<StudentLink | null | undefined>(undefined);
-  useEffect(() => { if (link) myStudents().then((l) => setStudent(l.find((x) => x.link_id === link && x.status === 'active') ?? null)).catch((e) => setErr(e.message)); }, [link]);
+  useEffect(() => { if (link) myStudents().then((l) => setStudent(l.find((x) => x.link_id === link && x.status === 'active') ?? null)).catch((e) => setErr(e.message)); }, [link, tick]);
   useEffect(() => { setLink(new URLSearchParams(window.location.search).get('l')); }, []);
-  useEffect(() => { if (link) listStudentAll(link).then(setRows).catch((e) => setErr(e.message)); }, [link]);
+  useEffect(() => { if (link) listStudentAll(link).then(setRows).catch((e) => setErr(e.message)); }, [link, tick]);
 
-  useEffect(() => { if (link) listLinkAudios(link).then(setAudios).catch((e) => setErr(e.message)); }, [link]);
+  useEffect(() => { if (link) listLinkAudios(link).then(setAudios).catch((e) => setErr(e.message)); }, [link, tick]);
 
   const pages = useMemo(() => {
     const by = new Map<number, Set<string>>();

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Riwaya } from '@/lib/quran/riwaya';
 import { SURAHS } from '@/data/quran/surahs';
+import { queueRemoved } from '@/lib/coran/removed-queue';
 
 /** The 32 colours of the palette (spec V4 § 3.1): 8 hues in vif / foncé / clair, then 8 neutrals and earthy tones. Old strokes keep their key (rouge … jaune = the vif shade). */
 export type MarkColor =
@@ -90,6 +91,7 @@ export const useMarksStore = create<MarksState>()(
         }),
       remove: (page, ids) =>
         set((s) => {
+          queueRemoved((s.marks[page] ?? []).filter((m) => ids.includes(m.id)).map((m) => m.id));
           const left = (s.marks[page] ?? []).filter((m) => !ids.includes(m.id));
           const marks = { ...s.marks, [page]: left };
           if (!left.length) delete marks[page];
@@ -98,6 +100,7 @@ export const useMarksStore = create<MarksState>()(
       clear: (pages) =>
         set((s) => {
           const marks = { ...s.marks };
+          queueRemoved(pages.flatMap((p) => (s.marks[p] ?? []).map((m) => m.id)));
           pages.forEach((p) => delete marks[p]);
           return { marks };
         }),

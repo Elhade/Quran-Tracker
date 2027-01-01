@@ -253,6 +253,29 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
     }
   };
 
+  const badge = (x: number, y: number, color: MarkColor) => (
+    <g>
+      <circle cx={x} cy={y} r={13} style={{ fill: markColor(color) }} />
+      <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={700} style={{ fill: 'rgb(var(--qt-on-brand))' }}>P</text>
+    </g>
+  );
+  // a teacher's annotation is dotted and signed « P » on both sides: on the student's page and in the teacher's view
+  const draw = (s: Stroke, teacher: boolean) => {
+    if (!isAnnotation(s)) {
+      if (!s.points.length) return null;
+      if (!teacher) return free(s.points, markColor(s.color), s.id);
+      return <g key={s.id}><g strokeDasharray="10 7">{free(s.points, markColor(s.color), s.id)}</g>{badge(s.points[0], s.points[1], s.color)}</g>;
+    }
+    return pieces(s.shape!, s.words!, rectMap).map((q, i) => (!teacher ? shapeEl(s, q, i) : (
+      <g key={`${s.id}-${i}`} strokeDasharray="10 7">
+        {shapeEl(s, q, i)}
+        {/* a highlight is a fill: its outline carries the dots */}
+        {s.shape === 'surligne' && <rect x={q.x - 2} y={q.y + q.h * 0.12} width={q.w + 4} height={q.h * 0.76} rx={6} fill="none" style={{ stroke: markColor(s.color) }} strokeWidth={3} />}
+        {i === 0 && badge(q.x, q.y + 8, s.color)}
+      </g>
+    )));
+  };
+
   return (
     <div
       ref={wrap} className="relative"
@@ -270,10 +293,9 @@ export default function InkLayer({ page, tool, hidden, selectable = true, foreig
         style={tool ? { touchAction: 'none', cursor: 'crosshair' } : { pointerEvents: 'none' }}
         aria-hidden
       >
-        {!hidden && strokes?.map((s) => (isAnnotation(s) ? pieces(s.shape!, s.words!, rectMap).map((q, i) => shapeEl(s, q, i)) : s.points.length ? free(s.points, markColor(s.color), s.id) : null))}
-        {!hidden && foreign.map((s) => (isAnnotation(s)
-          ? pieces(s.shape!, s.words!, rectMap).map((q, i) => <g key={`${s.id}-${i}`} strokeDasharray={s.role === 'prof' ? '10 7' : undefined}>{shapeEl(s, q, i)}{s.role === 'prof' && i === 0 && <g><circle cx={q.x} cy={q.y + 8} r={13} style={{ fill: markColor(s.color) }} /><text x={q.x} y={q.y + 8} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={700} style={{ fill: 'rgb(var(--qt-on-brand))' }}>P</text></g>}</g>)
-          : s.points.length ? <g key={s.id} strokeDasharray={s.role === 'prof' ? '10 7' : undefined}>{free(s.points, markColor(s.color), s.id)}</g> : null))}
+        {/* in the teacher's view (sink) the layer's own strokes are the teacher's */}
+        {!hidden && strokes?.map((x) => draw(x, !!sink))}
+        {!hidden && foreign.map((x) => draw(x, x.role === 'prof'))}
         {live && tool && tool !== 'gomme' && free(live, markColor(tool), 'live')}
         {livePieces.map((q, i) => <rect key={`lv${i}`} x={q.x - 2} y={q.y + q.h * 0.1} width={q.w + 4} height={q.h * 0.8} rx={6} style={{ fill: 'rgb(var(--qt-mk-bleu))' }} opacity={0.22} />)}
         {selPieces.map((q, i) => <rect key={`sel${i}`} x={q.x - 2} y={q.y + q.h * 0.1} width={q.w + 4} height={q.h * 0.8} rx={6} style={{ fill: 'rgb(var(--qt-mk-bleu))' }} opacity={0.28} />)}

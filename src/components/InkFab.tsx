@@ -56,7 +56,7 @@ function readPos(key: string): Pos | null {
 }
 
 interface Props {
-  /** strokes drawn on the page being read */
+  /** strokes drawn on the page being read (microphone: audios not heard yet) */
   count: number;
   /** true while the toolbar is open: the button gives way to it */
   hidden: boolean;
@@ -120,7 +120,7 @@ export default function InkFab({ count, hidden, lift = 0, onOpen, variant = 'pen
   return (
     <button
       type="button"
-      aria-label={mic ? 'Audio de la page' : count > 0 ? `Annoter la page, ${count} trait${count > 1 ? 's' : ''}` : 'Annoter la page'}
+      aria-label={mic ? (count > 0 ? `Audio de la page, ${count} non écouté${count > 1 ? 's' : ''}` : 'Audio de la page') : count > 0 ? `Annoter la page, ${count} trait${count > 1 ? 's' : ''}` : 'Annoter la page'}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       // after a drag the click that follows the release must not open the toolbar; keyboard clicks never set `dragged`
       onClick={() => { if (dragged.current) { dragged.current = false; return; } onOpen(); }}
@@ -132,7 +132,7 @@ export default function InkFab({ count, hidden, lift = 0, onOpen, variant = 'pen
       }}
     >
       {mic ? <Mic size={22} aria-hidden /> : <Pencil size={24} aria-hidden />}
-      {!mic && count > 0 && (
+      {count > 0 && (
         <span
           aria-hidden
           className="absolute -top-1 -right-1 min-w-[22px] h-[22px] px-1 rounded-full bg-surface text-brand-ink border-2 border-brand flex items-center justify-center text-[12px] font-bold"

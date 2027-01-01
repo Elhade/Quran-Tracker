@@ -12,6 +12,12 @@ export async function listShared(linkId: string, page: number, riwaya = 'hafs'):
   if (error) throw new Error(error.message);
   return (data ?? []) as SharedRow[];
 }
+/** Every teacher annotation of my own book on a page, former teachers included. */
+export async function listTeacherMarks(userId: string, page: number, riwaya = 'hafs'): Promise<SharedRow[]> {
+  const { data, error } = await need().from('shared_annotations').select('*').eq('owner_id', userId).eq('author_role', 'prof').eq('riwaya', riwaya).eq('page', page).order('created_at');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SharedRow[];
+}
 /** The student's annotations I may read (teacher side), every page: used to rank the difficult pages. */
 export async function listStudentAll(linkId: string, riwaya = 'hafs'): Promise<SharedRow[]> {
   const { data, error } = await need().from('shared_annotations').select('*').eq('link_id', linkId).eq('riwaya', riwaya).eq('author_role', 'eleve');

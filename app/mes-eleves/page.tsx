@@ -8,6 +8,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import { createInvite, myStudents, revokeLink, type StudentLink } from '@/lib/cloud/teaching';
 import { daysLeft, peerNames, showCode } from '@/lib/teaching';
 import FirstNameField from '@/components/FirstNameField';
+import { useLiveTick } from '@/lib/cloud/live';
 
 const card = 'bg-surface rounded-2xl border border-line-soft p-4 shadow-card';
 
@@ -18,7 +19,8 @@ function Students() {
   const [del, setDel] = useState<StudentLink | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const load = useCallback(() => myStudents().then(setList).catch((e) => setErr(e.message)), []);
-  useEffect(() => { load(); }, [load]);
+  const tick = useLiveTick();
+  useEffect(() => { load(); }, [load, tick]);
 
   const invite = async () => { setBusy(true); setErr(''); try { await createInvite(); await load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   const now = new Date();
