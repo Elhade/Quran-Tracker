@@ -2,7 +2,7 @@
 -- Dépend de 20270102_teaching.sql (is_active_member vient de 20270103_audio.sql).
 
 CREATE TABLE IF NOT EXISTS shared_annotations (
-  id          UUID PRIMARY KEY,
+  id          TEXT NOT NULL,                                                  -- identifiant du tracé sur l'appareil (pas un UUID)
   link_id     UUID NOT NULL REFERENCES teaching_links(id) ON DELETE CASCADE,
   owner_id    UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,   -- l'élève, propriétaire du carnet
   author_id   UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS shared_annotations (
   data        JSONB NOT NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at  TIMESTAMPTZ
+  deleted_at  TIMESTAMPTZ,
+  PRIMARY KEY (link_id, id)                                                   -- un même tracé peut être partagé avec plusieurs profs
 );
 CREATE INDEX IF NOT EXISTS shared_annotations_page ON shared_annotations (link_id, riwaya, page);
 
@@ -34,10 +35,16 @@ CREATE POLICY "sa_select" ON shared_annotations FOR SELECT TO authenticated USIN
 );
 
 -- Écriture : le prof annote le carnet de son élève (role 'prof') ; l'élève copie ses tracés (role 'eleve') seulement s'il partage.
+-- SECURITY DEFINER : le prof n'a pas le droit de lire teaching_links.
+CREATE OR REPLACE FUNCTION public.is_link_teacher(p_link UUID, p_student UUID) RETURNS BOOLEAN
+LANGUAGE sql SECURITY DEFINER SET search_path = public STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM teaching_links WHERE id = p_link AND teacher_id = auth.uid() AND student_id = p_student);
+$$;
+
 DROP POLICY IF EXISTS "sa_insert" ON shared_annotations;
 CREATE POLICY "sa_insert" ON shared_annotations FOR INSERT TO authenticated WITH CHECK (
   author_id = auth.uid() AND public.is_active_member(link_id) AND (
-    (author_role = 'prof' AND EXISTS (SELECT 1 FROM teaching_links l WHERE l.id = link_id AND l.teacher_id = auth.uid() AND l.student_id = owner_id))
+    (author_role = 'prof' AND public.is_link_teacher(link_id, owner_id))
     OR (author_role = 'eleve' AND owner_id = auth.uid() AND public.link_shares(link_id))
   )
 );
@@ -63,6 +70,15 @@ END;
 $$;
 DROP TRIGGER IF EXISTS sa_guard_trg ON shared_annotations;
 CREATE TRIGGER sa_guard_trg BEFORE UPDATE ON shared_annotations FOR EACH ROW EXECUTE FUNCTION public.sa_guard();
+
+-- Suppression douce par fonction (même raison que delete_audio) : l'auteur, ou l'élève pour les annotations de son prof.
+CREATE OR REPLACE FUNCTION public.delete_shared(p_link UUID, p_ids TEXT[]) RETURNS VOID
+LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  UPDATE shared_annotations SET deleted_at = now()
+  WHERE link_id = p_link AND id = ANY(p_ids) AND deleted_at IS NULL AND public.is_active_member(link_id)
+    AND (author_id = auth.uid() OR (owner_id = auth.uid() AND author_role = 'prof'));
+$$;
+GRANT EXECUTE ON FUNCTION public.delete_shared(UUID, TEXT[]) TO authenticated;
 
 -- Quand l'élève coupe le partage ou révoque : ses copies disparaissent de la vue du prof (la lecture est conditionnée par link_shares).
 -- Les annotations du prof restent chez l'élève, étiquetées « ancien prof » : lecture par owner_id quel que soit l'état du lien.

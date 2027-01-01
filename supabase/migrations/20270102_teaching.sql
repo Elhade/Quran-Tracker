@@ -53,7 +53,8 @@ $$;
 -- L'élève saisit le code. Mineur : le lien reste « invitee » jusqu'à la confirmation du parent (jeton à transmettre au parent).
 CREATE OR REPLACE FUNCTION public.accept_invite(p_code TEXT, p_minor BOOLEAN, p_parent_email TEXT DEFAULT NULL)
 RETURNS TABLE (link_id UUID, needs_parent BOOLEAN, parent_token TEXT)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+-- « extensions » : c'est là que Supabase installe pgcrypto (gen_random_bytes)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE l teaching_links; tok TEXT;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Connexion requise'; END IF;

@@ -16,4 +16,14 @@ export const acceptInvite = async (code: string, minor: boolean, parentEmail?: s
   return rows[0];
 };
 export const parentConfirm = async (token: string): Promise<boolean> => ok(await need().rpc('parent_confirm', { p_token: token }));
-export const parentWithdraw = async (token: string): Promise<boolean> => ok(await need().rpc('parent_withdraw', { p_token: token }));
+/** Revokes the link, then erases the student's audio files through the Storage API (SQL deletes are refused by Supabase). */
+export const parentWithdraw = async (token: string): Promise<boolean> => {
+  if (!ok(await need().rpc('parent_withdraw', { p_token: token }))) return false;
+  const paths = async () => (ok(await need().rpc('parent_audio_paths', { p_token: token })) ?? []) as string[];
+  const files = await paths();
+  if (!files.length) return true;
+  await need().storage.from('audios').remove(files);
+  // a refused removal is not reported as an error: look again
+  if ((await paths()).length) throw new Error('Le suivi est révoqué, mais des audios n’ont pas pu être effacés. Réessayez avec ce même lien.');
+  return true;
+};

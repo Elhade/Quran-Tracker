@@ -24,9 +24,9 @@ export async function putShared(r: { id: string; linkId: string; ownerId: string
   const { error } = await need().from('shared_annotations').upsert({ id: r.id, link_id: r.linkId, owner_id: r.ownerId, author_id: r.authorId, author_role: r.role, riwaya: r.riwaya ?? 'hafs', page: r.page, data, deleted_at: null });
   if (error) throw new Error(error.message);
 }
-export async function removeShared(ids: string[]) {
+export async function removeShared(linkId: string, ids: string[]) {
   if (!ids.length) return;
-  const { error } = await need().from('shared_annotations').update({ deleted_at: new Date().toISOString() }).in('id', ids);
+  const { error } = await need().rpc('delete_shared', { p_link: linkId, p_ids: ids });
   if (error) throw new Error(error.message);
 }
 

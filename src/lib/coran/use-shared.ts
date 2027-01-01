@@ -39,7 +39,7 @@ export function useStudentSharing(page: number | null, enabled: boolean): Foreig
         const now = new Set((own ?? []).map((s) => s.id));
         try {
           await Promise.all((own ?? []).map((stroke) => putShared({ id: stroke.id, linkId: l.id, ownerId: user.id, authorId: user.id, role: 'eleve', page, stroke })));
-          await removeShared(Array.from(before).filter((id) => !now.has(id)));
+          await removeShared(l.id, Array.from(before).filter((id) => !now.has(id)));
           pushed.current.set(key, now);
         } catch { /* offline: tried again at the next change */ }
       });
@@ -77,7 +77,7 @@ export function useTeacherView(linkId: string | null, page: number | null) {
     return {
       strokes: rows.prof,
       add: (stroke) => { setRows((r) => ({ ...r, prof: [...r.prof, stroke] })); putShared({ id: stroke.id, linkId, ownerId: studentId, authorId: user.id, role, page, stroke }).catch(() => setTick((n) => n + 1)); },
-      remove: (ids) => { setRows((r) => ({ ...r, prof: r.prof.filter((s) => !ids.includes(s.id)) })); removeShared(ids).catch(() => setTick((n) => n + 1)); },
+      remove: (ids) => { setRows((r) => ({ ...r, prof: r.prof.filter((s) => !ids.includes(s.id)) })); removeShared(linkId, ids).catch(() => setTick((n) => n + 1)); },
     };
   }, [linkId, user, studentId, page, rows.prof]);
 

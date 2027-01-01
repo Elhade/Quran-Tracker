@@ -129,7 +129,7 @@ export default function PageAudioSheet({ open, page, onClose }: { open: boolean;
           )}
         </div>
       </BottomSheet>
-      {del && <ConfirmModal title="Supprimer l’audio ?" onClose={() => setDel(null)} actions={[{ label: 'Supprimer', onConfirm: () => deleteAudio(del.id).then(load) }]}>Cet audio disparaîtra de ta liste.</ConfirmModal>}
+      {del && <ConfirmModal title="Supprimer l’audio ?" onClose={() => setDel(null)} actions={[{ label: 'Supprimer', onConfirm: () => deleteAudio(del.id).then(load).catch((e) => setMsg((e as Error).message)) }]}>Cet audio disparaîtra de ta liste.</ConfirmModal>}
     </>
   );
 }

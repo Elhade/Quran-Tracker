@@ -28,4 +28,7 @@ export async function audioUrl(path: string): Promise<string> {
   return data.signedUrl;
 }
 export const markHeard = async (id: string) => { await need().from('audio_messages').update({ heard_at: new Date().toISOString() }).eq('id', id); };
-export const deleteAudio = async (id: string) => { await need().from('audio_messages').update({ deleted_at: new Date().toISOString() }).eq('id', id); };
+export const deleteAudio = async (id: string) => {
+  const { error } = await need().rpc('delete_audio', { p_id: id });
+  if (error) throw new Error(error.message);
+};
