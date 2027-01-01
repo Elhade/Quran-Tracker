@@ -543,7 +543,7 @@ export default function CoranPage() {
                 sink={studentLink ? teacher.sink : undefined}
               >
                 {warsh
-                  ? <QuranPageWarsh page={page} onLoaded={setMeta} hideText={hidden} />
+                  ? <QuranPageWarsh page={page} onLoaded={setMeta} />
                   : <QuranPage page={page} onLoaded={setMeta} hideText={reading && hidden} night={night} />}
               </InkLayer>
             )}

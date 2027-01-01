@@ -80,7 +80,8 @@ export default function QuranPageWarsh({ page, onLoaded, hideText = false }: { p
                 {basmala.map((w, j) => <span key={j}>{w.glyph}</span>)}
               </div>
             )}
-            <p dir="rtl" style={{ margin: 0, lineHeight: 1.9, textAlign: 'justify', textAlignLast: 'right', textJustify: 'inter-word' }}>
+            {/* the Warsh glyphs are private-use characters, read as left-to-right by the browser: the override keeps the words right to left */}
+            <p dir="rtl" style={{ unicodeBidi: 'bidi-override', margin: 0, lineHeight: 1.9, textAlign: 'justify', textAlignLast: 'right', textJustify: 'inter-word' }}>
               {b.verses.map((v) => {
                 const hide = hideText && !revealed.has(`${v.surah}:${v.ayah}`);
                 return v.glyphs.map((g, j) => {
