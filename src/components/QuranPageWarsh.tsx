@@ -7,8 +7,8 @@ import { SURAHS } from '@/data/quran/surahs';
 import { useInkPrefs } from '@/store/useInkPrefs';
 import { markColor } from '@/store/useMarksStore';
 
-/** Surahs that open without a basmala (Al-Fatiha has it as a verse in Hafs; At-Tawba has none). */
-const NO_BASMALA = new Set([1, 9]);
+/** At-Tawba has no basmala. In Warsh it is not a verse of Al-Fatiha (whose text starts at « al-hamdu lillah »): it is drawn above it too. */
+const NO_BASMALA = new Set([9]);
 
 /**
  * Warsh page: the source has no line breaks, so the verses flow as one justified paragraph (no tajwid colours: the fonts have no palette).
