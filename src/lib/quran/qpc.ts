@@ -77,6 +77,30 @@ const pagePromises = new Map<string, Promise<QpcPage>>();
 export const CACHE_VERSION = 2;
 export const cacheKey = (riwaya: Riwaya, n: number) => `qt:qpc-v4:${riwaya}:${n}:v${CACHE_VERSION}`;
 const LEGACY_KEY = /^qt:qpc-v4:\d+$/;
+const PAGE_KEY = /^qt:qpc-v4:[a-z]+:\d+:v\d+$/;
+/**
+ * Pages kept in localStorage. A page weighs about 10 000 characters and the browser gives 5 million for everything:
+ * without a limit, reading the whole mushaf filled the storage and nothing else could be saved (marks, sessions, revisions).
+ */
+export const MAX_CACHED_PAGES = 100;
+const ORDER_KEY = 'qt:qpc-order';
+
+/** Which page entries to drop: the oldest first (unknown ones count as oldest), so that at most `max` stay. */
+export function pagesToEvict(cached: string[], order: string[], max = MAX_CACHED_PAGES): string[] {
+  const rank = new Map(order.map((k, i) => [k, i]));
+  return [...cached].sort((a, b) => (rank.get(a) ?? -1) - (rank.get(b) ?? -1)).slice(0, Math.max(0, cached.length - max));
+}
+
+/** Drops the page entries beyond the limit; `latest` is the page just read. */
+function trimPageCache(latest?: string) {
+  try {
+    const order: string[] = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]');
+    const next = latest ? [...order.filter((k) => k !== latest), latest] : order;
+    const drop = new Set(pagesToEvict(Object.keys(localStorage).filter((k) => PAGE_KEY.test(k)), next));
+    drop.forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem(ORDER_KEY, JSON.stringify(next.filter((k) => !drop.has(k)).slice(-MAX_CACHED_PAGES)));
+  } catch { /* private mode, or storage already full: the next read tries again */ }
+}
 let purged = false;
 function purgeLegacy() {
   if (purged) return;
@@ -84,6 +108,7 @@ function purgeLegacy() {
   try {
     Object.keys(localStorage).filter((k) => LEGACY_KEY.test(k)).forEach((k) => localStorage.removeItem(k));
   } catch { /* ignore */ }
+  trimPageCache(); // frees a storage already filled by an older version
 }
 
 interface ApiWord { code_v2: string; line_number: number; char_type_name: string; position: number }
@@ -121,13 +146,14 @@ export function loadPage(page: number, riwaya: Riwaya = DEFAULT_RIWAYA): Promise
   p = (async () => {
     try {
       const cached = localStorage.getItem(key);
-      if (cached) return JSON.parse(cached) as QpcPage;
+      if (cached) { trimPageCache(key); return JSON.parse(cached) as QpcPage; }
     } catch { /* ignore */ }
     const res = await fetch(`${API}/${page}?words=true&word_fields=code_v2,line_number,position&per_page=300`);
     if (!res.ok) throw new Error(`API ${res.status}`);
     const data = await res.json();
     const result = build(page, data.verses as ApiVerse[]);
     try { localStorage.setItem(key, JSON.stringify(result)); } catch { /* quota */ }
+    trimPageCache(key);
     return result;
   })();
   p.catch(() => pagePromises.delete(key));
