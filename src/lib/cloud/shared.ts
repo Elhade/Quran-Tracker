@@ -8,7 +8,7 @@ const need = () => { if (!supabase) throw new Error('Le partage exige un compte.
 
 /** What RLS lets this user see on a page of a student's book. */
 export async function listShared(linkId: string, page: number, riwaya = 'hafs'): Promise<SharedRow[]> {
-  const { data, error } = await need().from('shared_annotations').select('*').eq('link_id', linkId).eq('riwaya', riwaya).eq('page', page);
+  const { data, error } = await need().from('shared_annotations').select('*').eq('link_id', linkId).eq('riwaya', riwaya).eq('page', page).order('created_at');
   if (error) throw new Error(error.message);
   return (data ?? []) as SharedRow[];
 }

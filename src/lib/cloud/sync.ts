@@ -8,6 +8,7 @@ import { useSessionsStore } from '@/store/useSessionsStore';
 import { useNotesStore } from '@/store/useNotesStore';
 import { useReadingStore } from '@/store/useReadingStore';
 import { useAuthStore } from '@/store/useAuthStore';
+import { chooseSync } from './sync-rules';
 
 /** Other localStorage keys saved along with the revision store. */
 const EXTRA_KEYS = ['qt:read-session', 'qt:coran-zoom-v4', 'qt:coran-last-page', 'qt:coran-hide', 'qt:waqf-edition', 'qt:riwaya', 'qt:ink-mode'];
@@ -102,15 +103,14 @@ export async function startSync(uid: string): Promise<void> {
     pushFirst = hasData(local);
   } else {
     const remote = row.data as Snapshot;
-    if (!hasData(local)) pull = true;                                   // fresh or cleared device
-    else if (!hasData(remote)) pushFirst = true;                        // cloud empty
-    else if (meta?.userId === uid) pull = new Date(row.updated_at) > new Date(meta.at); // same account: newest wins
-    else {
-      // data on both sides and this device was never linked to this account
-      pull = window.confirm(
-        'Des données existent déjà sur ce compte et sur cet appareil.\n\nOK = récupérer celles du compte (écrase cet appareil)\nAnnuler = garder celles de cet appareil (écrase le compte)'
-      );
-    }
+    const choice = chooseSync({
+      localHasData: hasData(local), remoteHasData: hasData(remote),
+      sameAccount: meta?.userId === uid, remoteNewer: !!meta && new Date(row.updated_at) > new Date(meta.at),
+    });
+    // 'ask': data on both sides and this device was never linked to this account
+    pull = choice === 'pull' || (choice === 'ask' && window.confirm(
+      'Des données existent déjà sur ce compte et sur cet appareil.\n\nOK = récupérer celles du compte (écrase cet appareil)\nAnnuler = garder celles de cet appareil (écrase le compte)'
+    ));
     if (!pull) pushFirst = true;
   }
 

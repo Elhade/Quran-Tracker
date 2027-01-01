@@ -3,8 +3,17 @@ import { SIGNED_URL_S, clampDuration, fileExt, type AudioKind, type AudioMsg } f
 
 const need = () => { if (!supabase) throw new Error('Le partage exige un compte.'); return supabase; };
 
-export async function listAudios(riwaya: string, page: number): Promise<AudioMsg[]> {
-  const { data, error } = await need().from('audio_messages').select('*').eq('riwaya', riwaya).eq('page', page).order('created_at');
+export async function listAudios(riwaya: string, page: number, linkId?: string): Promise<AudioMsg[]> {
+  let query = need().from('audio_messages').select('*').eq('riwaya', riwaya).eq('page', page);
+  if (linkId) query = query.eq('link_id', linkId);
+  const { data, error } = await query.order('created_at');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as AudioMsg[];
+}
+
+/** Every audio of one relation, all pages: the student sheet of the teacher. */
+export async function listLinkAudios(linkId: string): Promise<AudioMsg[]> {
+  const { data, error } = await need().from('audio_messages').select('*').eq('link_id', linkId);
   if (error) throw new Error(error.message);
   return (data ?? []) as AudioMsg[];
 }

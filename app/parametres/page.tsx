@@ -41,7 +41,7 @@ function DisplayCard({ className }: { className: string }) {
               role="radio"
               aria-checked={on}
               onClick={() => setTheme(key)}
-              className={`min-h-[44px] rounded-[10px] flex items-center justify-center gap-2 text-[15px] font-semibold outline-none focus-visible:ring-2 ring-gold ${on ? 'bg-surface text-ink shadow-card dark:bg-line' : 'text-ink-3'}`}
+              className={`min-h-[44px] rounded-[10px] flex items-center justify-center gap-1 sm:gap-2 text-[13px] sm:text-[15px] font-semibold outline-none focus-visible:ring-2 ring-gold ${on ? 'bg-surface text-ink shadow-card dark:bg-line' : 'text-ink-3'}`}
             >
               <Icon size={16} aria-hidden /> {label}
             </button>

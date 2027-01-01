@@ -4,7 +4,7 @@ import type { User } from '@supabase/supabase-js';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
-export type AuthMode = 'connexion' | 'inscription';
+export type AuthMode = 'connexion' | 'inscription' | 'oubli' | 'nouveau';
 
 interface AuthState {
   user: User | null;
@@ -27,7 +27,8 @@ export const useAuthStore = create<AuthState>((set) => ({
   modal: null,
   openAuth: (mode = 'connexion') => set({ modal: mode }),
   closeAuth: () => set({ modal: null }),
-  setUser: (user) => set((s) => ({ user, modal: user ? null : s.modal })),
+  // signing in closes the dialog, except the choice of a new password (opened by the e-mail link, with a session)
+  setUser: (user) => set((s) => ({ user, modal: user && s.modal !== 'nouveau' ? null : s.modal })),
   setReady: () => set({ ready: true }),
   setSync: (status, error, at) => set((s) => ({ sync: { status, error, at: at ?? s.sync.at } })),
 }));

@@ -18,9 +18,12 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       else { stopSync(); setSync('idle'); }
     };
 
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       // never await supabase calls inside this callback (deadlock): defer
-      setTimeout(() => apply(session?.user ?? null), 0);
+      setTimeout(() => {
+        apply(session?.user ?? null);
+        if (event === 'PASSWORD_RECOVERY') useAuthStore.getState().openAuth('nouveau');
+      }, 0);
     });
     return () => data.subscription.unsubscribe();
   }, []);

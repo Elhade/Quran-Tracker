@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS teaching_links (
   revoked_by        UUID
 );
 
+-- une seule relation vivante par couple prof / élève
+CREATE UNIQUE INDEX IF NOT EXISTS teaching_links_pair ON teaching_links (teacher_id, student_id) WHERE status <> 'revoquee';
+
 ALTER TABLE teaching_links ENABLE ROW LEVEL SECURITY;
 
 -- L'élève lit ses propres liens (avec ses réglages) ; le prof n'a AUCUNE lecture directe.
@@ -61,6 +64,9 @@ BEGIN
   SELECT * INTO l FROM teaching_links WHERE code = upper(trim(p_code)) AND student_id IS NULL AND status = 'invitee' AND code_expires_at > now() FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Code invalide ou expiré'; END IF;
   IF l.teacher_id = auth.uid() THEN RAISE EXCEPTION 'Tu ne peux pas être ton propre élève'; END IF;
+  IF EXISTS (SELECT 1 FROM teaching_links WHERE teacher_id = l.teacher_id AND student_id = auth.uid() AND status <> 'revoquee') THEN
+    RAISE EXCEPTION 'Tu es déjà lié à ce prof';
+  END IF;
   IF p_minor THEN
     IF p_parent_email IS NULL OR p_parent_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' THEN RAISE EXCEPTION 'Adresse du parent requise'; END IF;
     tok := encode(gen_random_bytes(18), 'hex');
@@ -109,18 +115,33 @@ BEGIN
 END;
 $$;
 
--- Vue du prof : ses élèves SANS e-mail ni âge. L'identifiant de l'élève n'est pas non plus un nom : le prof ne voit que l'état.
-CREATE OR REPLACE FUNCTION public.my_students()
-RETURNS TABLE (link_id UUID, student_id UUID, status TEXT, share_strokes BOOLEAN, code TEXT, code_expires_at TIMESTAMPTZ, accepted_at TIMESTAMPTZ)
+-- Vue du prof : ses élèves SANS e-mail ni âge. Seul le prénom du profil est montré, et seulement pour une relation active.
+-- DROP : le type de retour a changé, CREATE OR REPLACE ne suffit pas.
+DROP FUNCTION IF EXISTS public.my_students();
+CREATE FUNCTION public.my_students()
+RETURNS TABLE (link_id UUID, student_id UUID, status TEXT, share_strokes BOOLEAN, code TEXT, code_expires_at TIMESTAMPTZ, accepted_at TIMESTAMPTZ, student_name TEXT)
 LANGUAGE sql SECURITY DEFINER SET search_path = public STABLE AS $$
-  SELECT id, student_id, status, share_strokes, code, code_expires_at, accepted_at FROM teaching_links WHERE teacher_id = auth.uid() AND status <> 'revoquee' ORDER BY created_at DESC;
+  SELECT l.id, l.student_id, l.status, l.share_strokes, l.code, l.code_expires_at, l.accepted_at, CASE WHEN l.status = 'active' THEN p.prenom END
+  FROM teaching_links l LEFT JOIN profiles p ON p.id = l.student_id
+  WHERE l.teacher_id = auth.uid() AND l.status <> 'revoquee' ORDER BY l.created_at DESC;
 $$;
 
--- Vue de l'élève : ses profs (identifiant seulement ; aucun e-mail).
-CREATE OR REPLACE FUNCTION public.my_teachers()
-RETURNS TABLE (link_id UUID, teacher_id UUID, status TEXT, share_strokes BOOLEAN, student_minor BOOLEAN, parent_confirmed BOOLEAN, accepted_at TIMESTAMPTZ)
+-- Vue de l'élève : ses profs (prénom, aucun e-mail) et, tant que le parent n'a pas répondu, le lien à lui transmettre.
+DROP FUNCTION IF EXISTS public.my_teachers();
+CREATE FUNCTION public.my_teachers()
+RETURNS TABLE (link_id UUID, teacher_id UUID, status TEXT, share_strokes BOOLEAN, student_minor BOOLEAN, parent_confirmed BOOLEAN, accepted_at TIMESTAMPTZ, teacher_name TEXT, parent_token TEXT)
 LANGUAGE sql SECURITY DEFINER SET search_path = public STABLE AS $$
-  SELECT id, teacher_id, status, share_strokes, student_minor, parent_confirmed_at IS NOT NULL, accepted_at FROM teaching_links WHERE student_id = auth.uid() AND status <> 'revoquee' ORDER BY accepted_at DESC;
+  SELECT l.id, l.teacher_id, l.status, l.share_strokes, l.student_minor, l.parent_confirmed_at IS NOT NULL, l.accepted_at, p.prenom,
+    CASE WHEN l.status = 'invitee' THEN l.parent_token END
+  FROM teaching_links l LEFT JOIN profiles p ON p.id = l.teacher_id
+  WHERE l.student_id = auth.uid() AND l.status <> 'revoquee' ORDER BY l.accepted_at DESC;
 $$;
+
+-- Page du parent : l'état de la demande (NULL = lien inconnu), pour ne proposer que les boutons utiles.
+CREATE OR REPLACE FUNCTION public.parent_status(p_token TEXT) RETURNS TEXT
+LANGUAGE sql SECURITY DEFINER SET search_path = public STABLE AS $$
+  SELECT status FROM teaching_links WHERE parent_token = p_token;
+$$;
+GRANT EXECUTE ON FUNCTION public.parent_status(TEXT) TO anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION public.create_invite(), public.accept_invite(TEXT, BOOLEAN, TEXT), public.revoke_link(UUID), public.set_share(UUID, BOOLEAN), public.my_students(), public.my_teachers() TO authenticated;

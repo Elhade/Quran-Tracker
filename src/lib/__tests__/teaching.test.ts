@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isMinor, normalizeCode, showCode, daysLeft, codeExpired, sharingAllowed, statusLabel } from '../teaching';
+import { isMinor, normalizeCode, showCode, daysLeft, codeExpired, sharingAllowed, statusLabel, peerNames } from '../teaching';
 
 describe('teaching relation', () => {
   it('minor below 15', () => { expect(isMinor(14)).toBe(true); expect(isMinor(15)).toBe(false); });
@@ -23,5 +23,12 @@ describe('teaching relation', () => {
     expect(sharingAllowed({ status: 'active', studentMinor: false, parentConfirmed: false })).toBe(true);
     expect(sharingAllowed({ status: 'revoquee', studentMinor: false, parentConfirmed: false })).toBe(false);
     expect(statusLabel({ status: 'invitee', studentMinor: true, parentConfirmed: false })).toContain('parent');
+  });
+});
+
+describe('peerNames', () => {
+  it('uses the first name, a fallback without one, and numbers those that look alike', () => {
+    expect(peerNames(['Yanis', null, ' Sara '], 'Élève')).toEqual(['Yanis', 'Élève', 'Sara']);
+    expect(peerNames(['Yanis', 'Yanis', null, ''], 'Élève')).toEqual(['Yanis (1)', 'Yanis (2)', 'Élève (1)', 'Élève (2)']);
   });
 });

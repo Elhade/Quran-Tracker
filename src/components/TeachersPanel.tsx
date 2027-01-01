@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { BRAND } from '@/components/AppShell';
 import ConfirmModal from '@/components/ConfirmModal';
 import { acceptInvite, myTeachers, revokeLink, setShare, type TeacherLink } from '@/lib/cloud/teaching';
-import { MINOR_AGE, isMinor, normalizeCode, parentLink, sharingAllowed, statusLabel } from '@/lib/teaching';
+import { MINOR_AGE, isMinor, normalizeCode, parentLink, peerNames, sharingAllowed, statusLabel } from '@/lib/teaching';
+import FirstNameField from '@/components/FirstNameField';
 import { isEmail } from '@/lib/contact';
 
 const card = 'bg-surface rounded-2xl border border-line-soft p-4 shadow-card';
@@ -17,7 +18,6 @@ export default function TeachersPanel() {
   const [code, setCode] = useState('');
   const [age, setAge] = useState('');
   const [parent, setParent] = useState('');
-  const [token, setToken] = useState<string | null>(null);
   const [del, setDel] = useState<TeacherLink | null>(null);
   const load = useCallback(() => myTeachers().then(setList).catch((e) => setErr(e.message)), []);
   useEffect(() => { load(); }, [load]);
@@ -30,13 +30,16 @@ export default function TeachersPanel() {
   const accept = async () => {
     setErr('');
     try {
-      const r = await acceptInvite(clean!, minor, minor ? parent : undefined);
-      setToken(r.parent_token); setCode(''); setStep('code'); await load();
+      await acceptInvite(clean!, minor, minor ? parent : undefined);
+      setCode(''); setStep('code'); await load();
     } catch (e) { setErr((e as Error).message); }
   };
 
+  const names = peerNames((list ?? []).map((l) => l.teacher_name), 'Prof');
+
   return (
     <div className="max-w-[640px] space-y-4">
+      <FirstNameField seenBy="tes profs" />
       <section className={`${card} space-y-3`}>
         <h2 className="text-[17px] font-bold">Rejoindre un prof</h2>
         {step === 'code' ? (
@@ -52,7 +55,7 @@ export default function TeachersPanel() {
               <ul className="list-disc pl-5 text-ink-2">
                 <li>annoter tes pages et t’envoyer des audios (1 min au plus) ;</li>
                 <li>voir tes tracés <b>seulement si tu actives « Partager mes tracés »</b> (désactivé par défaut) ;</li>
-                <li>jamais ton e-mail, ton âge ni ton planning de révision.</li>
+                <li>voir ton prénom, mais jamais ton e-mail, ton âge ni ton planning de révision.</li>
               </ul>
               <p className="text-ink-3">Tu peux révoquer à tout moment ; ses annotations restent chez toi, étiquetées « ancien prof ».</p>
             </div>
@@ -69,23 +72,23 @@ export default function TeachersPanel() {
           </>
         )}
         {err && <p className="text-[13px] text-danger" role="alert">{err}</p>}
-        {token && (
-          <div className="rounded-xl bg-brand-tint p-3 text-[14px] space-y-2" role="status">
-            <p className="font-bold">Accord du parent à confirmer</p>
-            <p>Transmets ce lien à ton parent ou tuteur : tant qu’il n’a pas confirmé, le partage et les audios restent bloqués.</p>
-            <input readOnly value={parentLink(window.location.origin, token)} onFocus={(e) => e.currentTarget.select()} className={`${input} text-[12px]`} />
-          </div>
-        )}
       </section>
 
       <section className="space-y-2">
         <h2 className="text-[17px] font-bold">Mes profs</h2>
         {list?.length === 0 && <p className="text-[14px] text-ink-3">Aucun prof pour l’instant.</p>}
-        {list?.map((l) => {
+        {list?.map((l, i) => {
           const side = { status: l.status, studentMinor: l.student_minor, parentConfirmed: l.parent_confirmed };
           return (
             <div key={l.link_id} className={`${card} space-y-2`}>
-              <p className="text-[15px] font-bold">Prof · {statusLabel(side)}</p>
+              <p className="text-[15px] font-bold">{names[i]} · {statusLabel(side)}</p>
+              {l.parent_token && (
+                <div className="rounded-xl bg-brand-tint p-3 text-[14px] space-y-2">
+                  <p className="font-bold">Accord du parent à confirmer</p>
+                  <p>Transmets ce lien à ton parent ou tuteur : tant qu’il n’a pas confirmé, le partage et les audios restent bloqués.</p>
+                  <input readOnly aria-label="Lien pour le parent" value={parentLink(window.location.origin, l.parent_token)} onFocus={(e) => e.currentTarget.select()} className={`${input} text-[12px]`} />
+                </div>
+              )}
               <label className="flex items-center gap-3 min-h-[44px] text-[14px]">
                 <input type="checkbox" className="w-5 h-5" checked={l.share_strokes} disabled={!sharingAllowed(side)} onChange={(e) => setShare(l.link_id, e.target.checked).then(load).catch((x) => setErr(x.message))} />
                 Partager mes tracés avec ce prof

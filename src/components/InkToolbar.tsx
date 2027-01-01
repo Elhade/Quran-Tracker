@@ -9,9 +9,9 @@ import ConfirmModal from './ConfirmModal';
 import { useInkPrefs } from '@/store/useInkPrefs';
 import { paletteFor } from '@/lib/coran/ink-usage';
 import { ShapePicker } from './AnnotateBubble';
-import type { Tool } from './InkLayer';
+import type { Sink, Tool } from './InkLayer';
 
-interface Props { page: number; tool: Tool; setTool: (t: Tool | null) => void }
+interface Props { page: number; tool: Tool; setTool: (t: Tool | null) => void; sink?: Sink }
 
 const btn = 'h-11 min-w-11 px-2 rounded-lg border flex items-center justify-center gap-1.5 text-[13px] font-semibold disabled:opacity-40';
 
@@ -25,9 +25,13 @@ export function MarksToggle({ hidden, setHidden }: { hidden: boolean; setHidden:
 }
 
 /** Bottom panel over the page: colours, eraser, bin, undo and validation. Opened by the floating pen button (InkFab). */
-export default function InkToolbar({ page, tool, setTool }: Props) {
-  const strokes = useMarksStore((s) => s.marks[page]) ?? [];
-  const { marks, remove, clear } = useMarksStore();
+export default function InkToolbar({ page, tool, setTool, sink }: Props) {
+  const stored = useMarksStore((s) => s.marks[page]) ?? [];
+  const { marks, remove: removeStored, clear: clearStored } = useMarksStore();
+  // teacher on a student's page: undo and bin act on the annotations written to the student's book, never on the local marks
+  const strokes = sink ? sink.strokes : stored;
+  const remove = (p: number, ids: string[]) => (sink ? sink.remove(ids) : removeStored(p, ids));
+  const clear = (pages: number[]) => (sink ? sink.remove(strokes.map((s) => s.id)) : clearStored(pages));
   const [confirm, setConfirm] = useState<'page' | 'sourate' | null>(null);
   // every surah of the page can be erased on its own
   const onPage = SURAHS.filter((sr) => page >= sr.pageStart && page <= sr.pageEnd).map((sr) => ({ sr, ...marksOfSurah(marks, sr.number) }));
@@ -49,7 +53,7 @@ export default function InkToolbar({ page, tool, setTool }: Props) {
         <button onClick={() => setTool('gomme')} aria-pressed={tool === 'gomme'} aria-label="Gomme" className={`${btn} flex-1 ${tool === 'gomme' ? 'bg-brand-tint' : off}`} style={{ borderColor: tool === 'gomme' ? BRAND : undefined }}>
           <Eraser size={18} />
         </button>
-        <button onClick={() => setConfirm('sourate')} disabled={!onPage.some((o) => o.count)} aria-label="Effacer toute la sourate" className={`${btn} flex-1 ${off} text-danger`}>
+        <button onClick={() => setConfirm(sink ? 'page' : 'sourate')} disabled={sink ? !strokes.length : !onPage.some((o) => o.count)} aria-label={sink ? 'Effacer mes annotations de la page' : 'Effacer toute la sourate'} className={`${btn} flex-1 ${off} text-danger`}>
           <Trash2 size={18} />
         </button>
         <button onClick={() => remove(page, [strokes[strokes.length - 1].id])} disabled={!strokes.length} aria-label="Annuler le dernier trait" className={`${btn} flex-1 ${off}`}>

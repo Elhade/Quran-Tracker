@@ -6,7 +6,8 @@ import AppShell, { PageTitle, BRAND } from '@/components/AppShell';
 import AuthGate from '@/components/AuthGate';
 import ConfirmModal from '@/components/ConfirmModal';
 import { createInvite, myStudents, revokeLink, type StudentLink } from '@/lib/cloud/teaching';
-import { daysLeft, showCode } from '@/lib/teaching';
+import { daysLeft, peerNames, showCode } from '@/lib/teaching';
+import FirstNameField from '@/components/FirstNameField';
 
 const card = 'bg-surface rounded-2xl border border-line-soft p-4 shadow-card';
 
@@ -21,10 +22,14 @@ function Students() {
 
   const invite = async () => { setBusy(true); setErr(''); try { await createInvite(); await load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   const now = new Date();
+  const active = (list ?? []).filter((l) => l.status === 'active');
+  const names = peerNames(active.map((l) => l.student_name), 'Élève');
+  const nameOf = (l: StudentLink) => names[active.indexOf(l)];
 
   return (
     <div className="max-w-[640px] space-y-3">
-      <p className="text-[14px] text-ink-3">Génère un code, transmets-le à ton élève : il le saisit dans « Mes profs » et accepte. Tu ne vois ses tracés que s’il active « Partager mes tracés ».</p>
+      <p className="text-[14px] text-ink-3">Génère un code, transmets-le à ton élève : il le saisit dans « Mes profs » et accepte. Tu vois son prénom ; ses tracés seulement s’il active « Partager mes tracés ».</p>
+      <FirstNameField seenBy="tes élèves" />
       <button onClick={invite} disabled={busy} className="min-h-[48px] px-5 rounded-xl text-on-brand font-bold flex items-center gap-2 disabled:opacity-60" style={{ background: BRAND }}>
         <UserPlus size={18} aria-hidden /> Inviter un élève
       </button>
@@ -41,7 +46,7 @@ function Students() {
                 </>
               ) : (
                 <>
-                  <p className="text-[15px] font-bold">Élève {l.status === 'active' ? 'actif' : 'en attente de l’accord du parent'}</p>
+                  <p className="text-[15px] font-bold">{l.status === 'active' ? `${nameOf(l)} · actif` : 'Élève en attente de l’accord du parent'}</p>
                   <p className="text-[12px] text-ink-3">{l.share_strokes ? 'Partage ses tracés' : 'Ne partage pas ses tracés'}</p>
                 </>
               )}

@@ -50,36 +50,54 @@ export function useStudentSharing(page: number | null, enabled: boolean): Foreig
   return foreign;
 }
 
-/** Teacher side: the student's page (read-only strokes) and the teacher's own annotations, written to the student's book. */
-export function useTeacherView(linkId: string | null, page: number | null) {
+const NO_SINK: Sink = { strokes: [], add: () => {}, remove: () => {} };
+
+/**
+ * Teacher side: the student's page (read-only strokes) and the teacher's own annotations, written to the student's book.
+ * In the student view `sink` is never undefined: while loading, after a revocation or in Warsh, nothing may reach the teacher's own book.
+ */
+export function useTeacherView(linkId: string | null, page: number | null, warsh = false) {
   const user = useAuthStore((s) => s.user);
   const [studentId, setStudentId] = useState<string | null>(null);
-  const [rows, setRows] = useState<{ eleve: Foreign[]; prof: Stroke[] }>({ eleve: [], prof: [] });
+  const [name, setName] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const [rows, setRows] = useState<{ page: number; eleve: Foreign[]; prof: Stroke[] }>({ page: 0, eleve: [], prof: [] });
   const [tick, setTick] = useState(0);
 
+  // asked again at each page: a revocation is noticed without reloading
   useEffect(() => {
-    if (!linkId) return;
-    myStudents().then((l) => setStudentId(l.find((x) => x.link_id === linkId)?.student_id ?? null)).catch(() => setStudentId(null));
-  }, [linkId]);
+    if (!linkId || !user) return;
+    let live = true;
+    myStudents().then((l) => {
+      if (!live) return;
+      const link = l.find((x) => x.link_id === linkId && x.status === 'active');
+      setStudentId(link?.student_id ?? null);
+      setName(link?.student_name ?? null);
+      setGone(!link);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [linkId, user, page]);
   useEffect(() => {
-    if (!linkId || page == null) return;
+    if (!linkId || page == null || warsh) return;
     let live = true;
     listShared(linkId, page).then((r) => {
       if (!live) return;
-      setRows({ eleve: r.filter((x) => x.author_role === 'eleve').map(toStroke), prof: r.filter((x) => x.author_role === 'prof' && x.author_id === user?.id).map(toStroke) });
+      setRows({ page, eleve: r.filter((x) => x.author_role === 'eleve').map(toStroke), prof: r.filter((x) => x.author_role === 'prof' && x.author_id === user?.id).map(toStroke) });
     }).catch(() => {});
     return () => { live = false; };
-  }, [linkId, page, user, tick]);
+  }, [linkId, page, user, tick, warsh]);
 
-  const sink: Sink | undefined = useMemo(() => {
-    if (!linkId || !user || !studentId || page == null) return undefined;
+  const current = !gone && !warsh && rows.page === page;
+  const ready = !!(linkId && user && studentId && page != null && current);
+  const sink: Sink = useMemo(() => {
+    if (!ready) return NO_SINK;
     const role: Role = 'prof';
     return {
       strokes: rows.prof,
-      add: (stroke) => { setRows((r) => ({ ...r, prof: [...r.prof, stroke] })); putShared({ id: stroke.id, linkId, ownerId: studentId, authorId: user.id, role, page, stroke }).catch(() => setTick((n) => n + 1)); },
-      remove: (ids) => { setRows((r) => ({ ...r, prof: r.prof.filter((s) => !ids.includes(s.id)) })); removeShared(linkId, ids).catch(() => setTick((n) => n + 1)); },
+      add: (stroke) => { setRows((r) => ({ ...r, prof: [...r.prof, stroke] })); putShared({ id: stroke.id, linkId: linkId!, ownerId: studentId!, authorId: user!.id, role, page: page!, stroke }).catch(() => setTick((n) => n + 1)); },
+      remove: (ids) => { setRows((r) => ({ ...r, prof: r.prof.filter((s) => !ids.includes(s.id)) })); removeShared(linkId!, ids).catch(() => setTick((n) => n + 1)); },
     };
-  }, [linkId, user, studentId, page, rows.prof]);
+  }, [ready, linkId, user, studentId, page, rows.prof]);
 
-  return { foreign: rows.eleve, sink, ready: !!sink };
+  return { foreign: current ? rows.eleve : [], sink, ready, gone, name };
 }

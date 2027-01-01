@@ -61,7 +61,7 @@ beforeAll(async () => {
   db = await PGlite.create({ extensions: { pgcrypto } });
   await db.exec(SUPABASE);
   for (const f of readdirSync(DIR).sort()) await db.exec(readFileSync(join(DIR, f), 'utf8'));
-  for (const id of [PROF, ELEVE, TIERS, PROF2]) await db.query('INSERT INTO auth.users (id, email) VALUES ($1, $2)', [id, `${id}@test.local`]);
+  for (const [id, prenom] of [[PROF, 'Karim'], [ELEVE, 'Yanis'], [TIERS, null], [PROF2, null]]) await db.query('INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ($1, $2, $3)', [id, `${id}@test.local`, JSON.stringify({ prenom })]);
 }, 60_000);
 
 describe('relation prof / élève', () => {
@@ -69,6 +69,12 @@ describe('relation prof / élève', () => {
   beforeAll(async () => {
     link = (await invite(PROF)).link_id;
     await q(ELEVE, 'SELECT set_share($1, true)', [link]);
+  });
+
+  it('montre le prénom à l’autre, refuse une deuxième relation avec le même prof', async () => {
+    expect(await q(PROF, 'SELECT student_name FROM my_students() WHERE link_id = $1', [link])).toEqual([{ student_name: 'Yanis' }]);
+    expect(await q(ELEVE, 'SELECT teacher_name, parent_token FROM my_teachers() WHERE link_id = $1', [link])).toEqual([{ teacher_name: 'Karim', parent_token: null }]);
+    await expect(invite(PROF)).rejects.toThrow(/déjà lié/);
   });
 
   it('partage les tracés de l’élève, identifiants non UUID compris, avec deux profs', async () => {
@@ -116,9 +122,15 @@ describe('élève mineur', () => {
   const stored = async (name: string) => (await db.query('SELECT 1 FROM storage.objects WHERE name = $1', [name])).rows.length;
 
   it('attend l’accord du parent', async () => {
+    await db.query(`UPDATE teaching_links SET status = 'revoquee' WHERE teacher_id = $1`, [PROF]); // la relation adulte du bloc précédent
     const r = await invite(PROF, true);
     link = r.link_id; token = r.parent_token!;
     expect(token).toHaveLength(36);
+    // le lien reste retrouvable par l'élève, et le prénom n'est pas montré au prof avant l'accord
+    expect(await q(ELEVE, 'SELECT parent_token FROM my_teachers() WHERE link_id = $1', [link])).toEqual([{ parent_token: token }]);
+    expect(await q(PROF, 'SELECT student_name FROM my_students() WHERE link_id = $1', [link])).toEqual([{ student_name: null }]);
+    expect(await q(null, 'SELECT parent_status($1) AS s', [token])).toEqual([{ s: 'invitee' }]);
+    expect(await q(null, 'SELECT parent_status($1) AS s', ['faux'])).toEqual([{ s: null }]);
     await expect(sendAudio(ELEVE, PROF, link, path())).rejects.toThrow(/row-level security/);
     expect(await q(null, 'SELECT parent_confirm($1) AS ok', [token])).toEqual([{ ok: true }]);
     await sendAudio(ELEVE, PROF, link, path());

@@ -124,7 +124,8 @@ export default function CoranPage() {
   const [audioOpen, setAudioOpen] = useState(false);
   // teacher opening a student's page: ?eleve=<link> (read-only book, annotations written to the student's book)
   const [studentLink, setStudentLink] = useState<string | null>(null);
-  useEffect(() => { const l = new URLSearchParams(window.location.search).get('eleve'); setStudentLink(l); setStudentView(!!l); }, []);
+  const [studentWarsh, setStudentWarsh] = useState(false);
+  useEffect(() => { const sp = new URLSearchParams(window.location.search); const l = sp.get('eleve'); setStudentLink(l); setStudentView(!!l); setStudentWarsh(sp.get('riwaya') === 'warsh'); }, []);
   const riwayaPref = useRiwaya();
   const [studentView, setStudentView] = useState(false);
   const [warshIdx, setWarshIdx] = useState<WarshIndex | null>(null);
@@ -157,7 +158,8 @@ export default function CoranPage() {
   }, [plan]);
   const barVisible = reading || !!lecture;
   // Warsh: free reading only (revision and the reading programme follow the Hafs pages, spec § 9.2); marks are stored apart (storagePage)
-  const warsh = riwayaPref === 'warsh' && !reading && !lecture && !studentView;
+  // the teacher's view follows the link that was opened (?riwaya=warsh: a Warsh audio), not the teacher's own preference
+  const warsh = studentView ? studentWarsh : riwayaPref === 'warsh' && !reading && !lecture;
   const riwaya = warsh ? 'warsh' : 'hafs';
   const inkPage = page != null ? storagePage(riwaya, page) : null;
   const strokeCount = useMarksStore((s) => (inkPage != null ? s.marks[inkPage]?.length ?? 0 : 0));
@@ -217,8 +219,11 @@ export default function CoranPage() {
 
   useEffect(() => {
     if (page == null) return;
-    localStorage.setItem(LAST_KEY, String(page));
-    const mode = itemId ? `item=${encodeURIComponent(itemId)}&` : lecture ? `lecture=${encodeURIComponent(lecture.plan.id)}&` : '';
+    // a student's page is not where the teacher stopped reading; the address keeps the view, so that a reload stays on the student's book
+    const student = new URLSearchParams(window.location.search).get('eleve');
+    if (!student) localStorage.setItem(LAST_KEY, String(page));
+    const riw = new URLSearchParams(window.location.search).get('riwaya') === 'warsh' ? 'riwaya=warsh&' : '';
+    const mode = student ? `eleve=${encodeURIComponent(student)}&${riw}` : itemId ? `item=${encodeURIComponent(itemId)}&` : lecture ? `lecture=${encodeURIComponent(lecture.plan.id)}&` : '';
     window.history.replaceState(null, '', `/coran?${mode}page=${page}`);
     window.scrollTo({ top: 0 });
     // the URL follows the page and the mode, not every change of the plan
@@ -226,7 +231,7 @@ export default function CoranPage() {
   }, [page, itemId, lectureId]);
 
   const studentShared = useStudentSharing(warsh ? null : page, !studentLink);
-  const teacher = useTeacherView(studentLink, page);
+  const teacher = useTeacherView(studentLink, page, warsh);
   useSessionTracker(studentLink ? null : page, meta?.firstSurah ?? null, lecture ? 'lecture' : reading ? 'revision' : 'libre', riwaya);
 
   // automatic bookmark: where the reader stops in this surah, saved once the page has been looked at for a moment
@@ -363,9 +368,9 @@ export default function CoranPage() {
       <div ref={columnRef} className={`mx-auto w-full ${tool ? 'pb-44' : ''}`} style={{ maxWidth: COLUMN }}>
         {studentLink && (
           <div className="mb-3 rounded-xl border border-line bg-sunken px-3 py-2 text-[14px] text-ink-2">
-            <b>Page de ton élève</b> · ses tracés en traits pleins, les tiens en pointillés avec un « P ».
-            {!teacher.ready && ' Chargement…'}
-            <Link href={`/mes-eleves/eleve/?l=${encodeURIComponent(studentLink)}`} className="ml-2 font-semibold underline">Retour à la fiche</Link>
+            {teacher.gone ? <b>Cet élève n’est plus lié à toi.</b> : <><b>Page de {teacher.name || 'ton élève'}</b> · {warsh ? 'en Warch, les tracés ne sont pas partagés : écoute et réponds avec le micro.' : 'ses tracés en traits pleins, les tiens en pointillés avec un « P ».'}</>}
+            {!teacher.ready && !teacher.gone && !warsh && ' Chargement…'}
+            <Link href={teacher.gone ? '/mes-eleves' : `/mes-eleves/eleve/?l=${encodeURIComponent(studentLink)}`} className="ml-2 font-semibold underline">{teacher.gone ? 'Mes élèves' : 'Retour à la fiche'}</Link>
           </div>
         )}
         {modeBanner}
@@ -602,13 +607,13 @@ export default function CoranPage() {
       </div>
       {page != null && (
         <>
-          <InkFab count={strokeCount} hidden={!!tool} lift={barVisible ? 132 : 0} onOpen={openInk} />
-          {!studentLink && <InkFab variant="mic" count={0} hidden={!!tool} lift={barVisible ? 132 : 0} onOpen={() => setAudioOpen(true)} />}
-          {tool && <div className={`${pageClass} contents`}><InkToolbar page={inkPage ?? page} tool={tool} setTool={changeTool} /></div>}
+          <InkFab count={studentLink ? teacher.sink.strokes.length : strokeCount} hidden={!!tool || (!!studentLink && !teacher.ready)} lift={barVisible ? 132 : 0} onOpen={openInk} />
+          <InkFab variant="mic" count={0} hidden={!!tool || (!!studentLink && teacher.gone)} lift={barVisible ? 132 : 0} onOpen={() => setAudioOpen(true)} />
+          {tool && <div className={`${pageClass} contents`}><InkToolbar page={inkPage ?? page} tool={tool} setTool={changeTool} sink={studentLink ? teacher.sink : undefined} /></div>}
         </>
       )}
 
-      {page != null && <PageAudioSheet open={audioOpen} page={page} onClose={() => setAudioOpen(false)} />}
+      {page != null && <PageAudioSheet open={audioOpen} page={page} riwaya={riwaya} linkId={studentLink ?? undefined} onClose={() => setAudioOpen(false)} />}
       <BottomSheet open={picker} title="Sourate, juz, page" onClose={() => setPicker(false)}>
         <div className="overflow-y-auto px-5 pb-6 space-y-4">
           <label className="block">

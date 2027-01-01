@@ -21,3 +21,26 @@ export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padSt
 export const unheard = (list: AudioMsg[], me: string) => list.filter((a) => a.to_id === me && !a.heard_at).length;
 
 export const nextSpeed = (v: number) => SPEEDS[(SPEEDS.indexOf(v as (typeof SPEEDS)[number]) + 1) % SPEEDS.length];
+
+export interface PageAudios { total: number; unheard: number }
+
+/** Audios of one relation grouped by page: how many, and how many I have not heard yet. */
+export function audioByPage(list: AudioMsg[], me: string): Map<number, PageAudios> {
+  const by = new Map<number, PageAudios>();
+  for (const a of list) {
+    const p = by.get(a.page) ?? { total: 0, unheard: 0 };
+    by.set(a.page, { total: p.total + 1, unheard: p.unheard + unheard([a], me) });
+  }
+  return by;
+}
+
+type Ranked = { page: number; mastery?: { percent: number }; audios?: PageAudios };
+export const compareStudentPages = (a: Ranked, b: Ranked) =>
+  Number(!!b.audios?.unheard) - Number(!!a.audios?.unheard) || (a.mastery?.percent ?? 101) - (b.mastery?.percent ?? 101) || a.page - b.page;
+
+/** Student sheet: pages with an unheard audio first, then the weakest mastery; pages with audio only (no shared strokes) come after. */
+export function rankStudentPages<M extends { percent: number }>(mastery: Map<number, M>, audios: Map<number, PageAudios>): { page: number; mastery?: M; audios?: PageAudios }[] {
+  return Array.from(new Set([...Array.from(mastery.keys()), ...Array.from(audios.keys())]))
+    .map((page) => ({ page, mastery: mastery.get(page), audios: audios.get(page) }))
+    .sort(compareStudentPages);
+}

@@ -159,7 +159,7 @@ export default function HomePage() {
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2.5 min-w-0 text-[13px] lg:text-[14px] font-medium text-ink-3">
           <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: tint, color: accent }}>{icon}</span>
-          <span className="truncate">{label}</span>
+          <span className="leading-tight">{label}</span>
         </span>
         <ChevronRight size={16} className="shrink-0 text-ink-4 group-hover:translate-x-0.5 transition-transform" />
       </div>

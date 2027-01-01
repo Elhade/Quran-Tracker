@@ -9,7 +9,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { myStudents, myTeachers } from '@/lib/cloud/teaching';
 import { audioUrl, deleteAudio, listAudios, markHeard, sendAudio } from '@/lib/cloud/audio';
 import { AUDIO_KINDS, SPEEDS, mmss, nextSpeed, type AudioKind, type AudioMsg } from '@/lib/coran/audio-rules';
-import { sharingAllowed } from '@/lib/teaching';
+import { peerNames, sharingAllowed } from '@/lib/teaching';
 import { MAX_AUDIO_S } from '@/lib/coran/notes';
 import { useRecorder } from '@/lib/coran/use-recorder';
 import { supabase } from '@/lib/supabase';
@@ -25,9 +25,13 @@ export function usePeers(): Peer[] {
     let live = true;
     Promise.all([myTeachers().catch(() => []), myStudents().catch(() => [])]).then(([t, s]) => {
       if (!live) return;
+      const teachers = t.filter((l) => sharingAllowed({ status: l.status, studentMinor: l.student_minor, parentConfirmed: l.parent_confirmed }));
+      const students = s.filter((l) => l.status === 'active' && l.student_id);
+      const tn = peerNames(teachers.map((l) => l.teacher_name), 'Mon prof');
+      const sn = peerNames(students.map((l) => l.student_name), 'Élève');
       setPeers([
-        ...t.filter((l) => sharingAllowed({ status: l.status, studentMinor: l.student_minor, parentConfirmed: l.parent_confirmed })).map((l) => ({ linkId: l.link_id, otherId: l.teacher_id, label: 'Mon prof' })),
-        ...s.filter((l) => l.status === 'active' && l.student_id).map((l, i) => ({ linkId: l.link_id, otherId: l.student_id!, label: `Élève ${i + 1}` })),
+        ...teachers.map((l, i) => ({ linkId: l.link_id, otherId: l.teacher_id, label: tn[i] })),
+        ...students.map((l, i) => ({ linkId: l.link_id, otherId: l.student_id!, label: sn[i] })),
       ]);
     });
     return () => { live = false; };
@@ -36,9 +40,11 @@ export function usePeers(): Peer[] {
 }
 
 /** « Audio de la page »: record (1 min), choose Lecture or Correctif global, send; and listen to what was received for this page. */
-export default function PageAudioSheet({ open, page, onClose }: { open: boolean; page: number; onClose: () => void }) {
+export default function PageAudioSheet({ open, page, riwaya, linkId, onClose }: { open: boolean; page: number; riwaya: 'hafs' | 'warsh'; linkId?: string; onClose: () => void }) {
   const user = useAuthStore((s) => s.user);
-  const peers = usePeers();
+  const all = usePeers();
+  // teacher on a student's page: only this relation
+  const peers = linkId ? all.filter((p) => p.linkId === linkId) : all;
   const r = useRecorder();
   const [peer, setPeer] = useState('');
   const [kind, setKind] = useState<AudioKind>('lecture');
@@ -47,15 +53,15 @@ export default function PageAudioSheet({ open, page, onClose }: { open: boolean;
   const [busy, setBusy] = useState(false);
   const [speed, setSpeed] = useState<number>(1);
   const [del, setDel] = useState<AudioMsg | null>(null);
-  const load = useCallback(() => { if (user) listAudios('hafs', page).then(setList).catch((e) => setMsg(e.message)); }, [user, page]);
+  const load = useCallback(() => { if (user) listAudios(riwaya, page, linkId).then(setList).catch((e) => setMsg(e.message)); }, [user, riwaya, page, linkId]);
   useEffect(() => { if (open) load(); }, [open, load]);
-  useEffect(() => { if (!peer && peers[0]) setPeer(peers[0].linkId); }, [peers, peer]);
+  const selected = peers.find((x) => x.linkId === peer) ?? peers[0];
 
   const send = async () => {
-    const p = peers.find((x) => x.linkId === peer);
+    const p = selected;
     if (!r.clip || !p || !user) return;
     setBusy(true); setMsg('');
-    try { await sendAudio({ linkId: p.linkId, toId: p.otherId, fromId: user.id, riwaya: 'hafs', page, kind, blob: r.clip.blob, seconds: r.clip.seconds }); r.reset(); load(); }
+    try { await sendAudio({ linkId: p.linkId, toId: p.otherId, fromId: user.id, riwaya, page, kind, blob: r.clip.blob, seconds: r.clip.seconds }); r.reset(); load(); }
     catch (e) { setMsg(`${(e as Error).message} — Réessaie.`); } finally { setBusy(false); }
   };
   const play = async (a: AudioMsg) => {
@@ -69,17 +75,17 @@ export default function PageAudioSheet({ open, page, onClose }: { open: boolean;
 
   return (
     <>
-      <BottomSheet open={open} title={`Audio de la page ${page}`} onClose={onClose}>
+      <BottomSheet open={open} title={`Audio de la page ${page}${riwaya === 'warsh' ? ' (Warch)' : ''}`} onClose={onClose}>
         <div className="overflow-y-auto px-5 pb-6 space-y-4">
           {peers.length === 0 ? (
             <div className="space-y-3">
-              <p className="text-[14px] text-ink-3"><b className="text-ink">Aucun prof lié.</b> Les audios s’échangent avec un prof ou un élève.</p>
-              <Link href="/parametres" className="min-h-[44px] inline-flex items-center font-semibold underline" style={{ color: BRAND }}>Aller à Paramètres › Profs et élèves</Link>
+              <p className="text-[14px] text-ink-3"><b className="text-ink">{linkId ? 'Élève non lié.' : 'Aucun prof lié.'}</b> Les audios s’échangent avec un prof ou un élève.</p>
+              <Link href={linkId ? '/mes-eleves' : '/parametres'} className="min-h-[44px] inline-flex items-center font-semibold underline" style={{ color: BRAND }}>{linkId ? 'Aller à Mes élèves' : 'Aller à Paramètres › Profs et élèves'}</Link>
             </div>
           ) : (
             <>
               {peers.length > 1 && (
-                <select value={peer} onChange={(e) => setPeer(e.target.value)} aria-label="Destinataire" className="w-full min-h-[48px] px-3 rounded-xl border border-line bg-surface">
+                <select value={selected.linkId} onChange={(e) => setPeer(e.target.value)} aria-label="Destinataire" className="w-full min-h-[48px] px-3 rounded-xl border border-line bg-surface">
                   {peers.map((p) => <option key={p.linkId} value={p.linkId}>{p.label}</option>)}
                 </select>
               )}
@@ -117,7 +123,7 @@ export default function PageAudioSheet({ open, page, onClose }: { open: boolean;
                   <li key={a.id} className="py-2 flex items-center gap-2 text-[14px]">
                     <button onClick={() => play(a)} aria-label="Écouter" className="w-11 h-11 rounded-full border border-line flex items-center justify-center"><Play size={16} /></button>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{a.from_id === user?.id ? 'Envoyé' : 'Reçu'} · {AUDIO_KINDS.find((k) => k.key === a.kind)?.label}</span>
+                      <span className="block font-semibold">{a.from_id === user?.id ? 'Envoyé' : 'Reçu'}{peers.length > 1 ? ` · ${peers.find((p) => p.linkId === a.link_id)?.label ?? ''}` : ''} · {AUDIO_KINDS.find((k) => k.key === a.kind)?.label}</span>
                       <span className="block text-[12px] text-ink-3">{mmss(a.duration_s)}{a.to_id === user?.id && !a.heard_at ? ' · non écouté' : ''}</span>
                     </span>
                     <button onClick={() => setDel(a)} aria-label="Supprimer l’audio" className="w-11 h-11 text-danger flex items-center justify-center"><Trash2 size={16} /></button>

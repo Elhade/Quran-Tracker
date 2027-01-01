@@ -33,3 +33,15 @@ export const statusLabel = (l: StudentSide) =>
   l.status === 'invitee' ? (l.studentMinor && !l.parentConfirmed ? 'En attente de l’accord du parent' : 'Invitation') : l.status === 'active' ? 'Actif' : 'Révoqué';
 
 export const parentLink = (origin: string, token: string) => `${origin}/parent/?t=${encodeURIComponent(token)}`;
+
+/** Names shown for a list of counterparts: the first name, « Élève » / « Prof » without one, and a number when two look alike. */
+export function peerNames(names: (string | null | undefined)[], fallback: string): string[] {
+  const base = names.map((n) => n?.trim() || fallback);
+  const seen = new Map<string, number>();
+  return base.map((b) => {
+    if (base.filter((x) => x === b).length < 2) return b;
+    const n = (seen.get(b) ?? 0) + 1;
+    seen.set(b, n);
+    return `${b} (${n})`;
+  });
+}
