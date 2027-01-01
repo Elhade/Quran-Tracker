@@ -96,6 +96,8 @@ export default function QuranPage({ page, onLoaded, hideText = false, night = fa
       rows.some((r) => r < 0) ? loadSurahHeaderFont().then(() => true, () => false) : Promise.resolve(true),
       LAYOUT[page]?.[1].some((o) => o[2]) ? loadWaqfFont().then(() => true, () => false) : Promise.resolve(true),
     ])
+      // a few words of the page are drawn by the font of a neighbouring page
+      .then(async (r) => { await Promise.all(Array.from(new Set(r[0].lines.flatMap((l) => l.words.map((w) => w.fontPage ?? page))), loadPageFont)); return r; })
       .then(([d, , b, banner, waqf]) => {
         if (cancelled) return;
         setBasmala(b ? b[0].lines.find((l) => l.line === 2)?.words.filter((w) => !w.isEnd) ?? null : null);
@@ -143,7 +145,11 @@ export default function QuranPage({ page, onLoaded, hideText = false, night = fa
         data-surah={w.verseKey.split(':')[0]}
         data-w={w.id}
         onClick={hideText ? () => reveal(w.verseKey) : undefined}
-        style={{ filter: hide ? 'blur(0.28em)' : undefined, cursor: hideText ? 'pointer' : undefined }}
+        style={{
+          filter: hide ? 'blur(0.28em)' : undefined,
+          cursor: hideText ? 'pointer' : undefined,
+          ...(w.fontPage ? { fontFamily: fontFamily(w.fontPage), ...paletteOf(w.fontPage) } : {}),
+        }}
       >
         {glyph}
         {waqf && <span style={{ fontFamily: WAQF_FAMILY }}>{waqf}</span>}
